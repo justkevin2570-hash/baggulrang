@@ -11,7 +11,7 @@ param([switch]$CheckOnly)
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 Set-Location $Root
-$RepoUrl = "https://github.com/justkevin2570-hash/timetable-app.git"
+$RepoUrl = "https://github.com/justkevin2570-hash/baggulrang.git"
 
 function Step([string]$msg) { Write-Host ""; Write-Host "▶ $msg" -ForegroundColor Cyan }
 function Stop-Install([string]$msg) {

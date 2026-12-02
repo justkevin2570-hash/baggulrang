@@ -26,10 +26,10 @@ if (-not $linked) {
   if (-not $Zip) {
     $places = @((Join-Path $env:USERPROFILE "Downloads"), $Root)
     $found = $places | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Filter "*.zip" -File -ErrorAction SilentlyContinue } |
-      Where-Object { $_.Name -match "timetable" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      Where-Object { $_.Name -match "baggulrang|바꿀랑|timetable" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $found) {
       Say "이 폴더는 GitHub 에 연결돼 있지 않아 ZIP 파일로 업데이트합니다." Yellow
-      Say "새 버전 ZIP 파일(이름에 timetable 이 들어간 것)을 '다운로드' 폴더에 넣은 뒤 다시 실행하세요." Yellow
+      Say "새 버전 ZIP 파일(이름에 baggulrang 이 들어간 것)을 '다운로드' 폴더에 넣은 뒤 다시 실행하세요." Yellow
       Fail "(GitHub 에 연결하려면 '설치.cmd'를 다시 실행하세요. 데이터는 그대로입니다)"
     }
     $Zip = $found.FullName

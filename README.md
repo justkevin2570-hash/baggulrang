@@ -4,7 +4,7 @@
 
 ## 다운로드
 
-**[바꿀랑 내려받기 (ZIP)](https://github.com/justkevin2570-hash/timetable-app/archive/refs/heads/master.zip)**: 누구나 받을 수 있고 GitHub 계정은 필요 없습니다.
+**[바꿀랑 내려받기 (ZIP)](https://github.com/justkevin2570-hash/baggulrang/archive/refs/heads/master.zip)**: 누구나 받을 수 있고 GitHub 계정은 필요 없습니다.
 
 (이 화면 위쪽 초록색 **Code** 버튼 › **Download ZIP**으로 받아도 같습니다)
 
@@ -18,7 +18,7 @@
 - 정보부에서 받은 **교내 고정 IP**(선생님들께 안내할 주소가 바뀌지 않게). 여쭐 내용은 [정보부 요청서](docs/it-request.md)에 있습니다.
 
 **설치 순서**
-1. 위 링크로 ZIP을 받아 **공간이 넉넉한 드라이브에 풉니다**. 예: `C:\timetable-app`
+1. 위 링크로 ZIP을 받아 **공간이 넉넉한 드라이브에 풉니다**. 예: `C:\baggulrang`
 2. 푼 폴더의 **`점검.cmd`** 를 더블클릭합니다. 이 PC에서 돌아가는지(Windows · 메모리 · 공간 · 인터넷)만 보고 아무것도 설치하지 않습니다.
 3. **`설치.cmd`** 를 더블클릭하고, 관리자 권한 확인 창에서 **예**를 누릅니다. 처음에는 5~10분 걸립니다.
    - Node.js · Git 설치, 앱 만들기, 서버 등록(PC를 켜면 Windows 로그인 없이도 앱이 켜짐)까지 알아서 합니다. 재부팅은 필요 없습니다.

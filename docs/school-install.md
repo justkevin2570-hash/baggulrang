@@ -8,7 +8,7 @@ Docker 없이 Node.js 로 실행하고, DB는 파일 하나(SQLite)입니다.
 
 ## 가장 쉬운 방법: 더블클릭 설치
 
-1. **프로젝트 폴더를 학교 PC로 옮깁니다.** [GitHub 저장소](https://github.com/justkevin2570-hash/timetable-app) 화면 › Code › **Download ZIP**(누구나 받을 수 있고 로그인 필요 없음)으로 받거나, USB로 복사합니다. 예: `C:\timetable-app`
+1. **프로젝트 폴더를 학교 PC로 옮깁니다.** [GitHub 저장소](https://github.com/justkevin2570-hash/baggulrang) 화면 › Code › **Download ZIP**(누구나 받을 수 있고 로그인 필요 없음)으로 받거나, USB로 복사합니다. 예: `C:\baggulrang`
 2. **`점검.cmd` 더블클릭** → 이 PC에서 돌아갈 수 있는지(Windows 버전·메모리·공간·인터넷) 봅니다. 아무것도 설치하지 않습니다.
 3. **`설치.cmd` 더블클릭** → 관리자 권한 확인 창에서 '예'. 나머지는 알아서 합니다.
    - Node.js(LTS)·Git 설치(재부팅 없음, Docker 필요 없음)
@@ -29,7 +29,7 @@ Docker 없이 Node.js 로 실행하고, DB는 파일 하나(SQLite)입니다.
 - **차지하는 공간:** 프로그램(부품 포함) 약 1GB, DB는 수 MB입니다. 설치 드라이브에 3GB 이상 비어 있어야 점검을 통과합니다.
 - 업데이트는 바탕화면 **'바꿀랑 업데이트'** 더블클릭(관리자 권한 창에서 '예'). 백업 → 새 버전 받기 → 새 버전 만들기(그동안 앱은 그대로 켜져 있음) → 잠깐 멈추고 바꿔 끼우기. **새 버전이 열리지 않으면 옛 버전으로 저절로 되돌립니다.**
   - **GitHub에 연결한 경우:** 새 버전을 알아서 받습니다.
-  - **GitHub에 연결되지 않은 경우(Git이 없거나 학교 인터넷이 GitHub를 막아 연결하지 못함):** 새 버전 ZIP 파일(이름에 `timetable`이 들어간 것)을 **'다운로드' 폴더**에 넣고 '바꿀랑 업데이트'를 누르면, 확인을 물은 뒤 그 ZIP을 풀어 덮어씁니다. `.env`·`설치 결과.txt`는 그대로 남고, 데이터는 `C:\TimetableData`에 있어 건드리지 않습니다.
+  - **GitHub에 연결되지 않은 경우(Git이 없거나 학교 인터넷이 GitHub를 막아 연결하지 못함):** 새 버전 ZIP 파일(이름에 `baggulrang`이 들어간 것)을 **'다운로드' 폴더**에 넣고 '바꿀랑 업데이트'를 누르면, 확인을 물은 뒤 그 ZIP을 풀어 덮어씁니다. `.env`·`설치 결과.txt`는 그대로 남고, 데이터는 `C:\TimetableData`에 있어 건드리지 않습니다.
 
 ### 예전 Docker 판에서 넘어오기
 
@@ -74,8 +74,8 @@ PowerShell을 **관리자 권한으로** 열고 차례로 실행합니다(폴더
 
 ```powershell
 cd C:\
-git clone https://github.com/justkevin2570-hash/timetable-app.git
-cd timetable-app
+git clone https://github.com/justkevin2570-hash/baggulrang.git
+cd baggulrang
 copy .env.example .env
 notepad .env
 ```
