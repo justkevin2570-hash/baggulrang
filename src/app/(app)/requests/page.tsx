@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import Link from "next/link";
 import { IconInbox } from "@tabler/icons-react";
 import { redirect } from "next/navigation";
@@ -10,7 +11,7 @@ import SubmitButton from "@/components/SubmitButton";
 import { addDays, formatStamp, nextSchoolDay, todayKST } from "@/lib/timetable/dates";
 import { isReChanged } from "@/lib/server/changes";
 import { expirePastRequests } from "@/lib/server/requests";
-import { approve, cancel, publish, publishOne, reject, withdraw } from "./actions";
+import { cancel, decide, publish, publishOne, withdraw } from "./actions";
 import History from "./History";
 import RequestDetail from "@/components/RequestDetail";
 import { requestViews, type RequestView } from "@/lib/server/requestView";
@@ -198,12 +199,12 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
               {rows.map((r) => (
                 <Item key={r.id} r={r}>
                   {(r.status === "pending" || r.status === "approved") && (
-                    <form action={withdraw}>
+                    <ActionForm action={withdraw}>
                       <input type="hidden" name="id" value={r.id} />
                       <SubmitButton className="btn-danger" confirm="이 신청을 취소할까요? 시간표는 바뀌지 않습니다.">
                         신청 취소
                       </SubmitButton>
-                    </form>
+                    </ActionForm>
                   )}
                 </Item>
               ))}
@@ -294,11 +295,11 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
               <p className="mt-1 text-sm font-bold text-[#b42318]">그 가운데 {urgentApproved}건은 오늘·다음 수업일 수업입니다. 반영하지 않은 채 수업 시간이 지나면 신청이 무효가 되고 시간표는 바뀌지 않습니다.</p>
             )}
           </div>
-          <form action={publish}>
+          <ActionForm action={publish}>
             <SubmitButton className="btn-primary min-h-12 px-6" confirm={`승인한 교체 ${approved.length}건을 시간표에 반영하고 관련 선생님께 알릴까요?`}>
               지금 반영하고 알리기
             </SubmitButton>
-          </form>
+          </ActionForm>
         </section>
       )}
 
@@ -313,7 +314,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           <ul className="box overflow-hidden">
             {pending.map((r) => (
               <Item key={r.id} r={r}>
-                <form className="flex w-full flex-col gap-2 md:w-56">
+                <ActionForm action={decide} className="flex w-full flex-col gap-2 md:w-56">
                   {/* 맨 앞의 꺼 둔 버튼: '남길 말'에서 Enter를 눌러도 승인·돌려보내기가 눌리지 않게 한다 */}
                   <button type="submit" disabled hidden aria-hidden="true" />
                   <input type="hidden" name="id" value={r.id} />
@@ -322,14 +323,14 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                   </label>
                   <input id={`cmt-${r.id}`} name="comment" className="input w-full" placeholder="남길 말(선택)" maxLength={200} />
                   <div className="flex gap-2">
-                    <SubmitButton formAction={approve} className="btn-primary min-h-11 flex-1 px-4">
+                    <SubmitButton name="do" value="approve" className="btn-primary min-h-11 flex-1 px-4">
                       {m.settings.autoApply ? "승인 · 반영" : "승인"}
                     </SubmitButton>
-                    <SubmitButton formAction={reject} className="btn-danger min-h-11" confirm="이 신청을 돌려보낼까요? 신청한 선생님께 소식이 갑니다.">
+                    <SubmitButton name="do" value="reject" className="btn-danger min-h-11" confirm="이 신청을 돌려보낼까요? 신청한 선생님께 소식이 갑니다.">
                       돌려보내기
                     </SubmitButton>
                   </div>
-                </form>
+                </ActionForm>
               </Item>
             ))}
           </ul>
@@ -344,12 +345,12 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           <ul className="box overflow-hidden">
             {approved.map((r) => (
               <Item key={r.id} r={r}>
-                <form action={publishOne}>
+                <ActionForm action={publishOne}>
                   <input type="hidden" name="id" value={r.id} />
                   <SubmitButton className="btn w-full" confirm="이 교체만 지금 시간표에 반영하고 관련 선생님께 알릴까요?">
                     이 건만 반영
                   </SubmitButton>
-                </form>
+                </ActionForm>
                 <CancelForm id={r.id} label="승인 취소" confirm="승인을 취소할까요? 시간표는 바뀌지 않고, 신청한 선생님께 소식이 갑니다." />
               </Item>
             ))}
@@ -396,11 +397,11 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
 function CancelForm({ id, label, confirm }: { id: number; label: string; confirm: string }) {
   return (
-    <form action={cancel}>
+    <ActionForm action={cancel}>
       <input type="hidden" name="id" value={id} />
       <SubmitButton className="btn-danger" confirm={confirm}>
         {label}
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

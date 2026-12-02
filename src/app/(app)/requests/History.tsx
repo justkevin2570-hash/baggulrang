@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import Link from "next/link";
 import { and, desc, eq, gte, like, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -204,7 +205,7 @@ export default async function History({ head, isAdmin, q, page, base = "/request
                 </div>
                 {isAdmin && (replaced || partly) && <p className="shrink-0 text-xs text-muted md:max-w-40 md:text-right">나중에 다시 바꾼 교체를 먼저 취소해야 취소할 수 있습니다</p>}
                 {canCancel && (
-                  <form action={cancelChange} className="flex shrink-0 flex-col items-end gap-1.5">
+                  <ActionForm action={cancelChange} className="flex shrink-0 flex-col items-end gap-1.5">
                     <input type="hidden" name="id" value={b.id} />
                     <input type="hidden" name="notifyField" value="1" />
                     <SubmitButton
@@ -224,7 +225,7 @@ export default async function History({ head, isAdmin, q, page, base = "/request
                       <input type="checkbox" name="notify" value="1" defaultChecked className="size-4 accent-teal-700" />
                       취소하면 관련 선생님께 알리기
                     </label>
-                  </form>
+                  </ActionForm>
                 )}
               </li>
             );

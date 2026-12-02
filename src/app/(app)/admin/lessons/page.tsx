@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
@@ -193,7 +194,7 @@ export default async function LessonsAdmin({ searchParams }: { searchParams: Pro
         </div>
 
         {formOpen && (
-          <form id="form" action={saveLesson} className="card h-fit scroll-mt-32 space-y-3">
+          <ActionForm id="form" action={saveLesson} className="card h-fit scroll-mt-32 space-y-3">
             <div className="h2">{editing ? "수업 고치기" : "수업 넣기"}</div>
             <p className="text-xs text-muted">{future ? `${formatDateLong(from)}부터 바뀝니다.` : "오늘부터 바뀝니다. 다른 날부터 바꾸려면 위 '언제부터 바꿀지'에서 날짜를 고르세요."}</p>
             <input type="hidden" name="id" value={editing?.id ?? ""} />
@@ -282,10 +283,10 @@ export default async function LessonsAdmin({ searchParams }: { searchParams: Pro
                 닫기
               </Link>
             </div>
-          </form>
+          </ActionForm>
         )}
         {editing && setMates.length > 1 && (
-          <form action={moveLessonSet} className="card h-fit space-y-3 xl:col-start-2">
+          <ActionForm action={moveLessonSet} className="card h-fit space-y-3 xl:col-start-2">
             <div className="h2">세트 전체 옮기기</div>
             <p className="text-xs text-muted">
               <b className="text-ink">{editing.groupName}</b>의 {setMates.length}과목({setMates.map((l) => `${m.names.subject(l.subjectId)} ${m.names.teacher(l.teacherId)}`).join(", ")})을 한꺼번에 다른 시간으로 옮기거나 묶음 이름을 바꿉니다. 하나라도 겹치면 아무것도 바뀌지 않습니다.
@@ -322,17 +323,17 @@ export default async function LessonsAdmin({ searchParams }: { searchParams: Pro
             <SubmitButton className="btn w-full" confirm={`${editing.groupName} ${setMates.length}과목을 모두 옮길까요? ${future ? formatDateLong(from) : "오늘"}부터 바뀝니다.`}>
               세트 {setMates.length}과목 모두 저장
             </SubmitButton>
-          </form>
+          </ActionForm>
         )}
         {editing && (
-          <form action={deleteLesson} className="xl:col-start-2">
+          <ActionForm action={deleteLesson} className="xl:col-start-2">
             <input type="hidden" name="id" value={editing.id} />
             <input type="hidden" name="back" value={base} />
             <input type="hidden" name="from" value={from} />
             <SubmitButton className="btn-danger w-full" confirm={`이 수업을 기본 시간표에서 뺄까요? ${future ? formatDateLong(from) : "오늘"}부터 시간표에 나오지 않습니다(그 전 시간표와 교체 기록은 남습니다).`}>
               이 수업 빼기
             </SubmitButton>
-          </form>
+          </ActionForm>
         )}
       </div>
     </div>

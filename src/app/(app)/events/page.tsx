@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import Link from "next/link";
 import { IconChevronLeft } from "@tabler/icons-react";
 import { requireEventManager } from "@/lib/server/auth";
@@ -118,13 +119,13 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                         {editable && (
                           <div className="flex justify-end gap-1.5">
                             <EventButton classes={classes} maxPeriod={maxPeriod} canLock={user.role === "admin"} label="고치기" className="btn text-xs" initial={input} editId={r.id} />
-                            <form action={cancelEventForm}>
+                            <ActionForm action={cancelEventForm}>
                               <input type="hidden" name="id" value={r.id} />
                               <input type="hidden" name="back" value={tab === "upcoming" ? "/events" : `/events?tab=${tab}`} />
                               <SubmitButton className="btn-danger text-xs" confirm={`행사 ${quoteEul(r.name)} 취소할까요?${n ? ` 수업 ${n}개가 원래대로 표시됩니다.` : ""}`}>
                                 취소
                               </SubmitButton>
-                            </form>
+                            </ActionForm>
                           </div>
                         )}
                         {!editable && !r.cancelledAt && <span className="text-xs text-muted">다른 분이 등록</span>}
@@ -154,7 +155,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                   <span>
                     → <b>{weekdayName(p.weekday)}요일</b> 시간표
                   </span>
-                  <form action={dayPlanForm} className="ml-auto flex items-center gap-2">
+                  <ActionForm action={dayPlanForm} className="ml-auto flex items-center gap-2">
                     <input type="hidden" name="date" value={p.date} />
                     <input type="hidden" name="remove" value="1" />
                     <input type="hidden" name="notifyField" value="1" />
@@ -165,14 +166,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     <SubmitButton className="btn-danger text-xs" confirm={`${md(p.date)} 요일 바꾸기를 지울까요? 원래 요일 시간표로 돌아갑니다.`}>
                       지우기
                     </SubmitButton>
-                  </form>
+                  </ActionForm>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-sm text-muted">앞으로 정해 둔 요일 바꾸기가 없습니다.</p>
           )}
-          <form action={dayPlanForm} className="flex flex-wrap items-end gap-3">
+          <ActionForm action={dayPlanForm} className="flex flex-wrap items-end gap-3">
             <label>
               <span className="label">날짜</span>
               <input type="date" name="date" required className="input" />
@@ -196,7 +197,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               전체 선생님께 알리기
             </label>
             <SubmitButton confirm="이날 시간표를 통째로 바꿉니다. 정할까요?">정하기</SubmitButton>
-          </form>
+          </ActionForm>
         </section>
       )}
     </div>

@@ -14,6 +14,7 @@ import { expirePastRequests } from "@/lib/server/requests";
 import { getMaster } from "@/lib/server/data";
 import NavLinks from "@/components/NavLinks";
 import PasswordForm from "@/components/PasswordForm";
+import { ToastProvider } from "@/components/Toast";
 import { logoutAction } from "./actions";
 
 /**
@@ -136,10 +137,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1080px] px-4 py-5 sm:px-8 sm:py-10">
-        {hint && <NotifyHint kind={hint} />}
-        {children}
-      </main>
+      <ToastProvider>
+        <main className="mx-auto w-full max-w-[1080px] px-4 py-5 sm:px-8 sm:py-10">
+          {hint && <NotifyHint kind={hint} />}
+          {children}
+        </main>
+      </ToastProvider>
       {/* 새 소식이 오면 F5 없이 화면을 새로 그리고, 탭 제목에 숫자를 붙인다 */}
       <LiveNews sig={live.sig} badge={live.badge} />
       {needsExtend(user) && <KeepSession />}

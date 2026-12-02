@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import ActionForm from "@/components/ActionForm";
 import SubmitButton from "@/components/SubmitButton";
-import { saveSettings, type SettingsState } from "./actions";
+import { saveSettings } from "./actions";
 import PeriodTimes from "./PeriodTimes";
 
 type Settings = {
@@ -20,27 +21,18 @@ type Settings = {
   lessonMinutes: number;
 };
 
-/** 학교 설정: 저장하지 못하면 까닭을 보여 주고, 적던 값은 그대로 둔다 */
-export default function SettingsForm({ s, maxP, periods, saved }: { s: Settings; maxP: number; periods: { number: number; startTime: string; endTime: string }[]; saved: boolean }) {
-  const [state, action] = useActionState<SettingsState, FormData>(saveSettings, {});
-  const v = state.values;
-  const text = (k: string, initial: string | number | null) => (v ? (v[k] ?? "") : (initial ?? ""));
-  const on = (k: string, initial: boolean) => (v ? v[k] === "1" : initial);
+/**
+ * 학교 설정: 저장해도 화면을 옮기지 않는다(스크롤 그대로). 결과는 아래쪽 알림으로,
+ * 저장하지 못하면 까닭을 보여 주고 적던 값은 그대로 둔다.
+ */
+export default function SettingsForm({ s, maxP, periods }: { s: Settings; maxP: number; periods: { number: number; startTime: string; endTime: string }[] }) {
+  const text = (_k: string, initial: string | number | null) => initial ?? "";
+  const on = (_k: string, initial: boolean) => initial;
   // 교시 수를 늘리면 그 교시의 시간 칸도 바로 나오게 한다
   const [rows, setRows] = useState(maxP);
   return (
-    <form action={action} className="card space-y-4">
+    <ActionForm action={saveSettings} className="card space-y-4">
       <div className="h2">학교 설정</div>
-      {state.error && (
-        <div role="alert" className="box-warn p-4 text-sm whitespace-pre-line">
-          <b>저장하지 못했습니다.</b> {state.error}
-        </div>
-      )}
-      {saved && !state.error && (
-        <p role="status" className="text-sm font-semibold text-ink">
-          저장되었습니다.
-        </p>
-      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <label className="label" htmlFor="schoolName">학교 이름</label>
@@ -111,6 +103,6 @@ export default function SettingsForm({ s, maxP, periods, saved }: { s: Settings;
       </div>
       <PeriodTimes maxP={rows} level={s.schoolLevel} minutes={s.lessonMinutes} periods={periods} />
       <SubmitButton>저장</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

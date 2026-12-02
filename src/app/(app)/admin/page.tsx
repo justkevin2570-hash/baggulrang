@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import Link from "next/link";
 import { IconAlertTriangle, IconArrowsExchange, IconCalendarEvent, IconCircleCheck, IconCloudCheck, IconCloudOff, IconListDetails, IconPlus } from "@tabler/icons-react";
 import { requireAdmin } from "@/lib/server/auth";
@@ -11,7 +12,7 @@ import RequestDetail from "@/components/RequestDetail";
 import { requestViews } from "@/lib/server/requestView";
 import { formatDateLong, formatDateShort, formatStamp, todayKST } from "@/lib/timetable/dates";
 import { setAdmin } from "./actions";
-import { approve, publish, reject } from "../requests/actions";
+import { decide, publish } from "../requests/actions";
 
 export const metadata = { title: "오늘" };
 
@@ -117,16 +118,16 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
                     주의 보고 정하기
                   </Link>
                 ) : (
-                  <form className="flex gap-2">
+                  <ActionForm action={decide} className="flex gap-2">
                     <input type="hidden" name="id" value={r.id} />
                     <input type="hidden" name="back" value="/admin" />
-                    <SubmitButton formAction={reject} className="btn-danger min-h-10" confirm="이 신청을 돌려보낼까요? 신청한 선생님께 소식이 갑니다.">
+                    <SubmitButton name="do" value="reject" className="btn-danger min-h-10" confirm="이 신청을 돌려보낼까요? 신청한 선생님께 소식이 갑니다.">
                       돌려보내기
                     </SubmitButton>
-                    <SubmitButton formAction={approve} className="btn-primary min-h-10 px-5">
+                    <SubmitButton name="do" value="approve" className="btn-primary min-h-10 px-5">
                       {s.autoApply ? "승인 · 반영" : "승인"}
                     </SubmitButton>
-                  </form>
+                  </ActionForm>
                 )}
               </div>
             </div>
@@ -141,12 +142,12 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
           <div className="flex flex-wrap items-center gap-3 border-b border-line bg-signal-soft px-4 py-3">
             <span className="min-w-8 rounded-sm bg-red-100 px-2 text-center text-sm font-semibold text-red-700">{unpublished.length}</span>
             <div className="min-w-0 flex-1 basis-60 text-[15px]">승인했지만 아직 시간표에 반영하지 않은 교체</div>
-            <form action={publish}>
+            <ActionForm action={publish}>
               <input type="hidden" name="back" value="/admin" />
               <SubmitButton className="btn-primary min-h-10" confirm={`승인한 교체 ${unpublished.length}건을 시간표에 반영하고 관련 선생님께 알릴까요?`}>
                 지금 반영하고 알리기
               </SubmitButton>
-            </form>
+            </ActionForm>
           </div>
         )}
         {todo.map((t) => (
@@ -185,14 +186,14 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
                   {m.names.teacher(u.teacherId)} 선생님 (아이디 {u.loginId})
                 </span>
                 {u.id !== me.id ? (
-                  <form action={setAdmin}>
+                  <ActionForm action={setAdmin}>
                     <input type="hidden" name="userId" value={u.id} />
                     <input type="hidden" name="role" value="teacher" />
                     <input type="hidden" name="back" value="/admin" />
                     <SubmitButton className="btn text-xs" confirm={`${m.names.teacher(u.teacherId)} 선생님 계정을 교사로 돌릴까요? 관리 메뉴가 사라지고 교사 화면으로 바뀝니다.`}>
                       교사로 돌리기
                     </SubmitButton>
-                  </form>
+                  </ActionForm>
                 ) : (
                   <span className="text-xs text-muted">지금 로그인한 계정이라 다른 관리자 계정으로 들어와 돌리세요</span>
                 )}

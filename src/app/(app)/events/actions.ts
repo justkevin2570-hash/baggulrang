@@ -1,8 +1,8 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { done, failed, type FormResult } from "@/lib/formResult";
 import { revalidatePath } from "next/cache";
-import { requireEventManager, safeBack } from "@/lib/server/auth";
+import { requireEventManager } from "@/lib/server/auth";
 import { cancelEvent, parseEventInput, previewEvent, saveEvent, type EventPreview } from "@/lib/server/events";
 import { quoteEul } from "@/lib/timetable/events";
 import { requireAdmin } from "@/lib/server/auth";
@@ -37,21 +37,20 @@ export async function cancelEventAction(id: number): Promise<{ ok: true; message
 }
 
 /** 행사 목록 화면의 취소 버튼 */
-export async function cancelEventForm(f: FormData) {
+export async function cancelEventForm(f: FormData): Promise<FormResult> {
   const user = await requireEventManager();
   const res = await cancelEvent(user, Number(f.get("id")));
   revalidatePath("/", "layout");
-  const back = safeBack(f.get("back"), "/events");
-  const q = res.ok ? `done=${encodeURIComponent(`행사 ${quoteEul(res.name)} 취소했습니다.`)}` : `error=${encodeURIComponent(res.error)}`;
-  redirect(`${back}${back.includes("?") ? "&" : "?"}${q}`);
+  // 화면을 옮기지 않고(스크롤 그대로) 아래쪽 알림으로
+  return res.ok ? done(`행사 ${quoteEul(res.name)} 취소했습니다.`) : failed(res.error);
 }
 
 /** 요일 바꾸기 등록·지우기('관련 선생님께 알리기' 칸이 있으면 그 값을 따른다) */
-export async function dayPlanForm(f: FormData) {
+export async function dayPlanForm(f: FormData): Promise<FormResult> {
   const user = await requireAdmin();
   const notify = f.get("notifyField") ? f.get("notify") === "1" : true;
   const date = String(f.get("date") ?? "");
   const res = f.get("remove") === "1" ? await removeDayPlan(user, date, notify) : await addDayPlan(user, date, Number(f.get("weekday")), notify);
   revalidatePath("/", "layout");
-  redirect(`/events?${res.ok ? `done=${encodeURIComponent(res.message)}` : `error=${encodeURIComponent(res.error)}`}#dayplans`);
+  return res.ok ? done(res.message) : failed(res.error);
 }

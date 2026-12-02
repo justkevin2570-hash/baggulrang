@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
 import { formatBlocks } from "@/lib/timetable/blocks";
@@ -29,7 +30,7 @@ export default async function BlocksAdmin({ searchParams }: { searchParams: Prom
       </Notice>
       {sp.note && <div className="box p-4 text-sm">{sp.note}</div>}
 
-      <form action={saveTeacherBlocks} className="card flex flex-wrap items-end gap-3">
+      <ActionForm action={saveTeacherBlocks} reset className="card flex flex-wrap items-end gap-3">
         <input type="hidden" name="add" value="1" />
         <div>
           <label className="label" htmlFor="bt">선생님</label>
@@ -62,7 +63,7 @@ export default async function BlocksAdmin({ searchParams }: { searchParams: Prom
         <p className="w-full text-xs text-muted">
           요일 뒤에 교시를 적습니다. 이어진 교시는 5-7, 떨어진 교시는 5·7 또는 5,7. 요일별 교시 수: {["월", "화", "수", "목", "금"].map((d, i) => `${d}${ppd[i]}`).join(" ")}
         </p>
-      </form>
+      </ActionForm>
 
       <div className="card space-y-2">
         <div className="h2">정해진 선생님 {withBlocks.length}</div>
@@ -91,9 +92,9 @@ export default async function BlocksAdmin({ searchParams }: { searchParams: Prom
                         {!t.active && <span className="ml-1.5 text-xs font-normal text-muted">(재직 해제)</span>}
                       </td>
                       <td>
-                        <form id={formId} action={saveTeacherBlocks}>
+                        <ActionForm id={formId} action={saveTeacherBlocks}>
                           <input type="hidden" name="teacherId" value={t.id} />
-                        </form>
+                        </ActionForm>
                         <input form={formId} name="slots" defaultValue={formatBlocks(list)} className="input w-48" aria-label={`${t.name} 교체 불가 시간`} maxLength={100} />
                       </td>
                       <td>

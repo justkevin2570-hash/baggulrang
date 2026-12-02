@@ -1,7 +1,7 @@
 "use server";
 
 import { randomBytes, randomUUID } from "node:crypto";
-import { redirect } from "next/navigation";
+import { done, type FormResult } from "@/lib/formResult";
 import { looksCreative } from "@/lib/timetable/creative";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
@@ -17,8 +17,19 @@ import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sam
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
-function fail(path: string, msg: string): never {
-  redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
+/** 저장하지 못한 까닭을 알리고 멈춘다(화면은 그대로, 적던 값도 그대로). path 는 예전 호출 모양을 남겨 둔 것 */
+function fail(_path: string, msg: string): never {
+  throw new FormError(msg);
+}
+
+/** 저장 버튼 공통: FormError 는 화면에 보일 까닭으로 돌려주고, 나머지 오류는 그대로 던진다 */
+async function guard(run: () => Promise<FormResult>): Promise<FormResult> {
+  try {
+    return await run();
+  } catch (e) {
+    if (e instanceof FormError) return { ok: false, error: e.message };
+    throw e;
+  }
 }
 
 /** "1400", "9:05", "14:00" → "14:00". 알아볼 수 없으면 null */
@@ -32,23 +43,17 @@ function hhmm(v: string): string | null {
 }
 
 /* 학교 설정 */
-export type SettingsState = { error?: string; values?: Record<string, string> };
 
 /** 저장하지 못한 까닭. 화면에 그대로 보여 주고, 적던 값은 남긴다 */
 class FormError extends Error {}
 
-export async function saveSettings(_prev: SettingsState, f: FormData): Promise<SettingsState> {
+export async function saveSettings(f: FormData): Promise<FormResult> {
   await requireAdmin();
-  try {
+  return guard(async () => {
     await writeSettings(f);
-  } catch (e) {
-    if (!(e instanceof FormError)) throw e;
-    const values: Record<string, string> = {};
-    for (const [k, v] of f.entries()) if (typeof v === "string") values[k] = v;
-    return { error: e.message, values };
-  }
-  revalidatePath("/", "layout");
-  redirect("/admin/settings/school?saved=1");
+    revalidatePath("/", "layout");
+    return done("학교 설정을 저장했습니다.");
+  });
 }
 
 async function writeSettings(f: FormData) {
@@ -125,30 +130,42 @@ function keepPastTerm(past: { start: string; end: string }[], old: { termStart: 
 }
 
 /** 남겨 둔 지난 학기 하나를 지운다(그 기간은 다시 '방학'으로 보인다) */
-export async function removePastTerm(f: FormData) {
+export async function removePastTerm(f: FormData): Promise<FormResult> {
+  return guard(() => removePastTermRun(f));
+}
+
+async function removePastTermRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const [s] = await db.select({ pastTerms: schema.settings.pastTerms }).from(schema.settings).where(eq(schema.settings.id, 1));
   const start = str(f, "start");
   await db.update(schema.settings).set({ pastTerms: (s?.pastTerms ?? []).filter((t) => t.start !== start) }).where(eq(schema.settings.id, 1));
   revalidatePath("/", "layout");
-  redirect("/admin/settings/school?saved=1#terms");
+  return done("지난 학기 기간을 지웠습니다.");
 }
 
 /* 학생용 보기: 로그인 없이 학급 시간표·바뀐 수업만 보는 주소(/board/열쇠)를 만들거나 없앤다 */
-export async function setPublicBoard(f: FormData) {
+export async function setPublicBoard(f: FormData): Promise<FormResult> {
+  return guard(() => setPublicBoardRun(f));
+}
+
+async function setPublicBoardRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const publicKey = f.get("on") === "1" ? randomBytes(9).toString("base64url") : null;
   await db.insert(schema.settings).values({ id: 1, publicKey }).onConflictDoUpdate({ target: schema.settings.id, set: { publicKey } });
   revalidatePath("/", "layout");
-  redirect("/admin/settings/school?saved=1#board");
+  return done(publicKey ? "학생용 보기를 켰습니다." : "학생용 보기를 껐습니다.");
 }
 
 /** 학생용 보기에 선생님 이름을 보일지(끄면 과목만) */
-export async function setBoardTeachers(f: FormData) {
+export async function setBoardTeachers(f: FormData): Promise<FormResult> {
+  return guard(() => setBoardTeachersRun(f));
+}
+
+async function setBoardTeachersRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   await db.update(schema.settings).set({ boardShowTeachers: f.get("on") === "1" }).where(eq(schema.settings.id, 1));
   revalidatePath("/", "layout");
-  redirect("/admin/settings/school?saved=1#board");
+  return done();
 }
 
 /* 교사 */
@@ -210,7 +227,11 @@ async function leftAfterLeave(teacherId: number, name: string): Promise<string> 
   return parts.length ? `${name} 선생님의 재직을 해제했지만 ${parts.join(", ")}이(가) 남아 있습니다. 수업은 '수업 넘기기'나 기본 시간표 편집으로, 대강·자습은 교체 화면에서 다른 선생님으로, 신청은 신청 메뉴에서 처리해 주세요.` : "";
 }
 
-export async function saveTeacher(f: FormData) {
+export async function saveTeacher(f: FormData): Promise<FormResult> {
+  return guard(() => saveTeacherRun(f));
+}
+
+async function saveTeacherRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const name = str(f, "name");
   let left = "";
@@ -221,8 +242,9 @@ export async function saveTeacher(f: FormData) {
     fail("/admin/teachers", e.message);
   }
   revalidatePath("/", "layout");
-  if (left) redirect(`/admin/teachers?saved=1&left=${encodeURIComponent(left)}`);
-  redirect("/admin/teachers?saved=1");
+  // 재직 해제했는데 남은 수업이 있으면 화면 위 안내 상자로 알린다(주소만 바꾸고 스크롤은 그대로)
+  if (left) return done("저장했습니다.", `/admin/teachers?left=${encodeURIComponent(left)}`);
+  return done("저장했습니다.");
 }
 
 /** 교사 표에서 고친 줄을 한꺼번에 저장한다. 문제가 있는 줄은 건너뛰고 까닭을 돌려준다 */
@@ -246,7 +268,11 @@ export async function saveTeacherRows(rows: { id: number; name: string; departme
 }
 
 /** 선생님의 로그인 계정만 지운다(선생님과 시간표는 그대로). 교체 신청 기록이 있는 계정은 지우지 않는다 */
-export async function deleteTeacherAccount(f: FormData) {
+export async function deleteTeacherAccount(f: FormData): Promise<FormResult> {
+  return guard(() => deleteTeacherAccountRun(f));
+}
+
+async function deleteTeacherAccountRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.id, num(f, "userId")));
   if (!u || u.teacherId == null) fail("/admin/teachers", "선생님 계정이 아닙니다.");
@@ -256,7 +282,7 @@ export async function deleteTeacherAccount(f: FormData) {
   await db.delete(schema.users).where(eq(schema.users.id, u.id));
   clearLoginFails(u.loginId);
   revalidatePath("/", "layout");
-  redirect("/admin/teachers?saved=1");
+  return done(`${u.name} 선생님 로그인 계정을 지웠습니다.`);
 }
 
 /** 로그인 잠금 풀기(비밀번호를 여러 번 틀려 잠긴 계정) */
@@ -273,7 +299,11 @@ export async function unlockLogin(f: FormData) {
  * 기록이 있으면 지우지 않고 이유를 알려 준다(지우면 시간표·기록이 깨지므로 재직 체크를 끄도록 안내).
  * 로그인 계정은 함께 지운다.
  */
-export async function deleteTeacher(f: FormData) {
+export async function deleteTeacher(f: FormData): Promise<FormResult> {
+  return guard(() => deleteTeacherRun(f));
+}
+
+async function deleteTeacherRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const id = num(f, "id");
   const [t] = await db.select().from(schema.teachers).where(eq(schema.teachers.id, id));
@@ -305,10 +335,14 @@ export async function deleteTeacher(f: FormData) {
     await tx.delete(schema.teachers).where(eq(schema.teachers.id, id));
   });
   revalidatePath("/", "layout");
-  redirect(`/admin/teachers?deleted=${encodeURIComponent(t.name)}`);
+  return done(`${t.name} 선생님을 지웠습니다.`);
 }
 
-export async function setAdmin(f: FormData) {
+export async function setAdmin(f: FormData): Promise<FormResult> {
+  return guard(() => setAdminRun(f));
+}
+
+async function setAdminRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const userId = num(f, "userId");
   if (userId === me.id) fail("/admin/teachers", "본인의 관리자 권한은 해제할 수 없습니다.");
@@ -316,7 +350,7 @@ export async function setAdmin(f: FormData) {
   if (f.get("role") === "admin") fail("/admin/teachers", "선생님 계정은 관리자로 바꿀 수 없습니다. 아래 '관리자 계정'에서 관리 전용 계정을 만드세요.");
   await db.update(schema.users).set({ role: f.get("role") === "admin" ? "admin" : "teacher" }).where(eq(schema.users.id, userId));
   revalidatePath("/", "layout");
-  redirect(safeBack(f.get("back"), "/admin/teachers"));
+  return done();
 }
 
 /** 행사 처리 권한 켜기/끄기(교사 계정). 관리자는 권한과 상관없이 항상 가능 */
@@ -329,7 +363,11 @@ export async function setEventPermission(f: FormData) {
 }
 
 /* 학급·과목·특별실 */
-export async function addBasic(f: FormData) {
+export async function addBasic(f: FormData): Promise<FormResult> {
+  return guard(() => addBasicRun(f));
+}
+
+async function addBasicRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const kind = str(f, "kind");
   try {
@@ -344,11 +382,15 @@ export async function addBasic(f: FormData) {
     fail("/admin/basics", "추가할 수 없습니다(이미 있는 것인지, 학년·반 숫자가 맞는지 확인하세요).");
   }
   revalidatePath("/", "layout");
-  redirect("/admin/basics?saved=1");
+  return done();
 }
 
 /** 이름 고치기: 수업·기록은 그대로 두고 이름(학급은 학년·반)만 바꾼다 */
-export async function renameBasic(f: FormData) {
+export async function renameBasic(f: FormData): Promise<FormResult> {
+  return guard(() => renameBasicRun(f));
+}
+
+async function renameBasicRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const kind = str(f, "kind");
   const id = num(f, "id");
@@ -367,10 +409,14 @@ export async function renameBasic(f: FormData) {
     fail("/admin/basics", kind === "class" ? "고칠 수 없습니다. 같은 학년·반이 이미 있는지 확인하세요." : "고칠 수 없습니다. 이름을 확인하세요.");
   }
   revalidatePath("/", "layout");
-  redirect("/admin/basics?saved=1");
+  return done();
 }
 
-export async function deleteBasic(f: FormData) {
+export async function deleteBasic(f: FormData): Promise<FormResult> {
+  return guard(() => deleteBasicRun(f));
+}
+
+async function deleteBasicRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const kind = str(f, "kind");
   const id = num(f, "id");
@@ -390,7 +436,7 @@ export async function deleteBasic(f: FormData) {
     fail("/admin/basics", "시간표에서 쓰고 있어 지울 수 없습니다. 이름만 바꾸려면 '이름 고치기'를 쓰고, 정말 없애려면 기본 시간표에서 그 학급·과목의 수업을 먼저 지우세요(지난 기록이 있는 수업은 남습니다).");
   }
   revalidatePath("/", "layout");
-  redirect("/admin/basics?saved=1");
+  return done();
 }
 
 /* 기본 시간표 */
@@ -487,7 +533,11 @@ async function prepareLesson(input: LessonInput, from: string, today: string, to
 
 const cleanBack = (back: string) => back.replace(/&?(wd|p|edit|error)=[^&]*/g, "");
 
-export async function saveLesson(f: FormData) {
+export async function saveLesson(f: FormData): Promise<FormResult> {
+  return guard(() => saveLessonRun(f));
+}
+
+async function saveLessonRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const back = safeBack(f.get("back"), "/admin/lessons");
   const today = todayKST();
@@ -506,14 +556,19 @@ export async function saveLesson(f: FormData) {
     fail(back, e.message);
   }
   revalidatePath("/", "layout");
-  redirect(cleanBack(back));
+  // 편집 칸을 닫으려고 주소만 바꾼다(스크롤 그대로)
+  return done("저장했습니다.", cleanBack(back));
 }
 
 /**
  * 세트수업(같은 시간·같은 묶음 이름의 수업들) 전체를 한꺼번에 다른 요일·교시로 옮기거나 묶음 이름을 바꾼다.
  * 하나라도 안 되면 아무것도 바꾸지 않는다.
  */
-export async function moveLessonSet(f: FormData) {
+export async function moveLessonSet(f: FormData): Promise<FormResult> {
+  return guard(() => moveLessonSetRun(f));
+}
+
+async function moveLessonSetRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const back = safeBack(f.get("back"), "/admin/lessons");
   const today = todayKST();
@@ -540,10 +595,15 @@ export async function moveLessonSet(f: FormData) {
     }
   });
   revalidatePath("/", "layout");
-  redirect(cleanBack(back));
+  // 편집 칸을 닫으려고 주소만 바꾼다(스크롤 그대로)
+  return done("저장했습니다.", cleanBack(back));
 }
 
-export async function deleteLesson(f: FormData) {
+export async function deleteLesson(f: FormData): Promise<FormResult> {
+  return guard(() => deleteLessonRun(f));
+}
+
+async function deleteLessonRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const back = safeBack(f.get("back"), "/admin/lessons");
   const id = num(f, "id");
@@ -551,7 +611,7 @@ export async function deleteLesson(f: FormData) {
   const from = effectiveFrom(f, today);
   await withChangeLock(async () => {
     const [old] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, id));
-    if (!old || !lessonOn(old, from)) redirect(back);
+    if (!old || !lessonOn(old, from)) fail(back, "이미 지워진 수업입니다. 새로고침해 주세요.");
     const ties = await lessonTies(id, from);
     if (ties.future || ties.open) fail(`${back}${back.includes("?") ? "&" : "?"}edit=${id}`, `이 수업에는 ${formatDateShort(from)}부터의 교체 ${ties.future}건, 진행 중 신청 ${ties.open}건이 걸려 있습니다. 신청·기록 메뉴에서 먼저 취소한 뒤 지우세요.`);
     const [settings] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
@@ -561,7 +621,7 @@ export async function deleteLesson(f: FormData) {
     else await db.delete(schema.lessons).where(eq(schema.lessons.id, id));
   });
   revalidatePath("/", "layout");
-  redirect(back);
+  return done("수업을 지웠습니다.", cleanBack(back));
 }
 
 /**
@@ -569,7 +629,11 @@ export async function deleteLesson(f: FormData) {
  * 수업 고치기와 같은 방식이라 그 전 시간표·교체 기록은 원래 선생님 이름으로 남는다. 하나라도 안 되면 아무것도 바꾸지 않는다.
  * 고르면 담임 반도 넘긴다.
  */
-export async function handOverLessons(f: FormData) {
+export async function handOverLessons(f: FormData): Promise<FormResult> {
+  return guard(() => handOverLessonsRun(f));
+}
+
+async function handOverLessonsRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const back = "/admin/teachers";
   const [fromId, toId] = [num(f, "fromTeacher"), num(f, "toTeacher")];
@@ -612,7 +676,7 @@ export async function handOverLessons(f: FormData) {
   });
   revalidatePath("/", "layout");
   const what = [count && `수업 ${count}개`, withHomeroom && a.homeroomClassId && "담임 반"].filter(Boolean).join(", ");
-  redirect(`${back}?done=${encodeURIComponent(`${a.name} 선생님의 ${what}을(를) ${formatDateShort(from)}부터 ${b.name} 선생님에게 넘겼습니다. 그 전 시간표와 교체 기록은 그대로입니다.`)}`);
+  return done(`${a.name} 선생님의 ${what}을(를) ${formatDateShort(from)}부터 ${b.name} 선생님에게 넘겼습니다. 그 전 시간표와 교체 기록은 그대로입니다.`);
 }
 
 /* 계정 한꺼번에 만들기: 로그인 계정이 없는 재직 선생님 모두 */
@@ -647,7 +711,11 @@ export async function createAccounts(): Promise<BulkState> {
 }
 
 /* 관리자 전용 계정(선생님과 연결되지 않은 계정) */
-export async function saveAdminAccount(f: FormData) {
+export async function saveAdminAccount(f: FormData): Promise<FormResult> {
+  return guard(() => saveAdminAccountRun(f));
+}
+
+async function saveAdminAccountRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const id = num(f, "id");
   const loginId = str(f, "loginId");
@@ -667,10 +735,14 @@ export async function saveAdminAccount(f: FormData) {
     await db.insert(schema.users).values({ loginId, name: "관리자", passwordHash: await hashPassword(password), role: "admin", teacherId: null, mustChangePassword: true });
   }
   revalidatePath("/admin/teachers");
-  redirect("/admin/teachers?saved=1");
+  return done();
 }
 
-export async function deleteAdminAccount(f: FormData) {
+export async function deleteAdminAccount(f: FormData): Promise<FormResult> {
+  return guard(() => deleteAdminAccountRun(f));
+}
+
+async function deleteAdminAccountRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const id = num(f, "id");
   if (id === me.id) fail("/admin/teachers", "지금 로그인한 본인 계정은 지울 수 없습니다.");
@@ -679,11 +751,15 @@ export async function deleteAdminAccount(f: FormData) {
   // 교체 신청 기록이 걸려 있지 않은 계정만(관리자 전용 계정은 신청을 내지 않는다)
   await db.delete(schema.users).where(eq(schema.users.id, id));
   revalidatePath("/admin/teachers");
-  redirect("/admin/teachers?saved=1");
+  return done();
 }
 
 /* 복무(출장·연가 등): 관리자가 직접 적거나 지운다. 수업이 없는 시간·종일 복무도 적을 수 있다 */
-export async function addAbsence(f: FormData) {
+export async function addAbsence(f: FormData): Promise<FormResult> {
+  return guard(() => addAbsenceRun(f));
+}
+
+async function addAbsenceRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const back = "/admin/absences";
   const teacherId = num(f, "teacherId");
@@ -721,21 +797,30 @@ export async function addAbsence(f: FormData) {
     own ? `그 시간에 이 선생님 수업 ${own}시간이 있어 시간표에 분홍 칸으로 표시됩니다. 아래 목록에서 [과목/교사 수정]을 누르거나 교체 화면에서 대강·자습이나 교체를 넣어 주세요.` : null,
     cover.length ? `다른 선생님 수업의 대강·자습 ${cover.length}건도 맡고 있습니다(${cover.slice(0, 5).map((o) => `${formatDateShort(o.date)} ${o.period}교시 ${m.names.classes(o.classIds)}`).join(", ")}${cover.length > 5 ? " …" : ""}). 다른 선생님으로 바꿔 주세요.` : null,
   ].filter(Boolean).join("\n");
-  redirect(`${back}?saved=${days.length}&batch=${batchId}${note ? `&note=${encodeURIComponent(note)}` : ""}`);
+  // 적은 복무와 확인할 점은 화면 위 상자로 보여 준다(주소만 바꾸고 스크롤은 그대로)
+  return done(`복무 ${days.length}일을 적었습니다.`, `${back}?saved=${days.length}&batch=${batchId}${note ? `&note=${encodeURIComponent(note)}` : ""}`);
 }
 
-export async function deleteAbsence(f: FormData) {
+export async function deleteAbsence(f: FormData): Promise<FormResult> {
+  return guard(() => deleteAbsenceRun(f));
+}
+
+async function deleteAbsenceRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   await db.delete(schema.absences).where(eq(schema.absences.id, num(f, "id")));
   revalidatePath("/", "layout");
-  redirect("/admin/absences?saved=0");
+  return done("지웠습니다.");
 }
 
 
 /* 교체 불가 시간(겸임 등) */
 
 /** 한 선생님의 교체 불가 시간 저장(비우면 지움). 막지는 않고 바꾸면 경고만 나온다 */
-export async function saveTeacherBlocks(f: FormData) {
+export async function saveTeacherBlocks(f: FormData): Promise<FormResult> {
+  return guard(() => saveTeacherBlocksRun(f));
+}
+
+async function saveTeacherBlocksRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const back = "/admin/blocks";
   const teacherId = num(f, "teacherId");
@@ -753,5 +838,7 @@ export async function saveTeacherBlocks(f: FormData) {
   );
   const clash = blockLessonClash(parsed.slots, lessons, t.id, t.name);
   revalidatePath("/", "layout");
-  redirect(`${back}?done=${encodeURIComponent(parsed.slots.length ? `${t.name} 선생님 교체 불가 시간을 저장했습니다.` : `${t.name} 선생님 교체 불가 시간을 지웠습니다.`)}${clash ? `&note=${encodeURIComponent(clash)}` : ""}`);
+  const msg = parsed.slots.length ? `${t.name} 선생님 교체 불가 시간을 저장했습니다.` : `${t.name} 선생님 교체 불가 시간을 지웠습니다.`;
+  // 기본 수업과 겹치면 화면 위 확인 상자로(주소만 바꾸고 스크롤은 그대로)
+  return done(msg, clash ? `${back}?note=${encodeURIComponent(clash)}` : `${back}`);
 }

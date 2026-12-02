@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
 import SubmitButton from "@/components/SubmitButton";
@@ -37,7 +38,6 @@ export default async function SchoolSettingsPage({ searchParams }: { searchParam
         }}
         maxP={maxP}
         periods={m.periods.map((p) => ({ number: p.number, startTime: p.startTime, endTime: p.endTime }))}
-        saved={!!sp.saved}
       />
 
       {s.pastTerms.length > 0 && (
@@ -50,12 +50,12 @@ export default async function SchoolSettingsPage({ searchParams }: { searchParam
                 <span className="mono">
                   {t.start} ~ {t.end}
                 </span>
-                <form action={removePastTerm}>
+                <ActionForm action={removePastTerm}>
                   <input type="hidden" name="start" value={t.start} />
                   <SubmitButton className="btn text-xs" confirm={`${t.start} ~ ${t.end} 기간을 지울까요? 그 기간은 다시 '방학'으로 보입니다.`}>
                     지우기
                   </SubmitButton>
-                </form>
+                </ActionForm>
               </li>
             ))}
           </ul>
@@ -71,26 +71,26 @@ export default async function SchoolSettingsPage({ searchParams }: { searchParam
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <CopyLink path={`/board/${s.publicKey}`} qr />
-              <form action={setPublicBoard}>
+              <ActionForm action={setPublicBoard}>
                 <input type="hidden" name="on" value="0" />
                 <SubmitButton className="btn-danger" confirm="학생용 보기를 끌까요? 지금 주소로는 더 볼 수 없게 됩니다.">
                   끄기
                 </SubmitButton>
-              </form>
+              </ActionForm>
             </div>
-            <form action={setBoardTeachers} className="flex flex-wrap items-center gap-3 text-sm">
+            <ActionForm action={setBoardTeachers} className="flex flex-wrap items-center gap-3 text-sm">
               <input type="hidden" name="on" value={s.boardShowTeachers ? "0" : "1"} />
               <span>
                 선생님 이름: <b>{s.boardShowTeachers ? "보임" : "가림(과목만 보임)"}</b>
               </span>
               <SubmitButton className="btn">{s.boardShowTeachers ? "이름 가리기" : "이름 보이기"}</SubmitButton>
-            </form>
+            </ActionForm>
           </div>
         ) : (
-          <form action={setPublicBoard}>
+          <ActionForm action={setPublicBoard}>
             <input type="hidden" name="on" value="1" />
             <SubmitButton className="btn">학생용 보기 켜기</SubmitButton>
-          </form>
+          </ActionForm>
         )}
       </section>
     </div>

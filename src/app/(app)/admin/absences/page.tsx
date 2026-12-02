@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ABSENCE_TYPES } from "@/db/schema";
@@ -87,7 +88,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
         </section>
       )}
 
-      <form action={addAbsence} className="card flex flex-wrap items-end gap-3">
+      <ActionForm action={addAbsence} reset className="card flex flex-wrap items-end gap-3">
         <div className="h2 w-full">복무 적기</div>
         <label>
           <span className="label">선생님</span>
@@ -127,7 +128,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
           <input name="reason" className="input w-full" maxLength={200} placeholder="예: 교육청 회의" />
         </label>
         <SubmitButton>적기</SubmitButton>
-      </form>
+      </ActionForm>
 
       <div className="card overflow-x-auto">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -163,7 +164,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
                   <td className="min-w-32">{a.reason}</td>
                   <td className="text-xs whitespace-nowrap text-muted">{source(a.batchId)}</td>
                   <td>
-                    <form action={deleteAbsence}>
+                    <ActionForm action={deleteAbsence}>
                       <input type="hidden" name="id" value={a.id} />
                       <SubmitButton
                         className="btn text-xs"
@@ -171,7 +172,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
                       >
                         지우기
                       </SubmitButton>
-                    </form>
+                    </ActionForm>
                   </td>
                 </tr>
               ))}

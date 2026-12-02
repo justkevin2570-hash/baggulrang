@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { db, schema } from "@/db";
 import { lockedLoginIds, requireAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
@@ -91,7 +92,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <form action={saveTeacher} className="card flex flex-wrap items-end gap-2">
+      <ActionForm action={saveTeacher} reset className="card flex flex-wrap items-end gap-2">
         <div className="h2 w-full">교사 추가</div>
         <div><label className="label">이름</label><input name="name" className="input" required /></div>
         <div><label className="label">교과</label><input name="department" className="input" list="depts" /></div>
@@ -99,7 +100,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
         <div><label className="label">처음 비밀번호(8자 이상)</label><input name="password" className="input" type="password" minLength={8} /></div>
         <input type="hidden" name="active" value="on" />
         <SubmitButton>추가</SubmitButton>
-      </form>
+      </ActionForm>
 
       <datalist id="depts">
         {depts.map((d) => (
@@ -109,7 +110,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
       <BulkAccounts missing={m.teachers.filter((t) => t.active && !userByTeacher.has(t.id)).length} />
       <details className="card">
         <summary className="h2 cursor-pointer">수업 넘기기 (휴직·기간제 선생님으로 바뀔 때)</summary>
-        <form action={handOverLessons} className="mt-3 flex flex-wrap items-end gap-3">
+        <ActionForm action={handOverLessons} className="mt-3 flex flex-wrap items-end gap-3">
           <p className="w-full text-sm text-muted">한 선생님의 기본 수업을 고른 날부터 다른 선생님에게 모두 넘깁니다. 그 전 시간표와 교체 기록은 원래 선생님 이름 그대로 남습니다. 기간제 선생님은 먼저 위 &apos;교사 추가&apos;로 넣으세요. 하나라도 겹치면 아무것도 바꾸지 않고 까닭을 알려 줍니다.</p>
           <label>
             <span className="label">넘기는 선생님</span>
@@ -149,7 +150,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
             담임 반도
           </label>
           <SubmitButton confirm="고른 날부터 수업을 모두 넘길까요? 넘긴 뒤에는 넘기는 선생님의 재직 체크를 끄면 됩니다.">넘기기</SubmitButton>
-        </form>
+        </ActionForm>
       </details>
       {noDept.length > 0 && (
         <p className="box-warn p-4 text-sm">
@@ -209,12 +210,12 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                     <input form={formId} name="loginId" defaultValue={u?.loginId ?? ""} className="input w-20 px-2" placeholder="없음" autoCapitalize="none" aria-label="아이디" />
                     {u && isLocked(u.loginId) && <Unlock userId={u.id} loginId={u.loginId} />}
                     {u && u.id !== me.id && (
-                      <form action={deleteTeacherAccount}>
+                      <ActionForm action={deleteTeacherAccount}>
                         <input type="hidden" name="userId" value={u.id} />
                         <SubmitButton className="text-xs text-muted underline underline-offset-2 hover:text-ink" confirm={`${t.name} 선생님의 로그인 계정(${u.loginId})만 지울까요? 선생님과 시간표는 그대로 남고, 다시 로그인하려면 계정을 새로 만들어야 합니다.`}>
                           계정 지우기
                         </SubmitButton>
-                      </form>
+                      </ActionForm>
                     )}
                   </td>
                   <td><input form={formId} name="password" type="password" className="input w-28 px-2" placeholder={u ? "바꿀 때만" : "새 비밀번호"} minLength={8} autoComplete="new-password" aria-label="새 비밀번호" /></td>
@@ -227,14 +228,14 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                     {u && (
                       // 관리자는 선생님과 연결하지 않는다(아래 '관리자 계정'에서 따로 만듦). 예전에 연결된 계정만 교사로 돌릴 수 있다
                       u.role === "admin" && (
-                        <form action={setAdmin} className="flex items-center gap-1">
+                        <ActionForm action={setAdmin} className="flex items-center gap-1">
                           <input type="hidden" name="userId" value={u.id} />
                           <input type="hidden" name="role" value="teacher" />
                           <span className="badge bg-blue-100 text-blue-700">관리자</span>
                           <SubmitButton className="btn text-xs whitespace-nowrap" confirm={`${t.name} 선생님 계정을 교사로 돌릴까요? 관리 메뉴가 사라지고 교사 화면으로 바뀝니다.`}>
                             교사로 돌리기
                           </SubmitButton>
-                        </form>
+                        </ActionForm>
                       )
                     )}
                     {u &&
@@ -261,12 +262,12 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                         삭제 불가
                       </span>
                     ) : (
-                      <form action={deleteTeacher}>
+                      <ActionForm action={deleteTeacher}>
                         <input type="hidden" name="id" value={t.id} />
                         <SubmitButton className="btn text-xs" confirm={`${t.name} 선생님을 지울까요? 로그인 계정도 함께 지워지고 되돌릴 수 없습니다.`}>
                           지우기
                         </SubmitButton>
-                      </form>
+                      </ActionForm>
                     )}
                   </td>
                 </tr>
@@ -291,19 +292,19 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                 </td>
                 <td><input form={`a${u.id}`} name="password" type="password" className="input w-36" placeholder="비밀번호 변경 시 입력" minLength={8} /></td>
                 <td>
-                  <form id={`a${u.id}`} action={saveAdminAccount}>
+                  <ActionForm id={`a${u.id}`} action={saveAdminAccount}>
                     <input type="hidden" name="id" value={u.id} />
                     <SubmitButton className="btn text-xs">저장</SubmitButton>
-                  </form>
+                  </ActionForm>
                 </td>
                 <td>
                   {u.id === me.id ? (
                     <span className="text-xs text-muted">지금 로그인한 계정</span>
                   ) : (
-                    <form action={deleteAdminAccount}>
+                    <ActionForm action={deleteAdminAccount}>
                       <input type="hidden" name="id" value={u.id} />
                       <SubmitButton className="btn text-xs" confirm={`관리자 계정 ${u.loginId}를 지울까요?`}>지우기</SubmitButton>
-                    </form>
+                    </ActionForm>
                   )}
                 </td>
               </tr>
@@ -311,11 +312,11 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
           </tbody>
         </table>
         </div>
-        <form action={saveAdminAccount} className="flex flex-wrap items-end gap-2">
+        <ActionForm action={saveAdminAccount} reset className="flex flex-wrap items-end gap-2">
           <div><label className="label">새 관리자 아이디</label><input name="loginId" className="input w-32" required /></div>
           <div><label className="label">처음 비밀번호(8자 이상)</label><input name="password" type="password" className="input w-36" minLength={8} required /></div>
           <SubmitButton className="btn">관리자 계정 추가</SubmitButton>
-        </form>
+        </ActionForm>
       </section>
       <p className="text-xs text-muted">아이디는 대소문자를 가리지 않습니다. &apos;삭제 불가&apos;에 마우스를 올리면(휴대폰은 길게 누르면) 까닭이 나옵니다. 재직을 해제한 선생님은 로그인할 수 없습니다. 비활성(재직 해제) 교사는 대강 후보에서 빠집니다. 지우기는 맡은 수업과 교체·신청·복무 기록이 없는 교사만 됩니다. 행사 처리 권한을 받은 교사는 행사(체육대회·시험 등)를 등록·수정·취소할 수 있고, 수업 교체 확정은 여전히 관리자만 합니다.</p>
     </div>

@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
 import SubmitButton from "@/components/SubmitButton";
@@ -16,19 +17,19 @@ function Item({ label, mark, kind, id, what, children }: { label: string; mark?:
         <span className="text-xs font-normal text-muted group-open:hidden">고치기</span>
       </summary>
       <div className="flex flex-wrap items-end gap-2 border-t border-line p-2.5">
-        <form action={renameBasic} className="flex flex-wrap items-end gap-2">
+        <ActionForm action={renameBasic} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={id} />
           {children}
           <SubmitButton className="btn">저장</SubmitButton>
-        </form>
-        <form action={deleteBasic} className="ml-auto">
+        </ActionForm>
+        <ActionForm action={deleteBasic} className="ml-auto">
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={id} />
           <SubmitButton className="btn-danger" confirm={`${what} '${label}'을(를) 지울까요? 시간표에서 쓰고 있으면 지워지지 않습니다.`}>
             지우기
           </SubmitButton>
-        </form>
+        </ActionForm>
       </div>
     </details>
   );
@@ -61,7 +62,7 @@ export default async function BasicsAdmin({ searchParams }: { searchParams: Prom
               </Item>
             ))}
           </div>
-          <form action={addBasic} className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+          <ActionForm action={addBasic} reset className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             <input type="hidden" name="kind" value="class" />
             <label>
               <span className="label">학년</span>
@@ -72,7 +73,7 @@ export default async function BasicsAdmin({ searchParams }: { searchParams: Prom
               <input name="number" type="number" min={1} max={99} className="input w-20" required />
             </label>
             <SubmitButton className="btn">학급 추가</SubmitButton>
-          </form>
+          </ActionForm>
         </section>
 
         <section className="card space-y-3">
@@ -98,7 +99,7 @@ export default async function BasicsAdmin({ searchParams }: { searchParams: Prom
             ))}
           </div>
           <p className="text-xs text-muted">창체로 표시한 과목(자율·진로·동아리 등)은 교체할 때 추천 목록에 나오지 않고 초록·노랑 칸으로 표시되지 않습니다. 눌러서 바꿀 수는 있습니다.</p>
-          <form action={addBasic} className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+          <ActionForm action={addBasic} reset className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             <input type="hidden" name="kind" value="subject" />
             <label className="min-w-0 flex-1">
               <span className="label">과목 이름</span>
@@ -109,7 +110,7 @@ export default async function BasicsAdmin({ searchParams }: { searchParams: Prom
               <input name="shortName" className="input w-24" maxLength={10} />
             </label>
             <SubmitButton className="btn">과목 추가</SubmitButton>
-          </form>
+          </ActionForm>
         </section>
 
         <section className="card space-y-3">
@@ -127,14 +128,14 @@ export default async function BasicsAdmin({ searchParams }: { searchParams: Prom
               </Item>
             ))}
           </div>
-          <form action={addBasic} className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+          <ActionForm action={addBasic} reset className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             <input type="hidden" name="kind" value="room" />
             <label className="min-w-0 flex-1">
               <span className="label">특별실 이름</span>
               <input name="name" placeholder="예: 과학실1" className="input w-full" maxLength={50} required />
             </label>
             <SubmitButton className="btn">특별실 추가</SubmitButton>
-          </form>
+          </ActionForm>
         </section>
       </div>
     </div>

@@ -1,9 +1,13 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { useFormPending } from "./ActionForm";
 
 export default function SubmitButton({ children, className = "btn-primary", confirm: confirmText, onClick, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { confirm?: string }) {
-  const { pending } = useFormStatus();
+  // 보통 양식(action=서버 액션)과 ActionForm(화면 이동 없이 저장) 둘 다에서 '처리 중…'을 보여 준다
+  const status = useFormStatus();
+  const ownPending = useFormPending();
+  const pending = status.pending || ownPending;
   return (
     <button
       {...rest}
