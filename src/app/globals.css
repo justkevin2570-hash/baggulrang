@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+/* 디자인 토큰: 검정 잉크 + 연한 회백색 바탕, 흰 카드에 얇은 회색 선과 둥근 모서리. 강조색은 주황 하나(대강이 필요한 수업은 분홍) */
+@theme {
+  --color-ink: #111111;
+  --color-paper: #f5f5f1;
+  --color-line: #e2e2dc;
+  --color-edge: #cfcfc7;
+  --color-muted: #55554f;
+  --color-faint: #f7f7f4;
+  --color-quiet: #d9d9d2;
+  --color-signal: #ff6a3d;
+  --color-signal-soft: #fff4ef;
+  /* --font-plex-*: 앱이 직접 주는 글꼴(layout.tsx 의 next/font) */
+  /* 본문·표: Windows 에서는 맑은 고딕(작은 글자가 또렷함). 맑은 고딕이 없는 휴대폰·맥은 IBM Plex 그대로 */
+  --font-sans: "Malgun Gothic", var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
+  /* 제목(큰 글자): IBM Plex. 큰 글자는 Windows 에서도 번지지 않는다 */
+  --font-display: var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), "Malgun Gothic", var(--font-plex-sans), ui-monospace, monospace;
+
+  /* 따로 손보지 않은 화면(관리 등)도 같은 톤을 따르도록 기본 팔레트를 다시 매핑 */
+  --color-slate-50: #f7f7f4;
+  --color-slate-100: #ececE6;
+  --color-slate-200: #d4d4cc;
+  --color-slate-300: #b8b8b0;
+  --color-slate-400: #8a8a84;
+  --color-slate-500: #6b6b64;
+  --color-slate-600: #55554f;
+  --color-slate-700: #3a3a35;
+  --color-slate-800: #222220;
+  --color-slate-900: #111111;
+  --color-blue-50: #f2f2ee;
+  --color-blue-100: #e4e4de;
+  --color-blue-200: #c8c8c0;
+  --color-blue-300: #8a8a84;
+  --color-blue-500: #111111;
+  --color-blue-600: #111111;
+  --color-blue-700: #111111;
+  --color-blue-800: #111111;
+  --color-blue-900: #111111;
+  --color-red-50: #fff4ef;
+  --color-red-100: #ffe1d6;
+  --color-red-200: #ffc2ad;
+  --color-red-300: #ff9a78;
+  --color-red-500: #ff6a3d;
+  --color-red-600: #b83a12;
+  --color-red-700: #9a3010;
+  --color-red-800: #7a260c;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-sm: none;
+  --shadow: none;
+}
+
+:root {
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* 큰 글자(18px 이상)는 제목 글꼴로. @layer base 라서 font-mono 같은 유틸리티가 이긴다 */
+@layer base {
+  .h1,
+  .h2,
+  .text-lg,
+  .text-xl,
+  .text-2xl,
+  .text-3xl,
+  .text-4xl {
+    font-family: var(--font-display);
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+/* 인쇄: 가로 A4, 흰 바탕, 표가 잘리지 않게. 칸 색(대강·자습 등)도 그대로 찍는다 */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  /* 화면에서는 옆으로 미는 표도 종이에서는 다 보이게 */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+  table {
+    max-width: none !important;
+    min-width: 0 !important;
+    font-size: 11px;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr,
+  li {
+    break-inside: avoid;
+  }
+  h1,
+  h2 {
+    break-after: avoid;
+  }
+  /* 종이에서는 각지고 또렷하게 */
+  *,
+  *::before,
+  *::after {
+    border-radius: 0 !important;
+  }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-line bg-white p-5; }
+  /* 상자: 흰 상자 · 주의(연한 주황) · 대강 필요(연한 분홍) */
+  .box { @apply rounded-lg border border-line bg-white; }
+  .box-warn { @apply rounded-lg border border-red-200 bg-signal-soft; }
+  .box-pink { @apply rounded-lg border border-pink-200 bg-pink-50; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-edge bg-white px-4 text-sm font-medium text-ink hover:border-[#b8b8b0] hover:bg-paper disabled:opacity-50; }
+  .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-ink bg-ink px-4 text-sm font-medium text-white hover:bg-[#333] disabled:opacity-50; }
+  .btn-signal { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md bg-signal px-5 text-sm font-semibold text-ink hover:brightness-95 disabled:opacity-50; }
+  .btn-danger { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-[#f0b4ad] bg-white px-4 text-sm font-medium text-[#b42318] hover:border-[#b42318] hover:bg-signal-soft disabled:opacity-50; }
+  .input { @apply min-h-10 rounded-md border border-edge bg-white px-3 text-sm hover:border-[#b8b8b0] focus:border-ink; }
+  .label { @apply mb-1 block text-xs font-semibold text-muted; }
+  .badge { @apply inline-flex h-[22px] items-center rounded-sm px-[7px] text-xs font-medium whitespace-nowrap; }
+  .h1 { @apply text-[clamp(26px,3.6vw,38px)] leading-tight font-semibold tracking-[-0.025em] text-ink; }
+  .h2 { @apply text-lg font-semibold tracking-[-0.01em] text-ink; }
+  .eyebrow { @apply font-mono text-[13px] tracking-[0.04em] text-muted; }
+  .mono { @apply font-mono tabular-nums; }
+  .table { @apply w-full border-collapse text-sm; }
+  .table th { @apply border-b border-edge px-3 pb-2 text-left text-xs font-medium text-muted; }
+  .table td { @apply border-b border-line px-3 py-3 align-middle; }
+
+  /* 수업 상태 표시: 연한 바탕 + 같은 계열 진한 글자. 색이 아니라 모양으로도 구분되게 */
+  .tag { @apply inline-flex h-[22px] shrink-0 items-center rounded-sm px-[7px] text-xs font-medium whitespace-nowrap; }
+  .tag-vacant { @apply bg-pink-300 text-ink; }
+  .tag-swap { @apply border-[1.5px] border-ink bg-white text-ink; }
+  .tag-substitute { @apply bg-ink text-white; }
+  .tag-self_study { @apply bg-quiet text-ink; }
+  .tag-cancel { @apply border border-[#8a8a84] text-muted line-through; }
+  .tag-ghost { @apply bg-red-100 text-red-700; }
+  .tag-normal { @apply border border-edge text-muted; }
+
+  .hatch { background: repeating-linear-gradient(135deg, #fff 0 7px, #e4e4de 7px 8px); }
+  /* 교체 불가 시간(겸임 등): 표 바깥선 색(#cfcfc7)의 듬성한 빗금.
+     그라데이션 빗금은 줄마다 화소에 걸리는 자리가 달라 굵기가 들쭉날쭉하므로, 같은 조각(SVG)을 이어 붙여 모든 줄을 똑같이 그린다.
+     조각 24px: 화면 배율 100·125·150·200% 에서 모두 화소 수가 딱 떨어진다 */
+  .hatch-block {
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M-2 2L2 -2M0 24L24 0M22 26L26 22' stroke='%23cfcfc7' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-size: 24px 24px;
+  }
+}
+
+/* 시간표 표: 칸은 그대로, 표 바깥 네 귀퉁이만 둥글게.
+   border-collapse 표는 모서리가 둥글어지지 않아서, 칸 사이를 띄우지 않은 separate 표로 그리고
+   칸마다 오른쪽·아래 선만 그어 겹선을 막는다. (레이어 밖 규칙이라 칸에 붙은 border 유틸보다 앞선다) */
+.grid-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-edge);
+  border-radius: 10px;
+}
+.grid-table > * > tr > :is(th, td) {
+  border-width: 0 1px 1px 0;
+}
+.grid-table > * > tr > :is(th, td):last-child {
+  border-right-width: 0;
+}
+.grid-table > :last-child > tr:last-child > :is(th, td) {
+  border-bottom-width: 0;
+}
+.grid-table > :nth-child(1 of thead, tbody) > tr:first-child > :first-child {
+  border-top-left-radius: 9px;
+  overflow: hidden;
+}
+.grid-table > :nth-child(1 of thead, tbody) > tr:first-child > :last-child {
+  border-top-right-radius: 9px;
+  overflow: hidden;
+}
+.grid-table > :last-child > tr:last-child > :first-child {
+  border-bottom-left-radius: 9px;
+  overflow: hidden;
+}
+.grid-table > :last-child > tr:last-child > :last-child {
+  border-bottom-right-radius: 9px;
+  overflow: hidden;
+}
+@media print {
+  .grid-table {
+    border-color: var(--color-ink);
+  }
+}

@@ -1,0 +1,50 @@
+﻿# 앱 서버 지킴이: DB 마이그레이션 → 서버 실행. 서버가 멈추면 10초 뒤 다시 켠다.
+# Windows 작업 스케줄러 'timetable server' 가 PC 를 켤 때(로그인하지 않아도) SYSTEM 계정으로 이 스크립트를 실행한다.
+# 기록: C:\TimetableData\logs\ (server.log 서버 출력, server-error.log 오류, run-server.log 켜고 멈춘 때)
+# 시험용: -TestPort 3005 -TestDataDir D:\시험 -TestRuntime runtime.new
+
+param([int]$TestPort = 0, [string]$TestDataDir = "", [string]$TestRuntime = "")
+
+$ErrorActionPreference = "Continue"
+. (Join-Path $PSScriptRoot "common.ps1")
+if ($TestPort) { $Port = $TestPort }
+if ($TestDataDir) { $DataDir = $TestDataDir; $DbFile = Join-Path $DataDir "timetable.db"; $LogDir = Join-Path $DataDir "logs" }
+if ($TestRuntime) { $RuntimeDir = Join-Path $Root $TestRuntime }
+
+New-Item -ItemType Directory -Force $LogDir | Out-Null
+$runLog = Join-Path $LogDir "run-server.log"
+function Log([string]$m) { Add-Content -Path $runLog -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" -Encoding UTF8 }
+
+Import-DotEnv (Join-Path $Root ".env")
+$env:NODE_ENV = "production"
+$env:PORT = "$Port"
+$env:HOSTNAME = "0.0.0.0"
+$env:DB_FILE = $DbFile
+$env:MIGRATIONS_DIR = Join-Path $RuntimeDir "drizzle"
+$env:NEXT_TELEMETRY_DISABLED = "1"
+
+while ($true) {
+  $node = Find-Node
+  if (-not $node) { Log "Node.js 를 찾지 못했습니다. 1분 뒤 다시 봅니다."; Start-Sleep -Seconds 60; continue }
+  if (-not (Test-Path (Join-Path $RuntimeDir "server.js"))) { Log "실행 폴더가 없습니다: $RuntimeDir (업데이트 중이면 곧 생깁니다)"; Start-Sleep -Seconds 15; continue }
+  if ((Test-Path $runLog) -and (Get-Item $runLog).Length -gt 1MB) { Move-Item $runLog "$runLog.1" -Force }
+  # 지난번 기록은 .1 로 하나만 남긴다
+  foreach ($f in @("server.log", "server-error.log")) {
+    $p = Join-Path $LogDir $f
+    if (Test-Path $p) { Move-Item $p "$p.1" -Force -ErrorAction SilentlyContinue }
+  }
+  $out = Join-Path $LogDir "server.log"
+  $err = Join-Path $LogDir "server-error.log"
+
+  Log "DB 마이그레이션 확인: $DbFile"
+  $m = Start-Process -FilePath $node -ArgumentList "`"$(Join-Path $RuntimeDir 'scripts\migrate.cjs')`"" -WorkingDirectory $RuntimeDir -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  if ($m.ExitCode -ne 0) {
+    Log "DB 마이그레이션 실패(코드 $($m.ExitCode)). server-error.log 를 보세요. 1분 뒤 다시 합니다."
+    Start-Sleep -Seconds 60
+    continue
+  }
+  Log "서버 켬: http://localhost:$Port"
+  $s = Start-Process -FilePath $node -ArgumentList "`"$(Join-Path $RuntimeDir 'server.js')`"" -WorkingDirectory $RuntimeDir -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  Log "서버가 멈췄습니다(코드 $($s.ExitCode)). 10초 뒤 다시 켭니다."
+  Start-Sleep -Seconds 10
+}

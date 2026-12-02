@@ -1,0 +1,388 @@
+﻿# 설치·업데이트·백업·되살리기가 함께 쓰는 값과 도움 함수.  . (Join-Path $PSScriptRoot "common.ps1") 로 불러 쓴다.
+#
+# 자리
+#   프로젝트 폴더(이 폴더의 위)   : 프로그램 코드, .env(설정), runtime\(실행 폴더)
+#   C:\TimetableData              : DB(timetable.db), backups\, logs\  ← OneDrive 같은 동기화 폴더 밖 고정 자리
+#     (다른 곳을 쓰려면 시스템 환경 변수 TIMETABLE_DATA 에 폴더를 적는다)
+
+$Root = Split-Path -Parent $PSScriptRoot
+$DataDir = if ($env:TIMETABLE_DATA) { $env:TIMETABLE_DATA } else { "C:\TimetableData" }
+$DbFile = Join-Path $DataDir "timetable.db"
+$BackupDir = Join-Path $DataDir "backups"
+$LogDir = Join-Path $DataDir "logs"
+$RuntimeDir = Join-Path $Root "runtime"
+$ServerTask = "timetable server"
+$BackupTask = "timetable backup"
+$Port = 3000
+$Url = "http://localhost:$Port"
+
+function Say([string]$msg, [string]$color = "White") { Write-Host $msg -ForegroundColor $color }
+
+# 바로가기에 쓸 아이콘 파일. 윈도우는 아이콘을 파일 경로로 기억해 두므로(아이콘 캐시), 같은 경로의 파일 내용만 바뀌면
+# 바탕화면에 예전 그림이 계속 남는다. 그래서 내용 해시를 이름에 붙여 자료 폴더에 복사해 두고 그 경로를 쓴다(아이콘이 바뀌면 경로도 바뀜).
+function Get-ShortcutIcon {
+  $src = Join-Path $PSScriptRoot "baggulrang.ico"
+  if (-not (Test-Path $src)) { return $null }
+  try {
+    $hash = (Get-FileHash -Path $src -Algorithm SHA256).Hash.Substring(0, 8).ToLower()
+    $dir = Join-Path $DataDir "icons"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $dst = Join-Path $dir "baggulrang-$hash.ico"
+    if (-not (Test-Path $dst)) {
+      Copy-Item $src $dst -Force
+      Get-ChildItem $dir -Filter "baggulrang-*.ico" | Where-Object { $_.FullName -ne $dst } | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    return $dst
+  } catch { return $src }
+}
+
+# 바탕화면 바로가기는 세 개: '바꿀랑 (관리자)' · '바꿀랑 (교사)' · '바꿀랑 업데이트'.
+# 관리자 선생님이 이 PC 에서 관리자 아이디와 본인 교사 아이디를 함께 쓰도록, 두 주소를 다르게 둔다
+# (로그인은 주소의 호스트마다 따로 기억되므로 localhost 와 이 PC 의 IP 로 열면 서로 로그아웃되지 않는다).
+$AdminShortcutName = "바꿀랑 (관리자).url"
+$TeacherShortcutName = "바꿀랑 (교사).url"
+# 예전 바로가기(이름 바꾸기 전 '시간표 …' 포함). 설치·업데이트 때 지운다
+$OldShortcutNames = @("바꿀랑 열기.url", "바꿀랑 백업.lnk", "바꿀랑 백업 폴더.lnk", "시간표 열기.url", "시간표 업데이트.lnk", "시간표 백업.lnk", "시간표 백업 폴더.lnk")
+
+# 이 PC 의 교내망 IPv4 주소(기본 게이트웨이가 있고 켜져 있는 연결의 첫 주소). 없으면 $null
+function Get-LanIp {
+  try {
+    Get-NetIPConfiguration -ErrorAction Stop |
+      Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" } |
+      ForEach-Object { $_.IPv4Address.IPAddress } | Select-Object -First 1
+  } catch { $null }
+}
+
+# 교사 바로가기 주소: HTTPS 를 켰으면 그 주소(http 로는 로그인 쿠키가 안 붙음), 아니면 http://(이 PC IP):포트
+function Get-TeacherUrl {
+  $cfg = Read-DotEnv (Join-Path $Root ".env")
+  if ($cfg["DOMAIN"] -and $cfg["INSECURE_COOKIES"] -ne "1" -and (Test-HttpsTask)) { return "https://$($cfg["DOMAIN"])/" }
+  $ip = Get-LanIp
+  if ($ip) { return "http://${ip}:$Port/" }
+  return $null
+}
+
+# 바탕화면 인터넷 바로가기(.url) 하나를 만든다
+function Write-UrlShortcut([string]$name, [string]$url) {
+  $lines = @("[InternetShortcut]", "URL=$url")
+  $ico = Get-ShortcutIcon
+  if ($ico) { $lines += @("IconFile=$ico", "IconIndex=0") }
+  # .url 은 ANSI(한국어 Windows 면 CP949)로 읽으므로 Default 로 쓴다(폴더 이름에 한글이 있어도 아이콘을 찾게)
+  Set-Content -Path (Join-Path ([Environment]::GetFolderPath("Desktop")) $name) -Value $lines -Encoding Default
+}
+
+# '바꿀랑 (관리자)'·'바꿀랑 (교사)' 를 지금 주소로 만든다(설치·업데이트·HTTPS 켜고 끌 때).
+# 관리자는 늘 이 PC 의 localhost(HTTPS 를 켜도 localhost 는 브라우저가 안전한 곳으로 보아 로그인된다).
+# 이 PC 의 IP 가 바뀌어도 '바꿀랑 업데이트' 를 한 번 누르면 교사 바로가기가 새 주소로 맞춰진다.
+function Write-UrlShortcuts {
+  Write-UrlShortcut $AdminShortcutName "$Url/"
+  $t = Get-TeacherUrl
+  if ($t) { Write-UrlShortcut $TeacherShortcutName $t }
+  else { Say "  이 PC 의 교내망 주소를 찾지 못해 '바꿀랑 (교사)' 바로가기는 만들지 않았습니다(랜선 연결 뒤 '바꿀랑 업데이트')." Yellow }
+}
+
+# 바탕화면 바로가기 세 개를 만들고 예전 바로가기는 지운다(설치·업데이트 때).
+function Write-DesktopShortcuts {
+  $desk = [Environment]::GetFolderPath("Desktop")
+  Write-UrlShortcuts
+  $ico = Get-ShortcutIcon
+  $sh = New-Object -ComObject WScript.Shell
+  # 창은 남기지 않는다: 성공하면 몇 초 뒤 저절로 닫히고, 실패하면 Enter 를 누를 때까지 남는다(update.ps1 이 처리)
+  $lnk = $sh.CreateShortcut((Join-Path $desk "바꿀랑 업데이트.lnk"))
+  $lnk.TargetPath = "powershell.exe"
+  $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot "update.ps1")`""
+  $lnk.WorkingDirectory = $Root
+  if ($ico) { $lnk.IconLocation = "$ico,0" }
+  $lnk.Save()
+  foreach ($n in $OldShortcutNames) { Remove-Item -LiteralPath (Join-Path $desk $n) -Force -ErrorAction SilentlyContinue }
+  # 바탕화면 아이콘 다시 그리기
+  try { & (Join-Path $env:SystemRoot "System32\ie4uinit.exe") -show } catch {}
+}
+
+function Refresh-Path {
+  $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+}
+
+function Test-IsAdmin {
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# 관리자 권한이 아니면 같은 스크립트를 관리자 권한으로 다시 열고 이 창은 끝낸다.
+# 다시 연 창은 기본으로 끝나도 남겨 두고(결과를 읽게), 부르는 쪽이 $AutoCloseWindow = $true 면 남기지 않는다(스크립트가 직접 닫음).
+function Restart-AsAdmin([string]$scriptPath, [string[]]$extraArgs = @()) {
+  if (Test-IsAdmin) { return }
+  # 덧붙일 인수가 없을 때 $(if ...) 가 빈 배열 대신 $null 을 넘겨 Start-Process 가 멈췄다: 빈 값은 빼고 한 줄로 넘긴다
+  $noExit = if ($script:AutoCloseWindow -or $global:AutoCloseWindow) { @() } else { @("-NoExit") }
+  $a = @("-NoProfile", "-ExecutionPolicy", "Bypass") + $noExit + @("-File", "`"$scriptPath`"") + @($extraArgs | Where-Object { $_ })
+  Start-Process powershell.exe -Verb RunAs -ArgumentList ($a -join " ")
+  # 예전 바로가기(-NoExit)로 열린 창도 닫히게 프로세스를 끝낸다
+  [Environment]::Exit(0)
+}
+
+# 관리자 창을 남기지 않는 스크립트($AutoCloseWindow)가 끝낼 때: 다 되면 몇 초 뒤 닫고, 실패하면 Enter 를 기다렸다 닫는다
+function Close-Done([int]$seconds = 5) { Say "${seconds}초 뒤 이 창은 저절로 닫힙니다." Gray; Start-Sleep -Seconds $seconds; exit 0 }
+function Close-Failed([string]$msg) { if ($msg) { Say $msg Red }; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; exit 1 }
+
+# node.exe 위치(없으면 $null)
+function Find-Node {
+  Refresh-Path
+  $c = Get-Command node.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($c) { return $c.Source }
+  $p = Join-Path $env:ProgramFiles "nodejs\node.exe"
+  if (Test-Path $p) { return $p }
+  return $null
+}
+
+# OneDrive·Dropbox·Google Drive 처럼 인터넷으로 동기화되는 폴더인지
+function Test-SyncedPath([string]$path) {
+  $full = [IO.Path]::GetFullPath($path)
+  foreach ($v in @($env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer)) {
+    if ($v -and $full.StartsWith($v, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  }
+  return ($full -match '\\(OneDrive|Dropbox|Google Drive|iCloudDrive|NAVER MYBOX|MYBOX)')
+}
+
+# .env 의 KEY=VALUE 를 이 창의 환경 변수로(이미 정해져 있으면 그대로)
+function Import-DotEnv([string]$file) {
+  if (-not (Test-Path $file)) { return }
+  foreach ($line in Get-Content $file -Encoding UTF8) {
+    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') {
+      $k = $Matches[1]; $v = $Matches[2].Trim('"').Trim("'")
+      if (-not [Environment]::GetEnvironmentVariable($k)) { [Environment]::SetEnvironmentVariable($k, $v) }
+    }
+  }
+}
+
+# 앱 서버 멈추기: 작업 스케줄러 작업과, 그 작업이 띄운 node 를 모두 끝낸다
+function Stop-AppServer {
+  Stop-ScheduledTask -TaskName $ServerTask -ErrorAction SilentlyContinue
+  $mine = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.CommandLine -and (($_.Name -eq "node.exe" -and $_.CommandLine -like "*$RuntimeDir*") -or ($_.Name -eq "powershell.exe" -and $_.CommandLine -like "*run-server.ps1*"))
+  }
+  foreach ($p in $mine) { if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue } }
+  for ($i = 0; $i -lt 30; $i++) {
+    if (-not (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) { return }
+    Start-Sleep -Milliseconds 500
+  }
+}
+
+function Start-AppServer { Start-ScheduledTask -TaskName $ServerTask }
+
+# 앱이 열릴 때까지 기다린다(열리면 $true)
+function Wait-AppReady([int]$seconds = 120) {
+  for ($i = 0; $i -lt $seconds; $i += 2) {
+    try { $r = Invoke-WebRequest -Uri "$Url/login" -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -eq 200) { return $true } } catch { }
+    Start-Sleep -Seconds 2
+  }
+  return $false
+}
+
+# 서버 로그 끝부분(문제를 알릴 때)
+function Show-ServerLog([int]$lines = 30) {
+  foreach ($f in @("server.log", "server-error.log", "run-server.log")) {
+    $p = Join-Path $LogDir $f
+    if (Test-Path $p) { Say "--- $p ---" Yellow; Get-Content $p -Tail $lines -Encoding UTF8 | Out-Host }
+  }
+}
+
+# 데이터 폴더 만들기: 서버(SYSTEM)와 지금 사용자가 모두 읽고 쓸 수 있게
+function Initialize-DataDir {
+  if (Test-SyncedPath $DataDir) { throw "데이터 폴더($DataDir)가 OneDrive 같은 동기화 폴더 안에 있습니다. 학생·선생님 자료가 학교 밖으로 나가지 않도록 다른 자리를 쓰세요." }
+  foreach ($d in @($DataDir, $BackupDir, $LogDir)) { New-Item -ItemType Directory -Force $d | Out-Null }
+  $me = "$env:USERDOMAIN\$env:USERNAME"
+  cmd /c "icacls `"$DataDir`" /grant `"${me}:(OI)(CI)M`" /grant `"*S-1-5-18:(OI)(CI)F`" /grant `"*S-1-5-32-544:(OI)(CI)F`" >nul 2>&1" | Out-Null
+}
+
+# 코드에서 실행 폴더 만들기(npm ci → next build → runtime.new). 서버는 켜진 채로 해도 된다
+function Build-Runtime {
+  Push-Location $Root
+  try {
+    Say "  필요한 부품 받는 중…(npm ci, 처음에는 몇 분)"
+    cmd /c "npm ci --no-audit --no-fund --loglevel=error"
+    if ($LASTEXITCODE -ne 0) { throw "부품을 받지 못했습니다(npm ci). 인터넷 연결을 확인하세요." }
+    Say "  앱 만드는 중…(next build, 1~5분)"
+    $env:NEXT_TELEMETRY_DISABLED = "1"
+    cmd /c "npm run build:runtime"
+    if ($LASTEXITCODE -ne 0) { throw "앱을 만들지 못했습니다(npm run build:runtime). 위의 오류 문구를 관리하는 분께 보여 주세요." }
+  } finally { Pop-Location }
+}
+
+# runtime.new 를 runtime 으로 바꿔 끼운다(서버는 멈춘 상태에서). 옛 것은 runtime.old 로 남긴다
+function Switch-Runtime {
+  $new = Join-Path $Root "runtime.new"
+  $old = Join-Path $Root "runtime.old"
+  if (-not (Test-Path (Join-Path $new "server.js"))) { throw "새 실행 폴더(runtime.new)가 없습니다." }
+  if (Test-Path $old) { Remove-Item -Recurse -Force $old }
+  if (Test-Path $RuntimeDir) { Rename-Item $RuntimeDir "runtime.old" }
+  Rename-Item $new "runtime"
+}
+
+# 업데이트가 실패했을 때 옛 실행 폴더로 되돌린다
+function Undo-SwitchRuntime {
+  $old = Join-Path $Root "runtime.old"
+  if (-not (Test-Path (Join-Path $old "server.js"))) { return $false }
+  if (Test-Path $RuntimeDir) { Remove-Item -Recurse -Force $RuntimeDir }
+  Rename-Item $old "runtime"
+  return $true
+}
+
+# 서버 스크립트(runtime\scripts\*.cjs)를 DB 위치를 알려 주고 실행. 종료 코드를 돌려준다
+function Invoke-DbScript([string]$name, [string[]]$scriptArgs = @()) {
+  $node = Find-Node
+  if (-not $node) { throw "Node.js 를 찾지 못했습니다. 설치.cmd 를 다시 실행하세요." }
+  $env:DB_FILE = $DbFile
+  $env:MIGRATIONS_DIR = Join-Path $RuntimeDir "drizzle"
+  & $node (Join-Path $RuntimeDir "scripts\$name.cjs") @scriptArgs | Out-Host
+  return $LASTEXITCODE
+}
+
+# ── Docker(PostgreSQL) 시절 데이터 ──
+
+# 예전 Docker 판의 컨테이너(db, app). Docker 가 없으면 $null.
+# Docker 는 깔려 있는데 꺼져 있으면 켜 보고, 그래도 안 되면 NotRunning 표시를 돌려준다(빈 DB 로 잘못 시작하지 않게)
+function Find-DockerApp {
+  if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { return $null }
+  cmd /c "docker info >nul 2>&1"
+  if ($LASTEXITCODE -ne 0) {
+    $exe = @((Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe")) + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Root)Docker\Docker\Docker Desktop.exe" }) |
+      Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($exe) {
+      Say "  예전 Docker 판 데이터가 있는지 보려고 Docker 를 켜는 중…(1~3분)"
+      Start-Process $exe
+      for ($i = 0; $i -lt 36; $i++) { Start-Sleep -Seconds 5; cmd /c "docker info >nul 2>&1"; if ($LASTEXITCODE -eq 0) { break } }
+    }
+    cmd /c "docker info >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ NotRunning = $true } }
+  }
+  $rows = @(docker ps -a --filter "label=com.docker.compose.service=db" --format "{{.Names}}|{{.Label `"com.docker.compose.project`"}}|{{.Image}}" 2>$null) | Where-Object { $_ -match "\|postgres" }
+  if (-not $rows) { return $null }
+  $folder = (Split-Path -Leaf $Root).ToLower()
+  $pick = $rows | Where-Object { $_.Split("|")[1] -eq $folder } | Select-Object -First 1
+  if (-not $pick) { $pick = $rows | Where-Object { $_.Split("|")[1] -like "*timetable*" } | Select-Object -First 1 }
+  if (-not $pick) { $pick = $rows | Select-Object -First 1 }
+  $project = $pick.Split("|")[1]
+  $app = docker ps -a --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=app" --format "{{.Names}}" 2>$null | Select-Object -First 1
+  # HTTPS 를 켰던 PC 의 Caddy 컨테이너(80·443 을 잡고 있으므로 새 방식의 scripts\https.ps1 전에 멈춰야 한다)
+  $caddy = docker ps -a --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=caddy" --format "{{.Names}}" 2>$null | Select-Object -First 1
+  return [pscustomobject]@{ NotRunning = $false; Project = $project; Db = $pick.Split("|")[0]; App = $app; Caddy = $caddy }
+}
+
+# Docker 의 PostgreSQL 데이터를 SQLite 파일로 옮기고, 옛 컨테이너는 멈춘다(지우지는 않음: 문제가 생기면 되돌릴 수 있게)
+function Move-DockerData($d) {
+  Say "  예전 Docker 판 데이터를 찾았습니다(프로젝트 '$($d.Project)', DB 컨테이너 '$($d.Db)')."
+  # 옮기는 동안 아무도 바꾸지 못하게 옛 앱부터 멈춘다(포트 3000 도 비운다)
+  if ($d.App) { docker stop $d.App | Out-Null }
+  docker start $d.Db | Out-Null
+  for ($i = 0; $i -lt 30; $i++) { cmd /c "docker exec $($d.Db) pg_isready -q >nul 2>&1"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 2 }
+  # 옮기기 직전 PostgreSQL 백업(.sql)도 남긴다
+  $sql = Join-Path $BackupDir ("before-sqlite-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".sql")
+  cmd /c "docker exec $($d.Db) pg_dump -U timetable timetable > `"$sql`""
+  Push-Location $Root
+  try {
+    $env:DB_FILE = $DbFile
+    cmd /c "npx tsx --conditions=react-server scripts/pg-to-sqlite.ts --container $($d.Db)"
+    $ok = ($LASTEXITCODE -eq 0)
+  } finally { Pop-Location }
+  if (-not $ok) {
+    Remove-Item $DbFile, "$DbFile-wal", "$DbFile-shm" -ErrorAction SilentlyContinue
+    if ($d.App) { docker start $d.App | Out-Null }
+    throw "데이터를 옮기지 못했습니다. 예전 Docker 판을 다시 켜 두었습니다(그대로 쓸 수 있습니다). 위의 문구를 관리하는 분께 보여 주세요."
+  }
+  # PC 를 켤 때 옛 컨테이너가 다시 뜨지 않게
+  foreach ($c in @($d.App, $d.Db, $d.Caddy) | Where-Object { $_ }) { docker update --restart=no $c | Out-Null; docker stop $c | Out-Null }
+  Say "  옮겼습니다. 예전 Docker 판은 멈춰 두었습니다(지우지 않음). 며칠 써 보고 문제가 없으면 Docker Desktop 을 지워도 됩니다." Green
+}
+
+# ── HTTPS(Caddy) ──
+# scripts\https.ps1 이 켠다. caddy.exe·설정·인증서는 데이터 폴더의 caddy\ 에 둔다(프로젝트 폴더를 덮어써도 그대로).
+$HttpsTask = "timetable https"
+$CaddyDir = Join-Path $DataDir "caddy"
+$CaddyExe = Join-Path $CaddyDir "caddy.exe"
+$CaddyConfig = Join-Path $CaddyDir "Caddyfile"
+$CaddyDownloadUrl = "https://caddyserver.com/api/download?os=windows&arch=amd64&p=github.com%2Fcaddy-dns%2Fcloudflare"
+
+# .env 를 읽어 KEY → 값 표로(창의 환경 변수는 건드리지 않음)
+function Read-DotEnv([string]$file) {
+  $h = @{}
+  if (-not (Test-Path $file)) { return $h }
+  foreach ($line in Get-Content $file -Encoding UTF8) {
+    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') { $h[$Matches[1]] = $Matches[2].Trim('"').Trim("'") }
+  }
+  return $h
+}
+
+# .env 의 KEY 값을 바꾼다(# 으로 막혀 있는 KEY= 줄이 있으면 그 줄을 살려서, 없으면 맨 끝에 더함)
+function Set-DotEnvValue([string]$file, [string]$key, [string]$value) {
+  $lines = @()
+  if (Test-Path $file) { $lines = @(Get-Content $file -Encoding UTF8) }
+  $k = [regex]::Escape($key)
+  $i = -1
+  for ($j = 0; $j -lt $lines.Count; $j++) { if ($lines[$j] -match "^\s*$k\s*=") { $i = $j; break } }
+  if ($i -lt 0) { for ($j = 0; $j -lt $lines.Count; $j++) { if ($lines[$j] -match "^\s*#\s*$k\s*=") { $i = $j; break } } }
+  if ($i -ge 0) { $lines[$i] = "$key=$value" } else { $lines += "$key=$value" }
+  [IO.File]::WriteAllLines($file, [string[]]$lines, (New-Object Text.UTF8Encoding($false)))
+}
+
+# caddy.exe 가 Cloudflare DNS 모듈을 가지고 있는지
+function Test-CaddyExe([string]$exe = $CaddyExe) {
+  if (-not (Test-Path $exe)) { return $false }
+  $ErrorActionPreference = "Continue"
+  $mods = & $exe list-modules 2>$null
+  return ($LASTEXITCODE -eq 0 -and ($mods -contains "dns.providers.cloudflare"))
+}
+
+# 프로젝트의 Caddyfile 을 데이터 폴더로 옮겨 적는다. .env 에 ACME_OVERRIDE_DOMAIN 이 있으면 그 줄을 켠다(학교 도메인용)
+function Write-CaddyConfig([hashtable]$envValues, [string]$path = $CaddyConfig) {
+  New-Item -ItemType Directory -Force $CaddyDir | Out-Null
+  $text = Get-Content (Join-Path $Root "Caddyfile") -Raw -Encoding UTF8
+  $o = $envValues["ACME_OVERRIDE_DOMAIN"]
+  if ($o) { $text = $text -replace '(?m)^(\s*)#\s*dns_challenge_override_domain\s+\S+', "`${1}dns_challenge_override_domain $o" }
+  [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
+}
+
+# Caddy 가 쓰는 환경 변수(주소·토큰, 인증서 보관 자리)를 이 창에 정한다
+function Set-CaddyEnv([hashtable]$envValues) {
+  $env:DOMAIN = $envValues["DOMAIN"]
+  $env:CF_API_TOKEN = $envValues["CF_API_TOKEN"]
+  # 인증서·계정은 C:\TimetableData\caddy\data\caddy, 자동 저장 설정은 ...\config\caddy (SYSTEM 프로필 폴더 대신)
+  $env:XDG_DATA_HOME = Join-Path $CaddyDir "data"
+  $env:XDG_CONFIG_HOME = Join-Path $CaddyDir "config"
+}
+
+# caddy validate 로 설정 검사. 실패하면 오류 문구를 담아 throw
+function Test-CaddyConfig([hashtable]$envValues, [string]$path = $CaddyConfig) {
+  Set-CaddyEnv $envValues
+  # caddy 는 기록을 stderr 로 낸다(PowerShell 5.1 에서 Stop 이면 그것을 오류로 여겨 멈추므로)
+  $ErrorActionPreference = "Continue"
+  $out = & $CaddyExe validate --config $path --adapter caddyfile 2>&1 | ForEach-Object { "$_" }
+  if ($LASTEXITCODE -ne 0) {
+    $msg = ($out | Where-Object { $_ -match '"level":"error"|Error|error' } | Select-Object -Last 3) -join "`n"
+    throw "Caddy 설정 검사에 실패했습니다.`n$msg"
+  }
+}
+
+# HTTPS 작업을 작업 스케줄러에 등록(서버 작업과 같은 방식: SYSTEM, PC 켤 때, 멈추면 다시)
+function Register-HttpsTask {
+  $runner = Join-Path $PSScriptRoot "run-caddy.ps1"
+  $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$runner`"" -WorkingDirectory $CaddyDir
+  $trigger = New-ScheduledTaskTrigger -AtStartup
+  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -DontStopOnIdleEnd `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -Priority 5
+  $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+  Register-ScheduledTask -TaskName $HttpsTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
+    -Description "시간표 앱 HTTPS 문지기(Caddy, 80·443 → localhost:$Port). 인증서 자동 갱신. 기록: $LogDir\caddy.log" -Force | Out-Null
+}
+
+function Test-HttpsTask { [bool](Get-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue) }
+
+# HTTPS 문지기 멈추기: 작업과, 그 작업이 띄운 caddy.exe·지킴이 스크립트를 끝낸다
+function Stop-HttpsProxy {
+  Stop-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue
+  $mine = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    ($_.Name -eq "caddy.exe" -and $_.ExecutablePath -and $_.ExecutablePath -like "$CaddyDir*") -or ($_.Name -eq "powershell.exe" -and $_.CommandLine -like "*run-caddy.ps1*")
+  }
+  foreach ($p in $mine) { if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue } }
+  Start-Sleep -Seconds 1
+}
+
+function Start-HttpsProxy { Start-ScheduledTask -TaskName $HttpsTask }

@@ -1,0 +1,217 @@
+import "server-only";
+import { looksCreative } from "@/lib/timetable/creative";
+import { and, eq, gt, gte, inArray, isNotNull } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { appendNote } from "@/db/sql";
+import { addDays, todayKST } from "@/lib/timetable/dates";
+import type { TeacherSheetParse } from "@/lib/import/teacherSheet";
+import { notifyUsers, usersOfTeachers } from "./notify";
+import { replaceTeacherBlocks } from "./teacherBlocks";
+import { BARE_SET_SUBJECT, buildImportPlan, type ExistingData, type ImportPlan, type Ref } from "@/lib/import/plan";
+
+export async function loadExisting(): Promise<ExistingData> {
+  const [teachers, subjects, classes, lessonRows, lcRows, settingsRows, rooms] = await Promise.all([
+    db.select().from(schema.teachers),
+    db.select().from(schema.subjects),
+    db.select().from(schema.classes),
+    db.select().from(schema.lessons),
+    db.select().from(schema.lessonClasses),
+    db.select().from(schema.settings).where(eq(schema.settings.id, 1)),
+    db.select().from(schema.rooms),
+  ]);
+  const classIds = new Map<number, number[]>();
+  for (const r of lcRows) classIds.set(r.lessonId, [...(classIds.get(r.lessonId) ?? []), r.classId]);
+  return {
+    teachers,
+    subjects,
+    classes,
+    // 지금 판의 수업만 견준다(끝난 수업은 지난 시간표·기록용)
+    lessons: lessonRows.filter((l) => l.validTo == null).map((l) => ({ ...l, classIds: classIds.get(l.id) ?? [] })),
+    periodsPerDay: settingsRows[0]?.periodsPerDay ?? [7, 7, 7, 7, 7],
+    rooms,
+  };
+}
+
+/** 없어질 수업에 걸린 앞으로의(from 부터) 확정 변경·진행 중 신청 수 */
+export async function countLosses(deleteIds: number[], from?: string | null) {
+  if (deleteIds.length === 0) return { overrides: 0, requests: 0 };
+  const today = from ?? todayKST();
+  const [o, r] = await Promise.all([
+    db.select({ id: schema.lessonOverrides.id }).from(schema.lessonOverrides).where(and(inArray(schema.lessonOverrides.lessonId, deleteIds), eq(schema.lessonOverrides.active, true), gte(schema.lessonOverrides.date, today))),
+    db.select({ id: schema.changeRequests.id }).from(schema.changeRequests).where(and(inArray(schema.changeRequests.lessonId, deleteIds), inArray(schema.changeRequests.status, ["pending", "approved"]))),
+  ]);
+  return { overrides: o.length, requests: r.length };
+}
+
+export async function planImport(parse: Pick<TeacherSheetParse, "lessons" | "classes" | "periodsPerDay" | "teachers">): Promise<ImportPlan> {
+  const plan = buildImportPlan(parse.lessons, parse.classes, await loadExisting(), parse.periodsPerDay);
+  // 엑셀에 이름이 같은 선생님이 두 줄 있으면 한 사람으로 합쳐진다
+  const seen = new Set<string>();
+  const dup = new Set<string>();
+  for (const t of parse.teachers) (seen.has(t.name) ? dup : seen).add(t.name);
+  if (dup.size) plan.warnings.push(`엑셀에 이름이 같은 선생님이 있습니다(${[...dup].join(", ")}). 한 사람으로 합쳐지니, 다른 분이면 엑셀에서 이름 뒤에 구분 글자를 붙여 주세요(예: 김민준A).`);
+  const names = parse.teachers.map((t) => t.name);
+  plan.newTeachers = [...new Set([...plan.newTeachers, ...names.filter((n) => plan.teacherRef(n).startsWith("+"))])].sort();
+  return plan;
+}
+
+/** 새 과목: 이름은 관리자가 적은 정식 이름(없으면 엑셀 표기), 짧은 이름은 엑셀 표기 → 다음 가져오기에서 자동으로 맞춰진다. */
+function subjectValues(label: string, fullNames: Record<string, string>) {
+  const name = (fullNames[label]?.trim() || label || BARE_SET_SUBJECT).slice(0, 50);
+  return { name, shortName: label.length <= 10 ? label : null, isCreative: looksCreative(name) || looksCreative(label) };
+}
+
+/**
+ * 계획을 한 번에(트랜잭션) 반영한다. 교사 순서·담임·비고, 요일별 교시 수도 파일대로 바꾼다.
+ * @param from 새 시간표를 적용하기 시작하는 날. 없어지는 수업은 지우지 않고 그 전날로 끝내 지난 시간표와 교체 기록을 남긴다.
+ *             null 이면 처음부터 통째로 바꾼다(학기 시작 전 준비): 기록이 없는 수업은 지우고, 기록이 있는 수업만 어제로 끝낸다.
+ */
+export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, plan: ImportPlan, fullNames: Record<string, string>, from: string | null = null) {
+  if (plan.errors.length) throw new Error(plan.errors[0]);
+  const endAt = addDays(from ?? todayKST(), -1);
+  /** 반영이 끝난 뒤 보낼 소식(없어진 교체·무효가 된 신청) */
+  const news: { teacherIds: number[]; userIds: number[]; title: string; body: string }[] = [];
+  await db.transaction(async (tx) => {
+    const created = { teacher: new Map<string, number>(), subject: new Map<string, number>(), class: new Map<string, number>(), room: new Map<string, number>() };
+    if (plan.newTeachers.length) {
+      const rows = await tx.insert(schema.teachers).values(plan.newTeachers.map((name) => ({ name }))).returning();
+      for (const r of rows) created.teacher.set(r.name, r.id);
+    }
+    for (const label of plan.newSubjects) {
+      const [r] = await tx.insert(schema.subjects).values(subjectValues(label, fullNames)).returning();
+      created.subject.set(label, r.id);
+    }
+    if (plan.newClasses.length) {
+      const rows = await tx.insert(schema.classes).values(plan.newClasses).returning();
+      for (const r of rows) created.class.set(`${r.grade}-${r.number}`, r.id);
+    }
+    if (plan.newRooms.length) {
+      const rows = await tx.insert(schema.rooms).values(plan.newRooms.map((name) => ({ name }))).returning();
+      for (const r of rows) created.room.set(r.name, r.id);
+    }
+    const roomIdOf = (l: { roomId: number | null; newRoom?: string | null }) => (l.newRoom ? (created.room.get(l.newRoom) ?? null) : l.roomId);
+    const resolve = (ref: Ref, map: Map<string, number>) => {
+      const id = ref.startsWith("#") ? Number(ref.slice(1)) : map.get(ref.slice(1));
+      if (!id) throw new Error(`알 수 없는 항목: ${ref}`);
+      return id;
+    };
+    const teacherId = (name: string) => resolve(plan.teacherRef(name), created.teacher);
+    const classId = (key: string) => resolve(plan.classRef(key), created.class);
+
+    // 날짜를 정해 바꿔 둔 옛 판(끝나는 날이 새 시작일보다 뒤인 수업)도 새 시작일 전날로 끝낸다.
+    // 그러지 않으면 그 사이 날짜에 옛 수업과 새 수업이 함께 나온다. 파일에 있는 반의 수업만.
+    const scopeIds = new Set(plan.scopeClassIds);
+    const lcAll = await tx.select().from(schema.lessonClasses);
+    const classesOf = (id: number) => lcAll.filter((r) => r.lessonId === id).map((r) => r.classId);
+    const stale = (await tx.select({ id: schema.lessons.id, validTo: schema.lessons.validTo }).from(schema.lessons))
+      .filter((l) => l.validTo != null && l.validTo > endAt && classesOf(l.id).length > 0 && classesOf(l.id).every((c) => scopeIds.has(c)))
+      .map((l) => l.id);
+    const goneIds = [...new Set([...plan.deleteIds, ...stale])];
+    if (goneIds.length) {
+      const rows = await tx.select({ id: schema.lessons.id, validFrom: schema.lessons.validFrom }).from(schema.lessons).where(inArray(schema.lessons.id, goneIds));
+      const ovs = await tx.select({ id: schema.lessonOverrides.id, lessonId: schema.lessonOverrides.lessonId, date: schema.lessonOverrides.date, active: schema.lessonOverrides.active, bundleId: schema.lessonOverrides.bundleId, teacherId: schema.lessonOverrides.teacherId }).from(schema.lessonOverrides).where(inArray(schema.lessonOverrides.lessonId, goneIds));
+      const reqs = await tx.select({ id: schema.changeRequests.id, lessonId: schema.changeRequests.lessonId, ops: schema.changeRequests.ops, status: schema.changeRequests.status }).from(schema.changeRequests);
+      const gone = new Set(goneIds);
+      const tied = reqs.filter((r) => gone.has(r.lessonId) || r.ops.some((op) => gone.has(op.lessonId)));
+      const withHistory = new Set([...ovs.map((o) => o.lessonId), ...tied.flatMap((r) => [r.lessonId, ...r.ops.map((op) => op.lessonId)])]);
+      const drop: number[] = [];
+      const end: number[] = [];
+      for (const l of rows) {
+        const neverValid = l.validFrom != null && l.validFrom > endAt;
+        if (neverValid || (from == null && !withHistory.has(l.id))) drop.push(l.id);
+        else end.push(l.id);
+      }
+      if (drop.length) await tx.delete(schema.lessons).where(inArray(schema.lessons.id, drop));
+      if (end.length) {
+        await tx.update(schema.lessons).set({ validTo: endAt }).where(inArray(schema.lessons.id, end));
+        // 끝난 뒤 날짜의 교체는 끄고(묶음에 남은 것이 없으면 묶음도 취소), 진행 중 신청은 무효로
+        const ended = new Set(end);
+        const off = ovs.filter((o) => o.active && ended.has(o.lessonId) && o.date > endAt);
+        if (off.length) {
+          await tx.update(schema.lessonOverrides).set({ active: false }).where(inArray(schema.lessonOverrides.id, off.map((o) => o.id)));
+          const R = schema.changeRequests;
+          const lessonTeacher = new Map((await tx.select({ id: schema.lessons.id, teacherId: schema.lessons.teacherId }).from(schema.lessons).where(inArray(schema.lessons.id, [...new Set(off.map((o) => o.lessonId))]))).map((l) => [l.id, l.teacherId]));
+          for (const bundleId of new Set(off.map((o) => o.bundleId))) {
+            const mine = off.filter((o) => o.bundleId === bundleId);
+            const [bundle] = await tx.select({ summary: schema.changeBundles.summary }).from(schema.changeBundles).where(eq(schema.changeBundles.id, bundleId));
+            const left = await tx.select({ id: schema.lessonOverrides.id }).from(schema.lessonOverrides).where(and(eq(schema.lessonOverrides.bundleId, bundleId), eq(schema.lessonOverrides.active, true)));
+            let requesters: number[] = [];
+            if (!left.length) {
+              await tx.update(schema.changeBundles).set({ status: "cancelled", cancelledAt: new Date() }).where(eq(schema.changeBundles.id, bundleId));
+              // 이 교체로 반영됐던 신청도 취소로 맞추고, 그때 적은 복무를 지운다(교체 취소와 같은 뒷정리)
+              const done = await tx
+                .update(R)
+                .set({ status: "cancelled", decidedAt: new Date(), adminComment: appendNote(R.adminComment, "기본 시간표가 바뀌어 이 교체는 없어졌습니다.") })
+                .where(and(eq(R.bundleId, bundleId), eq(R.status, "applied")))
+                .returning({ requestedBy: R.requestedBy, absenceBatchId: R.absenceBatchId });
+              for (const r of done) if (r.absenceBatchId) await tx.delete(schema.absences).where(eq(schema.absences.batchId, r.absenceBatchId));
+              requesters = done.map((r) => r.requestedBy);
+            }
+            news.push({
+              teacherIds: mine.flatMap((o) => [lessonTeacher.get(o.lessonId), o.teacherId]).filter((x): x is number => x != null),
+              userIds: requesters,
+              title: "기본 시간표가 바뀌어 교체가 없어졌습니다",
+              body: `${endAt} 다음 날부터 기본 시간표가 바뀌어 아래 교체${left.length ? " 일부" : ""}는 적용되지 않습니다. 시간표를 확인하세요: ${bundle?.summary ?? ""}`,
+            });
+          }
+        }
+        const openIds = tied.filter((r) => (r.status === "pending" || r.status === "approved") && (ended.has(r.lessonId) || r.ops.some((op) => ended.has(op.lessonId)))).map((r) => r.id);
+        if (openIds.length) {
+          const expired = await tx
+            .update(schema.changeRequests)
+            .set({ status: "expired", decidedAt: new Date(), adminComment: "기본 시간표가 바뀌어 신청이 무효가 되었습니다." })
+            .where(and(inArray(schema.changeRequests.id, openIds), inArray(schema.changeRequests.status, ["pending", "approved"])))
+            .returning({ requestedBy: schema.changeRequests.requestedBy, summary: schema.changeRequests.summary });
+          for (const r of expired) news.push({ teacherIds: [], userIds: [r.requestedBy], title: "교체 신청 무효", body: `기본 시간표가 바뀌어 신청이 무효가 되었습니다: ${r.summary}` });
+        }
+      }
+    }
+
+    const updates = new Set(plan.updateIds);
+    for (const l of plan.lessons) {
+      if (l.id != null && !updates.has(l.id)) continue;
+      const cls = [...new Set(l.classes.map((c) => resolve(c, created.class)))];
+      const displayClassId = l.displayClass ? resolve(l.displayClass, created.class) : null;
+      let lessonId = l.id;
+      if (lessonId != null) {
+        await tx.update(schema.lessons).set({ groupName: l.groupName, displayClassId, roomId: roomIdOf(l) }).where(eq(schema.lessons.id, lessonId));
+        await tx.delete(schema.lessonClasses).where(eq(schema.lessonClasses.lessonId, lessonId));
+      } else {
+        const [row] = await tx
+          .insert(schema.lessons)
+          .values({ weekday: l.weekday, period: l.period, subjectId: resolve(l.subject, created.subject), teacherId: resolve(l.teacher, created.teacher), roomId: roomIdOf(l), groupName: l.groupName, displayClassId, validFrom: from })
+          .returning({ id: schema.lessons.id });
+        lessonId = row.id;
+      }
+      await tx.insert(schema.lessonClasses).values(cls.map((c) => ({ lessonId: lessonId!, classId: c })));
+    }
+
+    // 그대로 두는 수업이 새 시작일보다 늦게 시작하게 돼 있으면(날짜를 정해 바꿔 둔 판) 새 시작일부터로 당긴다
+    // 파일에 있는 반의 수업만(다른 반에 날짜를 정해 둔 변경은 건드리지 않는다)
+    const keptIds = plan.lessons
+      .filter((l) => l.classes.length > 0 && l.classes.every((c) => c.startsWith("#") && scopeIds.has(Number(c.slice(1)))))
+      .map((l) => l.id)
+      .filter((id): id is number => id != null);
+    const startAt = addDays(endAt, 1);
+    if (keptIds.length) await tx.update(schema.lessons).set({ validFrom: startAt }).where(and(inArray(schema.lessons.id, keptIds), gt(schema.lessons.validFrom, startAt)));
+
+    // 교사 순서·담임·비고: 파일에 있는 교사는 파일대로, 없는 교사는 순서만 비운다
+    await tx.update(schema.teachers).set({ sortOrder: null }).where(isNotNull(schema.teachers.sortOrder));
+    for (const t of parse.teachers) {
+      await tx
+        .update(schema.teachers)
+        // 교과는 앱 양식에 적혀 있을 때만 바꾼다(비어 있으면 지금 교과 그대로)
+        .set({ sortOrder: t.order, homeroomClassId: t.homeroom ? classId(t.homeroom) : null, note: t.note, ...(t.department ? { department: t.department } : {}) })
+        .where(eq(schema.teachers.id, teacherId(t.name)));
+      // 교체 불가 시간: 앱 양식에 칸이 있으면 파일대로(비우면 지움)
+      if (t.blocks !== undefined) await replaceTeacherBlocks(teacherId(t.name), t.blocks, t.blockLabel ?? null, tx);
+    }
+
+
+    // 요일별 교시 수와 교시 시간 줄
+    await tx.insert(schema.settings).values({ id: 1, periodsPerDay: plan.periodsPerDay }).onConflictDoUpdate({ target: schema.settings.id, set: { periodsPerDay: plan.periodsPerDay } });
+    const maxP = Math.max(...plan.periodsPerDay);
+    for (let p = 1; p <= maxP; p++) await tx.insert(schema.periods).values({ number: p, startTime: "00:00", endTime: "00:00" }).onConflictDoNothing();
+  });
+  for (const n of news) await notifyUsers([...(await usersOfTeachers(n.teacherIds)), ...n.userIds], { title: n.title, body: n.body, url: "/requests" });
+}

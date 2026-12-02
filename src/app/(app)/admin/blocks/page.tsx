@@ -1,0 +1,120 @@
+import { requireAdmin } from "@/lib/server/auth";
+import { getMaster } from "@/lib/server/data";
+import { formatBlocks } from "@/lib/timetable/blocks";
+import SubmitButton from "@/components/SubmitButton";
+import AdminHead, { Notice } from "@/components/AdminHead";
+import { saveTeacherBlocks } from "../actions";
+
+export const metadata = { title: "교체 불가 시간" };
+
+/** 선생님별 교체 불가 시간(매주, 겸임 등): 막지는 않고 그 시간으로 바꾸면 경고한다 */
+export default async function BlocksAdmin({ searchParams }: { searchParams: Promise<{ error?: string; done?: string; note?: string }> }) {
+  await requireAdmin();
+  const sp = await searchParams;
+  const m = await getMaster();
+  const byTeacher = new Map<number, typeof m.teacherBlocks>();
+  for (const b of m.teacherBlocks) byTeacher.set(b.teacherId, [...(byTeacher.get(b.teacherId) ?? []), b]);
+  const withBlocks = m.teachers.filter((t) => byTeacher.has(t.id)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  const others = m.teachers.filter((t) => t.active && !byTeacher.has(t.id)).sort((a, b) => (a.department ?? "힣").localeCompare(b.department ?? "힣", "ko") || a.name.localeCompare(b.name, "ko"));
+  const depts = [...new Set(others.map((t) => t.department?.trim() || "교과 없음"))];
+  const ppd = m.engineSettings.periodsPerDay;
+
+  return (
+    <div className="space-y-4">
+      <AdminHead title="교체 불가 시간">
+        다른 학교 겸임처럼 매주 그 시간에는 수업을 맡기 어려운 선생님의 시간입니다. 막지는 않고, 그 시간으로 수업을 옮기거나 대강·자습을 맡기면 경고가 나옵니다(선생님 신청이면 관리자에게도 보입니다). 시간표에는 연한 주황 빗금으로 보입니다.
+      </AdminHead>
+      <Notice error={sp.error} saved={!!sp.done}>
+        {sp.done}
+      </Notice>
+      {sp.note && <div className="box p-4 text-sm">{sp.note}</div>}
+
+      <form action={saveTeacherBlocks} className="card flex flex-wrap items-end gap-3">
+        <input type="hidden" name="add" value="1" />
+        <div>
+          <label className="label" htmlFor="bt">선생님</label>
+          <select id="bt" name="teacherId" className="input" defaultValue="" required>
+            <option value="" disabled>
+              고르기
+            </option>
+            {depts.map((d) => (
+              <optgroup key={d} label={d}>
+                {others
+                  .filter((t) => (t.department?.trim() || "교과 없음") === d)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="bs">교체 불가 시간</label>
+          <input id="bs" name="slots" className="input w-48" placeholder="화5-7, 목5·6" required maxLength={100} />
+        </div>
+        <div>
+          <label className="label" htmlFor="bl">사유 (선택)</label>
+          <input id="bl" name="label" className="input w-32" placeholder="겸임" maxLength={30} />
+        </div>
+        <SubmitButton>추가</SubmitButton>
+        <p className="w-full text-xs text-muted">
+          요일 뒤에 교시를 적습니다. 이어진 교시는 5-7, 떨어진 교시는 5·7 또는 5,7. 요일별 교시 수: {["월", "화", "수", "목", "금"].map((d, i) => `${d}${ppd[i]}`).join(" ")}
+        </p>
+      </form>
+
+      <div className="card space-y-2">
+        <div className="h2">정해진 선생님 {withBlocks.length}</div>
+        {withBlocks.length === 0 ? (
+          <p className="text-sm text-muted">아직 없습니다. 위에서 추가하거나, 시간표 가져오기 앱 양식의 선생님 시트 &lsquo;교체 불가 시간&rsquo; 칸에 적어 올리세요.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-edge text-left">
+                  <th className="py-1.5 pl-1">선생님</th>
+                  <th>교체 불가 시간</th>
+                  <th>사유</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {withBlocks.map((t) => {
+                  const list = byTeacher.get(t.id)!;
+                  const formId = `blk${t.id}`;
+                  return (
+                    <tr key={t.id} className="border-b border-line">
+                      <td className="py-1.5 pl-1 font-semibold">
+                        {t.name}
+                        <span className="ml-1.5 text-xs font-normal text-muted">{t.department}</span>
+                        {!t.active && <span className="ml-1.5 text-xs font-normal text-muted">(재직 해제)</span>}
+                      </td>
+                      <td>
+                        <form id={formId} action={saveTeacherBlocks}>
+                          <input type="hidden" name="teacherId" value={t.id} />
+                        </form>
+                        <input form={formId} name="slots" defaultValue={formatBlocks(list)} className="input w-48" aria-label={`${t.name} 교체 불가 시간`} maxLength={100} />
+                      </td>
+                      <td>
+                        <input form={formId} name="label" defaultValue={list.find((b) => b.label)?.label ?? ""} className="input w-32" aria-label={`${t.name} 사유`} maxLength={30} />
+                      </td>
+                      <td className="space-x-2 text-right whitespace-nowrap">
+                        <SubmitButton form={formId} className="btn">
+                          저장
+                        </SubmitButton>
+                        <SubmitButton form={formId} name="clear" value="1" className="btn" confirm={`${t.name} 선생님 교체 불가 시간을 모두 지울까요?`}>
+                          지우기
+                        </SubmitButton>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

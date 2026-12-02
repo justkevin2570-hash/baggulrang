@@ -1,0 +1,112 @@
+﻿# 업데이트: 백업 → 새 코드 받기 → 새 실행 폴더 만들기(서버는 켜 둔 채) → 서버 잠깐 멈추고 바꿔 끼우기 → 다시 켜기.
+# DB 구조 변경은 서버가 켜질 때 자동 적용된다. 새 버전이 열리지 않으면 옛 실행 폴더로 저절로 되돌린다.
+# 실행: 바탕화면 '바꿀랑 업데이트' 더블클릭(관리자 권한 창에서 '예'), 또는  powershell -ExecutionPolicy Bypass -File scripts\update.ps1
+# 새 코드를 받는 방법은 둘 중 하나(알아서 고른다):
+#   · GitHub 에 연결된 폴더(.git 있음) → git fetch 후 앞으로 감기(기록이 새로 정리됐으면 새 버전으로 바꿔 끼움)
+#   · 연결되지 않은 폴더(ZIP 으로 설치) → '다운로드' 폴더(또는 이 폴더)에 둔 새 버전 ZIP 을 풀어 덮어쓴다.
+#     .env·설치 결과.txt·runtime 은 건드리지 않는다(DB 는 C:\TimetableData 라 상관없음). ZIP 을 직접 정하려면 -Zip <경로>
+# 되살리기(문제가 생겼을 때): powershell -ExecutionPolicy Bypass -File scripts\restore.ps1
+
+param([string]$Zip)
+
+$ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "common.ps1")
+# 다 되면 창을 저절로 닫는다(실패하면 Enter 를 기다린다)
+$global:AutoCloseWindow = $true
+Restart-AsAdmin $PSCommandPath $(if ($Zip) { @("-Zip", "`"$Zip`"") } else { @() })
+Set-Location $Root
+$linked = Test-Path (Join-Path $Root ".git")
+
+function Fail([string]$msg) { Say $msg Red; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; [Environment]::Exit(1) }
+# 예상하지 못한 오류도 창이 바로 닫히지 않게 문구를 보여 주고 기다린다
+trap { Fail "업데이트 중 문제가 생겼습니다: $($_.Exception.Message)`n지금 쓰던 버전은 그대로이거나 옛 버전으로 되돌려져 있습니다." }
+
+# ZIP 방식이면 먼저 쓸 ZIP 을 찾고 확인을 받는다(백업 전에: 없으면 아무것도 하지 않는다)
+if (-not $linked) {
+  if (-not $Zip) {
+    $places = @((Join-Path $env:USERPROFILE "Downloads"), $Root)
+    $found = $places | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Filter "*.zip" -File -ErrorAction SilentlyContinue } |
+      Where-Object { $_.Name -match "timetable" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $found) {
+      Say "이 폴더는 GitHub 에 연결돼 있지 않아 ZIP 파일로 업데이트합니다." Yellow
+      Say "새 버전 ZIP 파일(이름에 timetable 이 들어간 것)을 '다운로드' 폴더에 넣은 뒤 다시 실행하세요." Yellow
+      Fail "(GitHub 에 연결하려면 '설치.cmd'를 다시 실행하세요. 데이터는 그대로입니다)"
+    }
+    $Zip = $found.FullName
+  }
+  if (-not (Test-Path $Zip)) { Fail "ZIP 파일을 찾을 수 없습니다: $Zip" }
+  $zi = Get-Item $Zip
+  Say "이 ZIP 파일로 업데이트합니다: $($zi.Name)  ($($zi.LastWriteTime))"
+  $answer = Read-Host "계속하려면 예 를 입력하세요"
+  if ($answer -ne "예") { Say "멈췄습니다. 아무것도 바뀌지 않았습니다."; Start-Sleep -Seconds 3; [Environment]::Exit(0) }
+}
+
+# 예전 Docker 판에서 처음 넘어오는 경우: 설치.cmd 가 데이터 옮기기까지 한다
+if (-not (Test-Path $DbFile)) {
+  Say "아직 새 방식(SQLite)으로 설치되지 않았습니다. 프로젝트 폴더의 '설치.cmd' 를 실행하세요(예전 Docker 판 데이터도 그때 옮깁니다)." Yellow
+  Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null
+  [Environment]::Exit(1)
+}
+
+Say "▶ 백업" Cyan
+& (Join-Path $PSScriptRoot "backup.ps1")
+if ($LASTEXITCODE -ne 0) { Fail "백업이 안 되어 업데이트를 멈췄습니다." }
+
+Say "▶ 새 코드 받기" Cyan
+if ($linked) {
+  git fetch -q origin master
+  if ($LASTEXITCODE -ne 0) { Fail "새 코드를 받지 못했습니다. 인터넷 연결을 확인하세요." }
+  # 보통은 이어진 새 버전이라 그대로 앞으로 감는다. 저장소 기록을 새로 정리한 뒤라 이어지지 않으면
+  # 받은 새 버전으로 바꿔 끼운다(.env · 설치 결과.txt · runtime · backups 는 git 이 다루지 않아 그대로, 데이터는 C:\TimetableData)
+  # (PowerShell 5.1 은 git 의 오류 출력을 오류로 바꿔 멈추므로 cmd 로 돌리고 결과 번호만 본다)
+  cmd /c "git merge -q --ff-only origin/master >nul 2>&1"
+  if ($LASTEXITCODE -ne 0) {
+    Say "  저장소 기록이 새로 정리되어 새 버전으로 바꿔 끼웁니다(데이터·설정은 그대로)." Yellow
+    git checkout -q -f -B master origin/master
+    if ($LASTEXITCODE -ne 0) { Fail "새 코드로 바꾸지 못했습니다." }
+  }
+} else {
+  # ZIP 을 임시 폴더에 풀고, 그 안의 프로젝트 폴더(scripts\install.ps1 과 package.json 이 있는 곳)를 이 폴더에 덮어쓴다
+  $tmp = Join-Path $env:TEMP ("timetable-update-" + (Get-Date -Format "yyyyMMddHHmmss"))
+  try {
+    Expand-Archive -Path $Zip -DestinationPath $tmp -Force
+    $src = Get-ChildItem $tmp -Recurse -Filter "install.ps1" -File | Where-Object { $_.Directory.Name -eq "scripts" -and (Test-Path (Join-Path $_.Directory.Parent.FullName "package.json")) } |
+      Sort-Object { $_.FullName.Length } | Select-Object -First 1
+    if (-not $src) { Fail "이 ZIP 은 시간표 프로그램 파일이 아닙니다. 아무것도 바꾸지 않았습니다." }
+    $srcRoot = $src.Directory.Parent.FullName
+    robocopy $srcRoot $Root /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" | Out-Null
+    if ($LASTEXITCODE -ge 8) { Fail "새 파일을 덮어쓰지 못했습니다(robocopy $LASTEXITCODE)." }
+    Say "  새 버전 파일을 덮어썼습니다." Green
+  } finally {
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+  }
+}
+
+Say "▶ 새 버전 만들기(서버는 켜 둔 채)" Cyan
+try { Build-Runtime } catch { Fail "$($_.Exception.Message)`n지금 쓰던 버전은 그대로 켜져 있습니다." }
+
+Say "▶ 바꿔 끼우기(잠깐 멈춤)" Cyan
+Stop-AppServer
+Switch-Runtime
+# 서버·백업 작업 등록을 지금 방식으로 맞춘다
+& (Join-Path $PSScriptRoot "server-task.ps1")
+try { & (Join-Path $PSScriptRoot "backup-task.ps1") } catch { Say "자동 백업 시간을 새로 등록하지 못했습니다(설치.cmd 를 다시 실행하면 등록됩니다)." Yellow }
+# HTTPS 를 켜 둔 PC 면 새 Caddyfile 을 검사해 적용하고 작업 등록을 맞춘다(검사에 실패하면 예전 설정 그대로)
+try { & (Join-Path $PSScriptRoot "https.ps1") -Refresh } catch { Say "HTTPS 설정을 새로 맞추지 못했습니다(예전 설정으로 계속 켜 둡니다): $($_.Exception.Message)" Yellow }
+Start-AppServer
+if (-not (Wait-AppReady 180)) {
+  Show-ServerLog
+  Say "새 버전이 열리지 않아 옛 버전으로 되돌립니다…" Yellow
+  Stop-AppServer
+  if (Undo-SwitchRuntime) {
+    Start-AppServer
+    if (Wait-AppReady 120) { Fail "옛 버전으로 되돌렸습니다(지금은 예전처럼 쓸 수 있습니다). 위의 기록을 관리하는 분께 보여 주세요." }
+  }
+  Fail "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요. 데이터는 백업($BackupDir)에 있습니다."
+}
+# 바탕화면 바로가기도 새 이름·아이콘으로(이름이 바뀐 버전에서 넘어올 때)
+try { Write-DesktopShortcuts } catch { Say "바탕화면 바로가기를 새로 만들지 못했습니다(앱은 정상입니다): $($_.Exception.Message)" Yellow }
+Say "업데이트했습니다. 브라우저에서 $Url 을 확인하세요." Green
+Say "5초 뒤 이 창은 저절로 닫힙니다." Gray
+Start-Sleep -Seconds 5
+[Environment]::Exit(0)

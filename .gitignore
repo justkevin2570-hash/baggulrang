@@ -1,0 +1,58 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+!.env.example
+/screenshots/
+
+# DB 백업(scripts/backup.ps1)
+/backups/
+
+# 설치 스크립트가 남기는 안내(교내 IP가 들어 있음)
+/설치 결과.txt
+
+# DB 스크립트 묶음(Docker 빌드)
+/dist-scripts
+
+# SQLite DB(개발용). 학교 PC 는 C:\TimetableData
+/data/
+/runtime/
+/runtime.new/
+/runtime.old/
