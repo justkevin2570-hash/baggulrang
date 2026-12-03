@@ -1,14 +1,14 @@
 # 바꿀랑 PC 알림: 작업 표시줄 트레이에 상주하며 30초마다 교무실 PC에 새 소식을 묻고, 오면 화면 오른쪽 아래에
 # 알림 상자를 띄운다(누를 때까지 남는다. 윈도우 알림 설정·방해 금지와 상관없이 뜬다).
-# 설치: install.cmd(같은 폴더)를 실행하면 C:\baggulrang\알림\(Windows 계정 이름) 에 복사되고 시작 프로그램에 등록된다
-#       (그 폴더에 쓸 수 없는 PC 는 %APPDATA%\TimetableNotify. 예전 판도 거기에 깔렸다).
+# 설치: install.cmd(같은 폴더)를 실행하면 C:\Baggulrang\알림\(Windows 계정 이름) 에 복사되고 시작 프로그램에 등록된다
+#       (그 폴더에 쓸 수 없는 PC 는 %APPDATA%\BaggulrangNotify. 예전 판은 %APPDATA%\TimetableNotify 에 깔렸다).
 # 이 프로그램은 config.json 의 교무실 PC 주소하고만 통신하고, 알림 읽기 말고는 아무것도 하지 않는다.
 
 $ErrorActionPreference = 'Stop'
 # https 주소(scripts\https.ps1)로 접속할 때: 윈도우 PowerShell 5.1 은 설정에 따라 옛 TLS 1.0 만 써서 연결에 실패하므로 TLS 1.2 를 켠다
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Version = 3
-# 설치된 자리(이 파일이 있는 폴더): C:\baggulrang\알림\(계정 이름), 또는 예전 판·쓸 수 없는 PC 는 %APPDATA%\TimetableNotify
+# 설치된 자리(이 파일이 있는 폴더): C:\Baggulrang\알림\(계정 이름), 또는 쓸 수 없는 PC 는 %APPDATA%\BaggulrangNotify
 $Dir = $PSScriptRoot
 $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $Dir 'config.json') | ConvertFrom-Json
 $Server = ([string]$cfg.server).TrimEnd('/')
@@ -20,7 +20,7 @@ $OldStartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) '시간표
 
 # 하나만 실행
 $created = $false
-$mutex = New-Object System.Threading.Mutex($true, 'Local\TimetableNotify', [ref]$created)
+$mutex = New-Object System.Threading.Mutex($true, 'Local\BaggulrangNotify', [ref]$created)
 if (-not $created) { exit }
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -447,7 +447,7 @@ $miRemove.add_Click({
   $tray.Visible = $false
   [System.Windows.Forms.Application]::Exit()
   try { Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue } catch {}
-  # C:\baggulrang\알림 과 C:\baggulrang 이 비었으면 함께 지운다(선생님 PC: 알림만 깔았던 경우)
+  # C:\Baggulrang\알림 과 C:\Baggulrang 이 비었으면 함께 지운다(선생님 PC: 알림만 깔았던 경우)
   try {
     $up = Split-Path -Parent $Dir
     if ((Split-Path -Leaf $up) -eq '알림' -and -not (Get-ChildItem -LiteralPath $up -Force -ErrorAction SilentlyContinue)) {

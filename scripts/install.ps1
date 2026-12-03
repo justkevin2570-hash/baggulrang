@@ -5,7 +5,8 @@
 # 점검만(설치는 하지 않음): powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckOnly
 # 여러 번 실행해도 됩니다. 이미 된 단계는 건너뜁니다.
 #
-# 자리: 프로그램은 C:\baggulrang(이미 설치된 PC 는 그 폴더), 데이터(DB·백업·기록)는 C:\TimetableData(동기화 폴더 밖 고정 자리)
+# 자리: 프로그램은 C:\Baggulrang(이미 설치된 PC 는 그 폴더), 데이터(DB·백업·기록)는 C:\BaggulrangData(동기화 폴더 밖 고정 자리)
+#   예전 이름(C:\TimetableData · 작업 'timetable …')으로 설치된 PC 는 설치할 때 바꿀랑 이름으로 옮긴다.
 #   받은 ZIP 을 어디에 풀든(다운로드 폴더 등) 이 폴더의 파일을 그 자리로 복사한 뒤 거기서 설치를 이어 간다.
 #   그 뒤 받은 폴더는 지워도 된다. (-From: 그렇게 복사해 온 원래 폴더. 설치가 저절로 넘긴다)
 
@@ -40,13 +41,13 @@ if (-not (Test-IsAdmin) -and -not $CheckOnly) {
 }
 
 # ── 설치할 자리 ──
-# 이미 설치된 PC 는 그 폴더, 처음이면 C:\baggulrang. 받은 폴더(다운로드 등)에서 실행했으면 점검 · 확인을 마친 뒤 그 자리로 복사하고 거기서 이어 간다
+# 이미 설치된 PC 는 그 폴더, 처음이면 C:\Baggulrang. 받은 폴더(다운로드 등)에서 실행했으면 점검 · 확인을 마친 뒤 그 자리로 복사하고 거기서 이어 간다
 $here = [IO.Path]::GetFullPath($Root).TrimEnd('\')
 $installed = Get-InstalledFolder
 $target = if ($installed) { $installed } else { $DefaultRoot }
 $nodeMajor = Node-Major
 
-# 받은 폴더에서 복사해 온 뒤(-From): C:\baggulrang 안에 풀었던 폴더는 앱을 만들 때 함께 읽혀 문제를 일으키므로 먼저 지운다
+# 받은 폴더에서 복사해 온 뒤(-From): C:\Baggulrang 안에 풀었던 폴더는 앱을 만들 때 함께 읽혀 문제를 일으키므로 먼저 지운다
 if ($From -and $From.StartsWith("$here\", [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $From)) {
   cmd /c "rd /s /q `"\\?\$From`" >nul 2>&1" | Out-Null
   if (Test-Path -LiteralPath $From) { Stop-Install "$From 폴더를 지우지 못했습니다. 그 폴더를 열어 둔 창을 닫고 손으로 지운 뒤, $here 의 설치.cmd 를 실행하세요." }
@@ -120,7 +121,7 @@ if (-not $resumed) {
 
   # 받은 폴더에서 실행했으면 설치할 자리로 복사하고 거기서 이어 간다
   if ($target -ine $here) {
-    # C:\baggulrang 안에 풀어 한 단계 아래 폴더(C:\baggulrang\baggulrang)에서 실행한 경우: 그 폴더는 이어 갈 때 지운다
+    # C:\Baggulrang 안에 풀어 한 단계 아래 폴더(C:\Baggulrang\baggulrang)에서 실행한 경우: 그 폴더는 이어 갈 때 지운다
     $nested = $here.StartsWith("$target\", [StringComparison]::OrdinalIgnoreCase)
     if ((Test-Path -LiteralPath $target) -and -not (Test-AppFolder $target)) {
       # 알림\ 은 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램)이라 함께 두어도 된다
@@ -141,6 +142,9 @@ if (-not $resumed) {
     exit $LASTEXITCODE
   }
 }
+
+# 예전 이름(timetable)으로 설치된 PC 면 바꿀랑 이름으로 옮긴다(자료 폴더 · DB · 작업 스케줄러 · 방화벽 규칙)
+$null = Move-OldNames
 
 # ── 2. Node.js·Git 설치 ──
 Step "2. 필요한 프로그램 설치"
@@ -223,8 +227,8 @@ if ($adminId) {
 
 # ── 8. 방화벽·절전·자동 백업 ──
 Step "8. 방화벽 · 절전 · 자동 백업"
-if (-not (Get-NetFirewallRule -DisplayName "timetable http" -ErrorAction SilentlyContinue)) {
-  New-NetFirewallRule -DisplayName "timetable http" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public | Out-Null
+if (-not (Get-NetFirewallRule -DisplayName $HttpFirewallRule -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -DisplayName $HttpFirewallRule -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public | Out-Null
 }
 Say "  방화벽: 교내 PC 에서 $Port 번으로 들어오게 열었습니다" Green
 powercfg /change standby-timeout-ac 0 | Out-Null

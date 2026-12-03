@@ -2,11 +2,12 @@
 #   또는  powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1
 #
 # 지우는 것
-#   · 작업 스케줄러: timetable server(서버) · timetable backup(자동 백업) · timetable https(HTTPS 를 켰을 때)
-#   · 방화벽 규칙: timetable http(3000) · timetable https(80·443)
+#   · 작업 스케줄러: baggulrang server(서버) · baggulrang backup(자동 백업) · baggulrang https(HTTPS 를 켰을 때)
+#   · 방화벽 규칙: baggulrang http(3000) · baggulrang https(80·443)
+#     (예전 이름 'timetable …' 으로 남아 있는 것도 함께)
 #   · 바탕화면 바로가기: 바꿀랑 (관리자) · 바꿀랑 (교사) · 바꿀랑 업데이트(예전 이름 포함)
 #   · 설치 폴더: 서버 작업이 가리키는 폴더와 이 폴더(이름이 달라도, 예: 예전 C:\timetable-app)
-#   · 자료 폴더(C:\TimetableData: DB·백업·기록): 묻는다. 기본은 남김, '삭제' 를 입력해야만 지우고,
+#   · 자료 폴더(C:\BaggulrangData, 예전 이름 C:\TimetableData: DB·백업·기록): 묻는다. 기본은 남김, '삭제' 를 입력해야만 지우고,
 #     지우기 전에 바탕화면에 마지막 자료(DB) 복사본을 남긴다
 # 남기는 것: Node.js · Git(다른 프로그램도 쓸 수 있음), 절전 설정, 선생님 PC 의 'PC 알림 프로그램'(각 PC 에서 따로 지움)
 #
@@ -21,8 +22,8 @@ Restart-AsAdmin $PSCommandPath
 # 지울 폴더 안에 머물지 않게
 Set-Location $env:TEMP
 
-$FirewallRules = @("timetable http", "timetable https")
-$Tasks = @($ServerTask, $BackupTask, $HttpsTask)
+$FirewallRules = @($HttpFirewallRule, $HttpsFirewallRule, $OldHttpFirewallRule, $OldHttpsFirewallRule)
+$Tasks = @($ServerTask, $BackupTask, $HttpsTask, $OldServerTask, $OldBackupTask, $OldHttpsTask)
 
 # 지울 설치 폴더 모으기(같은 폴더는 한 번만).
 # 이 폴더는 설치에 쓴 흔적(runtime · node_modules · .env)이 있을 때만 지운다: 새로 받아 풀기만 한 폴더는 다시 설치할 때 쓰도록 남긴다
@@ -38,7 +39,9 @@ $rulesFound = @($FirewallRules | Where-Object { Get-NetFirewallRule -DisplayName
 $desktops = @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("CommonDesktopDirectory")) | Where-Object { $_ } | Select-Object -Unique
 $shortcutNames = @($AdminShortcutName, $TeacherShortcutName, "바꿀랑 업데이트.lnk") + $OldShortcutNames
 $shortcutsFound = @(foreach ($desk in $desktops) { foreach ($n in $shortcutNames) { $p = Join-Path $desk $n; if (Test-Path -LiteralPath $p) { $p } } })
-$dataFound = Test-Path -LiteralPath $DataDir
+# 자료 폴더(아직 옮기지 않은 예전 자리 C:\TimetableData 가 함께 남아 있으면 그것도)
+$dataDirs = @(@($DataDir, $NewDataDir, $OldDataDir) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\') } | Select-Object -Unique)
+$dataFound = [bool]$dataDirs
 
 Clear-Host
 Say "==============================================" Cyan
@@ -54,7 +57,7 @@ if (-not ($folders -or $tasksFound -or $rulesFound -or $shortcutsFound -or $data
   Say "이 PC 에서 설치된 바꿀랑을 찾지 못했습니다. 지울 것이 없습니다." Yellow
   Close-Failed ""
 }
-if ($dataFound) { Say "자료 폴더  $DataDir  (시간표 · 선생님 · 복무 자료와 백업): 다음에 남길지 묻습니다." }
+if ($dataFound) { Say "자료 폴더  $($dataDirs -join ', ')  (시간표 · 선생님 · 복무 자료와 백업): 다음에 남길지 묻습니다." }
 Say "남기는 것: Node.js · Git, 절전 설정, 선생님 PC 의 'PC 알림 프로그램'" Gray
 if (-not ($folders | Where-Object { $_ -ieq $Root.TrimEnd('\') })) { Say "이 폴더($Root)는 설치에 쓰이지 않아 남깁니다(다시 설치할 때 여기의 설치.cmd 를 쓰면 됩니다)." Gray }
 Say ""
@@ -64,7 +67,7 @@ if ($answer -ne "예") { Say "멈췄습니다. 아무것도 지우지 않았습�
 $deleteData = $false
 if ($dataFound) {
   Say ""
-  Say "자료 폴더($DataDir)도 지울까요?" Yellow
+  Say "자료 폴더($($dataDirs -join ', '))도 지울까요?" Yellow
   Say "  · 그냥 Enter : 자료는 남깁니다(나중에 다시 설치하면 그대로 이어서 씁니다)."
   Say "  · 삭제 입력  : 시간표 · 선생님 · 복무 자료와 백업까지 모두 지웁니다(바탕화면에 마지막 자료 복사본을 하나 남김)."
   $deleteData = ((Read-Host "선택") -eq "삭제")
@@ -116,10 +119,9 @@ function Remove-Folder([string]$dir) {
 $left = @()
 if ($deleteData) {
   Say "▶ 자료 폴더 지우기" Cyan
-  $full = [IO.Path]::GetFullPath($DataDir).TrimEnd('\')
-  if ($full.Length -le 3) { Close-Failed "자료 폴더 자리($full)가 이상해서 지우지 않았습니다. 손으로 확인하세요." }
+  foreach ($full in $dataDirs) { if ($full.Length -le 3) { Close-Failed "자료 폴더 자리($full)가 이상해서 지우지 않았습니다. 손으로 확인하세요." } }
   # 지우기 전에 마지막 자료(DB) 를 바탕화면에 남긴다. 못 남기면 자료는 지우지 않는다
-  $dbFiles = @(Get-ChildItem -LiteralPath $full -Filter "timetable.db*" -File -ErrorAction SilentlyContinue)
+  $dbFiles = @(foreach ($full in $dataDirs) { Get-ChildItem -LiteralPath $full -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)\.db' } })
   if ($dbFiles) {
     $keep = Join-Path ([Environment]::GetFolderPath("Desktop")) ("바꿀랑 마지막 자료 " + (Get-Date -Format "yyyy-MM-dd HHmm"))
     try {
@@ -130,9 +132,9 @@ if ($deleteData) {
       Close-Failed "마지막 자료를 바탕화면에 복사하지 못해 자료 폴더는 지우지 않았습니다: $($_.Exception.Message)"
     }
   }
-  if (Remove-Folder $full) { Say "  지웠습니다: $full" Green } else { $left += $full }
+  foreach ($full in $dataDirs) { if (Remove-Folder $full) { Say "  지웠습니다: $full" Green } else { $left += $full } }
 } elseif ($dataFound) {
-  Say "  자료 폴더는 남겼습니다: $DataDir" Gray
+  Say "  자료 폴더는 남겼습니다: $($dataDirs -join ', ')" Gray
 }
 
 Say "▶ 설치 폴더 지우기" Cyan
@@ -151,7 +153,7 @@ if ($left) {
 } else {
   Say "바꿀랑을 지웠습니다." Green
 }
-if (-not $deleteData -and $dataFound) { Say "다시 설치하면 남겨 둔 자료($DataDir)를 그대로 씁니다." Gray }
+if (-not $deleteData -and $dataFound) { Say "다시 설치하면 남겨 둔 자료($($dataDirs -join ', '))를 그대로 씁니다." Gray }
 Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null
 
 if ($later) {

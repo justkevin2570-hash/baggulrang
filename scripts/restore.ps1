@@ -1,6 +1,6 @@
 ﻿# 되살리기: 백업 파일(.db)로 DB 를 되돌린다(지금 데이터는 백업 내용으로 바뀐다).
 # 실행: 프로젝트 폴더에서  powershell -ExecutionPolicy Bypass -File scripts\restore.ps1
-#   파일을 정하려면:      ... -File scripts\restore.ps1 C:\TimetableData\backups\timetable-20270302-0800.db
+#   파일을 정하려면:      ... -File scripts\restore.ps1 C:\BaggulrangData\backups\baggulrang-20270302-0800.db
 # 순서: 되살리기 직전 상태를 한 번 더 백업 → 서버 멈춤 → DB 파일 바꿔 끼움 → 서버 다시 켬
 # 관리자 권한이 필요하다(창이 뜨면 '예').
 
@@ -15,7 +15,7 @@ Restart-AsAdmin $PSCommandPath $(if ($File) { @("`"$File`"") } else { @() })
 
 if (-not $File) {
   # 정하지 않으면 가장 최근 백업
-  $latest = Get-ChildItem $BackupDir -Filter "timetable-*.db" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  $latest = Get-ChildItem $BackupDir -Filter "*.db" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)-' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
   if (-not $latest) { Close-Failed "$BackupDir 에 백업 파일이 없습니다." }
   $File = $latest.FullName
 }

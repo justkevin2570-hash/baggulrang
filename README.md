@@ -10,7 +10,7 @@
 
 ## 설치 (학교 PC 한 대)
 
-교무실 **인터넷망 PC 한 대**에 설치하면, 선생님들은 각자 자리 PC의 브라우저로 그 PC 주소에 들어가 씁니다. 시간표·선생님·복무 자료는 그 PC(`C:\TimetableData`)에만 저장되고 학교 밖으로 나가지 않습니다.
+교무실 **인터넷망 PC 한 대**에 설치하면, 선생님들은 각자 자리 PC의 브라우저로 그 PC 주소에 들어가 씁니다. 시간표·선생님·복무 자료는 그 PC(`C:\BaggulrangData`)에만 저장되고 학교 밖으로 나가지 않습니다.
 
 **준비물**
 - 64비트 Windows 10(1809 이상) 또는 11, 메모리 4GB 이상, 빈 공간 3GB 이상
@@ -18,7 +18,7 @@
 - 정보부에서 받은 **교내 고정 IP**(선생님들께 안내할 주소가 바뀌지 않게). 여쭐 내용은 [정보부 요청서](docs/it-request.md)에 있습니다.
 
 **설치 순서**
-1. 위 링크로 ZIP을 받아 **아무 곳에나 풉니다**(다운로드 폴더도 됩니다). 설치하면 프로그램은 **`C:\baggulrang`** 으로 복사되어 설치되고, 받은 폴더와 ZIP은 그 뒤 지워도 됩니다(이미 설치된 PC는 원래 폴더를 그대로 씁니다).
+1. 위 링크로 ZIP을 받아 **아무 곳에나 풉니다**(다운로드 폴더도 됩니다). 설치하면 프로그램은 **`C:\Baggulrang`** 으로 복사되어 설치되고, 받은 폴더와 ZIP은 그 뒤 지워도 됩니다(이미 설치된 PC는 원래 폴더를 그대로 씁니다).
 2. 푼 폴더의 **`설치.cmd`** 를 더블클릭하고, 관리자 권한 확인 창에서 **예**를 누릅니다.
    - 먼저 이 PC에서 돌아가는지(Windows · 메모리 · 공간 · 인터넷) **점검**합니다. 안 되는 것이 있으면 이유를 보여 주고 아무것도 바꾸지 않은 채 멈춥니다.
    - 통과하면 설치할 곳을 보여 주고 **설치할지 묻습니다.** `예`를 입력하면 설치합니다(다른 것을 입력하면 점검만 하고 끝). 처음에는 5~10분 걸립니다.
@@ -38,7 +38,9 @@
 
 **업데이트**: 바탕화면 **바꿀랑 업데이트**를 더블클릭하면 백업 → 새 버전 받기 → 바꿔 끼우기를 알아서 합니다. 새 버전이 열리지 않으면 옛 버전으로 저절로 되돌리고, 자료는 건드리지 않습니다.
 
-**지우기**: 폴더의 **`제거.cmd`** 를 더블클릭합니다. 서버 · 자동 백업 · 방화벽 규칙 · 바탕화면 바로가기 · 설치 폴더를 지웁니다. 자료(`C:\TimetableData`)는 기본으로 남기고, `삭제`를 입력했을 때만 지웁니다(그때도 바탕화면에 마지막 자료 복사본을 남김). 새로 받은 ZIP을 풀어 그 안의 `제거.cmd`를 실행해도 이미 설치된 폴더(예: 예전 이름 `C:\timetable-app`)를 찾아 지웁니다. Node.js · Git은 남깁니다.
+예전 이름으로 설치된 PC(자료 폴더 `C:\TimetableData`, 작업 스케줄러 `timetable …`)는 업데이트하거나 다시 설치할 때 저절로 바꿀랑 이름(`C:\BaggulrangData`, `baggulrang …`)으로 옮겨집니다. 자료 폴더는 복사하지 않고 이름만 바꿉니다.
+
+**지우기**: 폴더의 **`제거.cmd`** 를 더블클릭합니다. 서버 · 자동 백업 · 방화벽 규칙 · 바탕화면 바로가기 · 설치 폴더를 지웁니다. 자료(`C:\BaggulrangData`)는 기본으로 남기고, `삭제`를 입력했을 때만 지웁니다(그때도 바탕화면에 마지막 자료 복사본을 남김). 새로 받은 ZIP을 풀어 그 안의 `제거.cmd`를 실행해도 이미 설치된 폴더(예: 예전 이름 `C:\timetable-app`)를 찾아 지웁니다. Node.js · Git은 남깁니다.
 
 **자세한 안내**
 - 그림으로 보는 관리자 안내: 받은 폴더의 `docs/admin-guide.html`을 브라우저로 여세요.
@@ -151,28 +153,28 @@ http://localhost:3000 접속. 데모 계정:
 ## 학교 PC에 배포(Docker 없이)
 
 - **학교 PC에는 `설치.cmd` 더블클릭**으로 설치합니다(점검 → Node.js·Git 설치 → 앱 만들기 → 예전 Docker 판 데이터 옮기기(있으면) → 서버 등록 → 관리자 계정 → 방화벽·절전·자동 백업·바탕화면 바로가기). 재부팅은 필요 없습니다. 점검을 통과하면 설치할지 물으므로, 설치 전에 그 PC에서 돌아가는지만 먼저 볼 수도 있습니다.
-- 실행 방식: `npm run build:runtime` 이 `next build` 결과를 `runtime.new` 실행 폴더로 모으고(`scripts/assemble-runtime.mjs`), 작업 스케줄러 `timetable server`(SYSTEM, PC 켤 때)가 `scripts/run-server.ps1` 로 DB 마이그레이션 → `node runtime/server.js` 를 실행합니다. 서버가 멈추면 다시 켭니다.
-- **데이터는 `C:\TimetableData`**(DB `timetable.db`, `backups`, `logs`). OneDrive 같은 동기화 폴더 밖 고정 자리입니다(`TIMETABLE_DATA` 환경 변수로 바꿀 수 있음).
+- 실행 방식: `npm run build:runtime` 이 `next build` 결과를 `runtime.new` 실행 폴더로 모으고(`scripts/assemble-runtime.mjs`), 작업 스케줄러 `baggulrang server`(SYSTEM, PC 켤 때)가 `scripts/run-server.ps1` 로 DB 마이그레이션 → `node runtime/server.js` 를 실행합니다. 서버가 멈추면 다시 켭니다.
+- **데이터는 `C:\BaggulrangData`**(DB `baggulrang.db`, `backups`, `logs`). OneDrive 같은 동기화 폴더 밖 고정 자리입니다(`BAGGULRANG_DATA` 환경 변수로 바꿀 수 있음).
 - 내부망 http로만 쓴다면 `.env` 에 `INSECURE_COOKIES=1`(설치.cmd 가 넣습니다).
-- **처음 설치는 `setup`** 으로 관리자 계정 하나만 만듭니다(데모 데이터 없음, 기존 데이터는 건드리지 않음). 관리자 비밀번호를 잊으면: `$env:DB_FILE="C:\TimetableData\timetable.db"; node runtime\scripts\setup.cjs <아이디> <새 비밀번호>`
+- **처음 설치는 `setup`** 으로 관리자 계정 하나만 만듭니다(데모 데이터 없음, 기존 데이터는 건드리지 않음). 관리자 비밀번호를 잊으면: `$env:DB_FILE="C:\BaggulrangData\baggulrang.db"; node runtime\scripts\setup.cjs <아이디> <새 비밀번호>`
 - 모든 사용자(관리자 포함)는 위쪽 메뉴의 **비밀번호**에서 자기 비밀번호를 바꿀 수 있습니다. 바꾸면 다른 PC · 휴대폰의 로그인은 끊깁니다.
 - `db:seed`(데모 데이터)는 **기존 데이터를 모두 지우고** 가짜 계정을 만들기 때문에, 운영 서버(`NODE_ENV=production`)이거나 실제 계정이 있으면 `--force` 없이는 실행되지 않습니다.
 - **예전 Docker(PostgreSQL) 판에서 넘어오기**: `설치.cmd` 가 Docker 의 DB 컨테이너를 찾아 `scripts/pg-to-sqlite.ts` 로 옮기고 표마다 행 수를 대조합니다(직접: `npm run db:from-pg -- --docker` 또는 `--url postgresql://…`).
 - 손으로 설치하는 순서, 문제 해결은 [docs/school-install.md](docs/school-install.md), 정보부에 드릴 협조 요청서는 [docs/it-request.md](docs/it-request.md)에 있습니다.
-- **HTTPS(선택, 휴대폰 '앱 설치'·알림에 필요)**: 관리자 PowerShell 에서 `scripts\https.ps1` 하나로 켭니다. 주소(`DOMAIN`)와 Cloudflare DNS 편집 토큰(`CF_API_TOKEN`)을 물어 `.env` 에 적고, caddyserver.com 공식 내려받기에서 Cloudflare DNS 모듈이 든 `caddy.exe` 를 `C:\TimetableData\caddy\` 에 받아 `Caddyfile` 을 `caddy validate` 로 검사한 뒤, 작업 스케줄러 `timetable https`(SYSTEM, PC 켤 때, `scripts/run-caddy.ps1` 이 멈추면 다시 켬)로 띄웁니다. 방화벽 80·443, `INSECURE_COOKIES` 비우기, 앱 서버 다시 켜기까지 합니다. 인증서는 Let's Encrypt DNS-01(교내 PC 라 밖에서 들어올 필요 없음)이고 저절로 갱신됩니다. 끄기는 `-Off`, `caddy.exe` 새로 받기는 `-NewCaddy`. `update.ps1` 은 HTTPS 가 켜져 있으면 새 `Caddyfile` 을 검사해 통과할 때만 바꿔 끼우고 작업 등록을 유지합니다. 학교 도메인(교육청 DNS)은 `.env` 의 `ACME_OVERRIDE_DOMAIN`. 순서는 [docs/school-install.md](docs/school-install.md) 6번.
+- **HTTPS(선택, 휴대폰 '앱 설치'·알림에 필요)**: 관리자 PowerShell 에서 `scripts\https.ps1` 하나로 켭니다. 주소(`DOMAIN`)와 Cloudflare DNS 편집 토큰(`CF_API_TOKEN`)을 물어 `.env` 에 적고, caddyserver.com 공식 내려받기에서 Cloudflare DNS 모듈이 든 `caddy.exe` 를 `C:\BaggulrangData\caddy\` 에 받아 `Caddyfile` 을 `caddy validate` 로 검사한 뒤, 작업 스케줄러 `baggulrang https`(SYSTEM, PC 켤 때, `scripts/run-caddy.ps1` 이 멈추면 다시 켬)로 띄웁니다. 방화벽 80·443, `INSECURE_COOKIES` 비우기, 앱 서버 다시 켜기까지 합니다. 인증서는 Let's Encrypt DNS-01(교내 PC 라 밖에서 들어올 필요 없음)이고 저절로 갱신됩니다. 끄기는 `-Off`, `caddy.exe` 새로 받기는 `-NewCaddy`. `update.ps1` 은 HTTPS 가 켜져 있으면 새 `Caddyfile` 을 검사해 통과할 때만 바꿔 끼우고 작업 등록을 유지합니다. 학교 도메인(교육청 DNS)은 `.env` 의 `ACME_OVERRIDE_DOMAIN`. 순서는 [docs/school-install.md](docs/school-install.md) 6번.
 
 ### 업데이트 · 백업 · 되살리기 (Windows, 프로젝트 폴더에서)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\update.ps1          # 백업 → 새 코드 → 새 실행 폴더 → 바꿔 끼우기(안 열리면 옛 것으로 되돌림)
-powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만(C:\TimetableData\backups 에 .db, 30일 지난 것은 지움)
+powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만(C:\BaggulrangData\backups 에 .db, 30일 지난 것은 지움)
 powershell -ExecutionPolicy Bypass -File scripts\restore.ps1         # 가장 최근 백업으로 되살리기(파일을 정하려면 뒤에 경로)
 powershell -ExecutionPolicy Bypass -File scripts\restart-server.ps1  # 서버 다시 켜기
 powershell -ExecutionPolicy Bypass -File scripts\https.ps1           # HTTPS 켜기(Caddy). 끄기는 -Off
 powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1       # 지우기(= 제거.cmd). 자료 폴더는 물어보고, 기본은 남김
 ```
 
-- 백업은 `VACUUM INTO` 로 DB 를 통째로 복사한 파일 하나라 서버가 켜져 있어도 됩니다. 9~17시 매시 자동 백업(`timetable backup`, SYSTEM)은 설치·업데이트 때 등록합니다. USB·NAS 등 다른 곳에도 복사해 두세요.
+- 백업은 `VACUUM INTO` 로 DB 를 통째로 복사한 파일 하나라 서버가 켜져 있어도 됩니다. 9~17시 매시 자동 백업(`baggulrang backup`, SYSTEM)은 설치·업데이트 때 등록합니다. USB·NAS 등 다른 곳에도 복사해 두세요.
 - 예전 Docker 판의 `.sql` 백업은 새 방식으로 되살릴 수 없습니다(옮기기는 설치.cmd 가 실제 PostgreSQL 에서 합니다).
 
 ## 폴더 구조

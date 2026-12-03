@@ -14,7 +14,7 @@ import { createClient, type Client, type InStatement, type Transaction } from "@
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
-/** DB 파일 위치. 학교 PC 에서는 C:\TimetableData\timetable.db(OneDrive 같은 동기화 폴더 밖) */
+/** DB 파일 위치. 학교 PC 에서는 C:\BaggulrangData\baggulrang.db(OneDrive 같은 동기화 폴더 밖) */
 export const DB_FILE = path.resolve(process.env.DB_FILE || path.join(process.cwd(), "data", "timetable.db"));
 
 /** libsql 이 읽는 주소(file:C:/…/timetable.db) */

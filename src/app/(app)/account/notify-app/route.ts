@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     "3. 작업 표시줄 오른쪽(시계 옆)에 코랄색 바꿀랑 아이콘(화살표 세 개가 도는 모양)이 생기면 끝입니다.",
     "",
     "- 새 교체 신청·승인 소식이 오면 화면 오른쪽 아래에 알림 상자가 뜹니다. '열기'를 누르면 그 화면이 열리고, 누르기 전까지는 사라지지 않습니다.",
-    "- 프로그램은 C:\\baggulrang\\알림\\(Windows 계정 이름) 에 들어갑니다(그 폴더를 쓸 수 없는 PC 는 내 계정의 숨은 폴더).",
+    "- 프로그램은 C:\\Baggulrang\\알림\\(Windows 계정 이름) 에 들어갑니다(그 폴더를 쓸 수 없는 PC 는 내 계정의 숨은 폴더).",
     "- 다음부터는 컴퓨터를 켜면 저절로 실행됩니다.",
     "- 아이콘을 오른쪽 클릭하면 끄기·알림 잠시 끄기·지우기를 할 수 있습니다.",
     `- 이 파일에는 ${user.name} 선생님 전용 연결 코드가 들어 있습니다. 다른 사람에게 주지 마세요.`,
@@ -66,7 +66,7 @@ export async function GET(req: Request) {
   const name = "바꿀랑 알림.zip";
   return new Response(new Blob([body as BlobPart], { type: "application/zip" }), {
     headers: {
-      "Content-Disposition": `attachment; filename="timetable-notify.zip"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Content-Disposition": `attachment; filename="baggulrang-notify.zip"; filename*=UTF-8''${encodeURIComponent(name)}`,
       "Cache-Control": "no-store",
     },
   });

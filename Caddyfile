@@ -1,5 +1,5 @@
 # HTTPS 문지기(Caddy): https://DOMAIN 으로 들어온 요청을 앱(localhost:3000)에 넘기고, 인증서를 받아 자동으로 갱신한다.
-# 켜기: scripts\https.ps1 (관리자). 이 파일을 C:\TimetableData\caddy\Caddyfile 로 옮겨 적고 작업 스케줄러 'timetable https' 로 띄운다.
+# 켜기: scripts\https.ps1 (관리자). 이 파일을 C:\BaggulrangData\caddy\Caddyfile 로 옮겨 적고 작업 스케줄러 'baggulrang https' 로 띄운다.
 #   DOMAIN·CF_API_TOKEN 은 .env 에서 넘겨받는다. 이 파일을 고친 뒤에는 scripts\https.ps1 을 다시 실행(업데이트 때는 저절로 적용).
 #
 # 인증서는 DNS 방식(Let's Encrypt DNS-01)으로 받는다. 교내 PC는 학교 밖에서 들어올 수 없으므로
@@ -14,7 +14,7 @@
 		# 학교 도메인(교육청 DNS)을 쓸 때만: .env 에 ACME_OVERRIDE_DOMAIN=_acme-challenge.개인도메인주소 를 적으면
 		# https.ps1 이 아래 줄을 켜서 옮겨 적는다(이 파일은 고치지 않는다).
 		# (학교 DNS에 _acme-challenge.학교주소 → _acme-challenge.개인도메인주소 CNAME 을 한 번 만들어 둔 경우)
-		# dns_challenge_override_domain _acme-challenge.timetable.내도메인.kr
+		# dns_challenge_override_domain _acme-challenge.baggulrang.내도메인.kr
 	}
 	encode zstd gzip
 	reverse_proxy localhost:3000

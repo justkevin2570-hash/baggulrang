@@ -48,7 +48,7 @@ export default async function SettingsHub() {
   ];
   const doneN = steps.filter((x) => x.done).length;
 
-  // 백업 폴더: scripts/backup.ps1 은 DB 가 든 자료 폴더 안 backups 에 쌓는다(학교 PC 면 C:\TimetableData\backups)
+  // 백업 폴더: scripts/backup.ps1 은 DB 가 든 자료 폴더 안 backups 에 쌓는다(학교 PC 면 C:\BaggulrangData\backups)
   const backupDir = path.join(path.dirname(DB_FILE), "backups");
 
   const blocked = new Set(m.teacherBlocks.map((b) => b.teacherId)).size;

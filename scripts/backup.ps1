@@ -1,7 +1,7 @@
-﻿# DB 백업: C:\TimetableData\backups 에 날짜가 붙은 .db 파일(DB 를 통째로 복사한 것)을 만들고, 30일이 지난 백업은 지운다.
+﻿# DB 백업: C:\BaggulrangData\backups 에 날짜가 붙은 .db 파일(DB 를 통째로 복사한 것)을 만들고, 30일이 지난 백업은 지운다.
 # 실행: 작업 스케줄러(9~17시 매시)·update.ps1 이 부른다. 손으로는 프로젝트 폴더에서  powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
 # 서버가 켜져 있어도 된다(그 순간의 상태를 그대로 복사). 9~17시 매시 자동 백업은 backup-task.ps1 이 등록한다.
-# 백업 파일은 USB·NAS 등 다른 곳에도 복사해 두어야 PC 가 고장 나도 살릴 수 있다(C:\TimetableData\backups, 관리 화면 맨 아래에도 나옴).
+# 백업 파일은 USB·NAS 등 다른 곳에도 복사해 두어야 PC 가 고장 나도 살릴 수 있다(C:\BaggulrangData\backups, 관리 화면 맨 아래에도 나옴).
 # 되살리기는 scripts\restore.ps1
 
 # -Auto: 작업 스케줄러가 부를 때. DB 가 잠시 바쁘면 1분씩 세 번까지 기다렸다 다시 한다
@@ -22,7 +22,7 @@ $ErrorActionPreference = "Stop"
 if (-not (Test-Path $DbFile)) { Say "DB 파일이 없습니다: $DbFile (아직 설치하지 않았으면 설치.cmd 를 먼저 실행하세요)" Red; Stop-Backup 1 }
 if (-not (Test-Path (Join-Path $RuntimeDir "scripts\backup.cjs"))) { Say "실행 폴더가 없습니다: $RuntimeDir (설치.cmd 를 다시 실행하세요)" Red; Stop-Backup 1 }
 New-Item -ItemType Directory -Force $BackupDir | Out-Null
-$file = Join-Path $BackupDir ("timetable-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".db")
+$file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".db")
 
 $tries = if ($Auto) { 4 } else { 1 }
 for ($i = 1; $i -le $tries; $i++) {
@@ -35,5 +35,6 @@ for ($i = 1; $i -le $tries; $i++) {
   }
   Start-Sleep -Seconds 60
 }
-Get-ChildItem $BackupDir -Filter "timetable-*.db" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Remove-Item -Confirm:$false
+# (예전 이름 timetable-….db 백업도 같은 규칙으로)
+Get-ChildItem $BackupDir -Filter "*.db" | Where-Object { $_.Name -match '^(baggulrang|timetable)-' -and $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Remove-Item -Confirm:$false
 Stop-Backup 0
