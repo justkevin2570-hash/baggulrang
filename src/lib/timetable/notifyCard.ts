@@ -26,8 +26,10 @@ export type NotifyCard = {
 export const NOTIFY_MAX_LINES = 3;
 
 const DATE = String.raw`\d{1,2}/\d{1,2}\([월화수목금토일]\)`;
-/** 수업 한 문장: "12/3(목) 2교시 2-4 대수(한지수) → 바뀐 뒤" */
-const LESSON = new RegExp(String.raw`^(${DATE}) (\d+)교시 (\S+) (.+)\(([^()]*)\) → (.+)$`);
+/** 수업 한 문장: "12/3(목) 2교시 2-4 대수(한지수) → 바뀐 뒤". 선생님 이름에 괄호가 한 번 더 있어도 된다(겸임: "김유진(도화고)") */
+const LESSON = new RegExp(String.raw`^(${DATE}) (\d+)교시 (\S+) (.+?)\(((?:[^()]|\([^()]*\))*)\) → (.+)$`);
+/** 수업 문장처럼 보이지만 나누지 못한 것(글로 따로 보여 준다) */
+const LESSON_LIKE = new RegExp(String.raw`^${DATE} \d+교시 .+ → `);
 /** 앞말이 붙은 첫 문장: "한지수 선생님: 12/3(목) …" */
 const LEAD = new RegExp(String.raw`^(.*?)(${DATE} \d+교시 .+ → .+)$`);
 const MOVED = new RegExp(String.raw`^(${DATE}) (\d+)교시로 이동(?:, (.+))?$`);
@@ -61,6 +63,8 @@ export function notifyCard(title: string, body: string, me: string | null, short
   const all: NotifyCard["lines"] = [];
   const teachers: string[] = [];
   const rest: string[] = [];
+  /** 수업 문장인데 나누지 못한 것: 사유·주의와 섞지 않고 보통 글씨로 */
+  const unread: string[] = [];
   text.split(" / ").forEach((seg, i) => {
     let s = seg.trim();
     if (i === 0 || !all.length) {
@@ -72,7 +76,7 @@ export function notifyCard(title: string, body: string, me: string | null, short
     }
     const m = s.match(LESSON);
     if (!m) {
-      if (s) rest.push(s);
+      if (s) (LESSON_LIKE.test(s) ? unread : rest).push(s);
       return;
     }
     const [, date, period, cls, subject, teacher, after] = m;
@@ -93,7 +97,7 @@ export function notifyCard(title: string, body: string, me: string | null, short
   let heading = title;
   if (tone === "change" && title === "수업이 바뀌었습니다") {
     const allMoves = all.every((l) => MOVED.test(l.to) || /^\d{1,2}\/\d{1,2}\(.\) \d+교시/.test(l.to));
-    heading = `수업 ${all.length}개가 ${allMoves ? "옮겨졌습니다" : "바뀌었습니다"}`;
+    heading = `수업 ${all.length + unread.length}개가 ${allMoves && !unread.length ? "옮겨졌습니다" : "바뀌었습니다"}`;
   } else if (tone === "request" && lead) {
     // "한지수 선생님(출장)" → "한지수 선생님(출장) 교체 신청"
     heading = `${lead} 교체 신청`;
@@ -107,6 +111,6 @@ export function notifyCard(title: string, body: string, me: string | null, short
     lines: lines.slice(0, NOTIFY_MAX_LINES),
     more: Math.max(0, lines.length - NOTIFY_MAX_LINES),
     note: notes.join(" · ") || null,
-    text: null,
+    text: unread.join(" / ") || null,
   };
 }

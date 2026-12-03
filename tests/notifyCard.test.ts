@@ -57,6 +57,34 @@ describe("PC 알림 상자 모양", () => {
     expect(c.lines[1].to).toBe("12/9(수) 7교시 · 박하늘 대강");
   });
 
+  it("겸임처럼 선생님 이름에 괄호가 있어도 수업 줄로 나눈다", () => {
+    const body = "12/3(목) 6교시 2-1 대수(한지수) → 12/7(월) 4교시로 이동 / 12/7(월) 4교시 2-1 영어 I(김유진(도화고)) → 12/3(목) 6교시로 이동";
+    const c = notifyCard("수업이 바뀌었습니다", body, "한지수");
+    expect(c.heading).toBe("수업 2개가 옮겨졌습니다");
+    expect(c.lines).toEqual([
+      { what: "2-1 대수", from: "12/3(목) 6교시", to: "12/7(월) 4교시", mine: true },
+      { what: "2-1 영어 I", from: "12/7(월) 4교시", to: "12/3(목) 6교시", mine: false },
+    ]);
+    expect(c.note).toBe("김유진(도화고) 선생님 수업 포함");
+    expect(c.text).toBeNull();
+    // 받는 사람이 그 겸임 선생님이면 그 줄이 먼저
+    expect(notifyCard("수업이 바뀌었습니다", body, "김유진(도화고)").lines[0].mine).toBe(true);
+  });
+
+  it("과목 이름의 괄호와 선생님 이름의 괄호를 가른다", () => {
+    const c = notifyCard("수업이 바뀌었습니다", "12/3(목) 2교시 2-4 과학(심화)(김유진(도화고)) → 자습 (사유: 그날 출장)", null);
+    expect(c.lines[0]).toEqual({ what: "2-4 과학(심화)", from: "12/3(목) 2교시", to: "자습", mine: false });
+    expect(c.note).toBe("사유: 그날 출장");
+  });
+
+  it("수업 문장인데 나누지 못하면 사유·주의와 섞지 않고 글로 보여 주고, 제목 수에도 넣는다", () => {
+    const c = notifyCard("수업이 바뀌었습니다", "12/3(목) 2교시 2-4 대수(한지수) → 12/8(화) 6교시로 이동 / 12/8(화) 6교시 2-4 대수 → 12/3(목) 2교시로 이동 / 주의: 겸임 시간", "한지수");
+    expect(c.heading).toBe("수업 2개가 바뀌었습니다");
+    expect(c.lines).toHaveLength(1);
+    expect(c.text).toBe("12/8(화) 6교시 2-4 대수 → 12/3(목) 2교시로 이동");
+    expect(c.note).toBe("주의: 겸임 시간");
+  });
+
   it("수업 글이 아니면 글 그대로", () => {
     const c = notifyCard("행사로 수업 없음", "행사 '체육대회'(12/5)로 그 시간 수업은 하지 않습니다.", "한지수");
     expect(c.lines).toHaveLength(0);
