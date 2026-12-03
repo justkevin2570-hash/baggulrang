@@ -1642,8 +1642,8 @@ function BoardGrid(props: {
                         </div>
                       )}
                       {isSource && (
-                        <div className="truncate text-xs font-bold">
-                          선택함<span className="hidden sm:inline">(esc 취소)</span>
+                        <div className="text-xs leading-tight font-bold">
+                          선택함<span className="hidden text-[11px] font-semibold text-muted sm:block">Esc 누르면 취소</span>
                         </div>
                       )}
                       {occs.some((o) => o.status === "self_study") ? (
