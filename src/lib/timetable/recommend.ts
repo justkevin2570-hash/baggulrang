@@ -1,4 +1,5 @@
 import { schoolDaysOfWeek, addDays, weekStart } from "./dates";
+import { canCoverDept } from "./departments";
 import {
   absenceAt,
   applyOps,
@@ -301,11 +302,10 @@ function sameLesson(a: Occurrence, b: Occurrence) {
   return a.teacherId === b.teacherId && a.subjectId === b.subjectId && a.classIds.length === b.classIds.length && a.classIds.every((c) => b.classIds.includes(c));
 }
 
-/** 두 교사가 같은 교과(군)인지. 교과가 비어 있으면 같다고 보지 않는다. */
+/** 두 교사가 서로 대강할 수 있는 교과인지(같은 교과, 또는 사회 쪽끼리·과학 쪽끼리). 교과가 비어 있으면 아니다. */
 export function sameDepartment(departments: Map<number, string | null>, a: number | null, b: number | null) {
   if (a == null || b == null) return false;
-  const da = departments.get(a);
-  return !!da && da === departments.get(b);
+  return canCoverDept(departments.get(a), departments.get(b));
 }
 
 /** 수업을 옮긴 뒤 관련 교사의 하루 부담과 같은 과목 하루 2회를 점수에 반영한다. */

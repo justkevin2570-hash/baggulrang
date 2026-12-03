@@ -5,9 +5,10 @@ import { getMaster } from "@/lib/server/data";
 import Link from "next/link";
 import SubmitButton from "@/components/SubmitButton";
 import AdminHead, { Notice } from "@/components/AdminHead";
-import { deleteAdminAccount, deleteTeacher, deleteTeacherAccount, saveAdminAccount, handOverLessons, saveTeacher, setAdmin, setEventPermission, unlockLogin } from "../actions";
+import { deleteAdminAccount, deleteTeacher, fillDepartments, deleteTeacherAccount, saveAdminAccount, handOverLessons, saveTeacher, setAdmin, setEventPermission, unlockLogin } from "../actions";
 import { todayKST } from "@/lib/timetable/dates";
 import BulkAccounts from "./BulkAccounts";
+import { guessEmptyDepartments } from "@/lib/timetable/departments";
 import SaveAll from "./SaveAll";
 import RowSave from "./RowSave";
 
@@ -42,6 +43,9 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
   const absences = count(absRows.map((r) => r.t));
   const bundles = count(bundleRows.map((r) => (r.by != null ? teacherOfUser.get(r.by) : undefined)));
   const noDept = m.teachers.filter((t) => t.active && hours.has(t.id) && !t.department);
+  // 가르치는 과목으로 짐작한 교과(비어 있는 선생님만)
+  const guesses = guessEmptyDepartments(m.teachers, m.currentLessons, m.names.subject);
+  const sureGuesses = guesses.filter((g) => g.dept);
   // 재직을 해제했는데 수업이 남은 선생님
   const goneWithLessons = m.teachers.filter((t) => !t.active && hours.has(t.id));
   // 이름·교과·아이디로 찾기
@@ -153,9 +157,22 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
         </ActionForm>
       </details>
       {noDept.length > 0 && (
-        <p className="box-warn p-4 text-sm">
+        <div className="box-warn p-4 text-sm">
           교과가 비어 있는 선생님 {noDept.length}명({noDept.map((t) => t.name).join(", ")}): 교과가 없으면 대강을 맡을 수 없고 자습만 됩니다. 교과 칸을 누르면 이미 쓴 교과 목록이 나옵니다.
-        </p>
+          {sureGuesses.length > 0 && (
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 basis-72">
+                가르치는 과목으로 짐작한 교과: {sureGuesses.map((g) => `${g.name} → ${g.dept}`).join(", ")}
+                {sureGuesses.length < noDept.length && " (나머지는 직접 적어 주세요)"}
+              </span>
+              <ActionForm action={fillDepartments}>
+                <SubmitButton className="btn text-xs" confirm={`선생님 ${sureGuesses.length}명의 교과를 이대로 채울까요? 틀린 것은 나중에 표에서 고치면 됩니다.`}>
+                  빈 교과 {sureGuesses.length}명 채우기
+                </SubmitButton>
+              </ActionForm>
+            </span>
+          )}
+        </div>
       )}
 
       <form method="get" className="flex flex-wrap items-center gap-2">

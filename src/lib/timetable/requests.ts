@@ -1,4 +1,5 @@
 import { applyOps, teacherDayStats, validateOps, type ValidationContext } from "./effective";
+import { canCoverDept } from "./departments";
 import { formatDateShort } from "./dates";
 import { isFixedSet } from "./sets";
 import { occKey, type BaseLesson, type EngineSettings, type Occurrence, type Op, type Override } from "./types";
@@ -18,7 +19,7 @@ export function requestRuleErrors(target: Occurrence | undefined, ops: Op[], tea
 }
 
 /**
- * 대강은 그 수업 과목의 교과 선생님만 맡을 수 있다(과목을 바꾸면 바꾼 과목의 교과). 그 밖에는 자습으로 처리한다.
+ * 대강은 그 수업 과목의 교과 선생님만 맡을 수 있다(사회 쪽끼리·과학 쪽끼리는 서로 됨)(과목을 바꾸면 바꾼 과목의 교과). 그 밖에는 자습으로 처리한다.
  * 과목의 교과를 알 수 없으면 원래 선생님의 교과로 본다. 자습은 어느 선생님이든 맡을 수 있다.
  * @param subject 수업별 과목·과목의 교과·과목 이름(없으면 원래 선생님 교과로만 본다)
  */
@@ -37,7 +38,7 @@ export function substituteErrors(
     const sid = op.subjectId ?? subject?.ofLesson.get(op.lessonId);
     const want = (sid != null ? subject?.dept.get(sid) : undefined) ?? departments.get(orig) ?? null;
     const have = departments.get(op.teacherId) ?? null;
-    if (!want || want !== have) {
+    if (!canCoverDept(want, have)) {
       const what = sid != null && subject ? `${subject.name(sid)}(${want ?? "교과 모름"})` : `${teacherName(orig)} 선생님 교과`;
       errors.push(`${teacherName(op.teacherId)} 선생님은 ${what} 교과가 아니어서 대강할 수 없습니다. 자습으로 처리하세요.`);
     }

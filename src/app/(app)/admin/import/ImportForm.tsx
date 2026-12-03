@@ -71,13 +71,26 @@ function Preview({ state, today, defaultAll }: { state: PreviewState; today: str
               <ul className="list-disc pl-5">{state.deptChanges.map((x) => <li key={x}>{x}</li>)}</ul>
             </details>
           )}
+          {!!state.deptGuesses?.length && (
+            <details>
+              <summary className="cursor-pointer"><b>가르치는 과목으로 교과를 채울 선생님 {state.deptGuesses.length}</b> (교과가 비어 있던 선생님만)</summary>
+              <ul className="list-disc pl-5">{state.deptGuesses.map((x) => <li key={x}>{x}</li>)}</ul>
+              <p className="text-xs text-muted">틀린 교과는 가져온 뒤 교사 · 계정에서 고치면 됩니다.</p>
+            </details>
+          )}
+          {!!state.deptUnknown?.length && (
+            <p className="text-amber-800">
+              <b>교과를 짐작하지 못한 선생님 {state.deptUnknown.length}</b>: {state.deptUnknown.join(", ")}
+              <span className="block text-xs text-muted">통합사회·통합과학처럼 여러 교과가 함께 가르치는 과목만 맡았거나, 과목 이름을 알 수 없습니다. 가져온 뒤 교사 · 계정에서 적어 주세요.</span>
+            </p>
+          )}
           {state.newTeachers!.length > 0 && (
             <p>
               <b>새 교사 {state.newTeachers!.length}</b>: {state.newTeachers!.join(", ")}
               <span className="block text-xs text-muted">
                 {list
                   ? "로그인 계정은 가져온 뒤 교사 · 계정에서 만들어 주세요."
-                  : "교과(군)와 로그인 계정은 비어 있습니다. 가져온 뒤 교사 · 계정에서 넣어 주세요(대강은 과목의 교과와 같은 교과 선생님만 맡을 수 있습니다)."}
+                  : "로그인 계정은 가져온 뒤 교사 · 계정에서 만들어 주세요. 교과는 위처럼 가르치는 과목으로 채웁니다."}
               </span>
             </p>
           )}

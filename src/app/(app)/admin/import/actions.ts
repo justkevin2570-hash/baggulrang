@@ -9,7 +9,8 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { formatDateShort, isDateStr, todayKST } from "@/lib/timetable/dates";
 import { applyImport, countLosses, planImport } from "@/lib/server/importTimetable";
-import { parseTeacherSheet, TemplateError, type ImportLesson, type ImportTeacher } from "@/lib/import/teacherSheet";
+import { countsAsHours, parseTeacherSheet, TemplateError, type ImportLesson, type ImportTeacher } from "@/lib/import/teacherSheet";
+import { guessDepartment } from "@/lib/timetable/departments";
 import { readXlsx, XlsxError } from "@/lib/import/xlsx";
 import { isListWorkbook, parseListWorkbook } from "@/lib/import/listSheet";
 import { formatBlocks } from "@/lib/timetable/blocks";
@@ -37,6 +38,10 @@ export type PreviewState = {
   format?: "grid" | "list";
   /** 교과가 바뀌는 선생님("홍길동: 사회 → 역사") */
   deptChanges?: string[];
+  /** 과목으로 짐작해 채우는 교과("홍길동 → 국어") */
+  deptGuesses?: string[];
+  /** 교과를 짐작하지 못한 선생님(관리자가 채움) */
+  deptUnknown?: string[];
   /** 확인해서 맞은 것(시수, 점검표) */
   checks?: string[];
   /** 교체 불가 시간이 바뀌는 선생님("김하나: 없음 → 화5-7") */
@@ -77,7 +82,22 @@ export async function previewImport(_prev: PreviewState, f: FormData): Promise<P
   for (const l of parse.lessons) if (l.groupName && (parse.format === "list" || /세트$/.test(l.groupName))) (sets.get(l.groupName) ?? sets.set(l.groupName, new Set()).get(l.groupName)!).add(l.subject || "(과목 없음)");
   // 교과가 바뀌는 선생님(앱 양식에 교과를 적은 경우)
   const nowDept = new Map((await db.select({ name: schema.teachers.name, department: schema.teachers.department, active: schema.teachers.active }).from(schema.teachers)).filter((t) => t.active).map((t) => [t.name, t.department]));
-  const deptChanges = parse.teachers.filter((t) => t.department && nowDept.has(t.name) && nowDept.get(t.name) !== t.department).map((t) => `${t.name}: ${nowDept.get(t.name) || "(없음)"} → ${t.department}`);
+  // 교과가 비어 있는 선생님(새 선생님 포함)은 가르치는 과목으로 교과를 짐작해 채운다. 이미 적힌 교과는 그대로
+  const deptGuesses: string[] = [];
+  const deptUnknown: string[] = [];
+  parse.teachers = parse.teachers.map((t) => {
+    if (t.department || nowDept.get(t.name)) return t;
+    const taught = parse.lessons.filter((l) => l.teacher === t.name).map((l) => l.subject);
+    if (!taught.some((s) => s && countsAsHours(s))) return t;
+    const guess = guessDepartment(taught);
+    if (!guess) {
+      deptUnknown.push(t.name);
+      return t;
+    }
+    deptGuesses.push(`${t.name} → ${guess}`);
+    return { ...t, department: guess };
+  });
+  const deptChanges = parse.teachers.filter((t) => !deptGuesses.some((g) => g.startsWith(`${t.name} → `)) && t.department && nowDept.has(t.name) && nowDept.get(t.name) !== t.department).map((t) => `${t.name}: ${nowDept.get(t.name) || "(없음)"} → ${t.department}`);
   // 교체 불가 시간이 바뀌는 선생님(앱 양식에 그 칸이 있을 때)
   const m = await getMaster();
   const blockText = (teacherName: string) => {
@@ -109,6 +129,8 @@ export async function previewImport(_prev: PreviewState, f: FormData): Promise<P
     newClasses: plan.newClasses.map((c) => `${c.grade}-${c.number}`),
     newRooms: plan.newRooms,
     deptChanges,
+    deptGuesses,
+    deptUnknown,
     blockChanges,
     checks: parse.checks ?? [],
     format: parse.format,

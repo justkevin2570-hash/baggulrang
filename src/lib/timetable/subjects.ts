@@ -1,3 +1,5 @@
+import { canCoverDept } from "./departments";
+
 /* 과목의 교과·학년 과목: 교체 화면 '과목/교사 수정'과 대강 규칙에서 쓴다 */
 
 /**
@@ -32,7 +34,7 @@ export function gradeSubjects(lessons: { subjectId: number; classIds: number[] }
 
 /**
  * 과목/교사 수정: 고른 과목과 교사로 대강인지 자습인지.
- * 과목의 교과와 교사의 교과가 같으면 대강(그 선생님이 그 과목을 가르침), 아니면 자습.
+ * 과목의 교과와 교사의 교과가 같으면(사회 쪽끼리·과학 쪽끼리 포함) 대강(그 선생님이 그 과목을 가르침), 아니면 자습.
  * @param subjectId null 이면 '자습' 과목
  * @param fallbackDept 과목의 교과를 알 수 없을 때 쓸 교과(원래 선생님의 교과)
  */
@@ -40,5 +42,5 @@ export function editKind(subjectId: number | null, teacherId: number, subjectDep
   if (subjectId == null) return "self_study";
   const sd = subjectDept.get(subjectId) ?? fallbackDept ?? null;
   const td = departments.get(teacherId) ?? null;
-  return sd && td && sd === td ? "substitute" : "self_study";
+  return canCoverDept(sd, td) ? "substitute" : "self_study";
 }

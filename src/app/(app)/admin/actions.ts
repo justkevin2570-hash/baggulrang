@@ -12,6 +12,8 @@ import { ABSENCE_TYPES, type AbsenceType } from "@/db/schema";
 import { lessonOn } from "@/lib/timetable/effective";
 import { withChangeLock } from "@/lib/server/changeLock";
 import { parseBlockText } from "@/lib/timetable/blocks";
+import { guessEmptyDepartments } from "@/lib/timetable/departments";
+import { getMaster } from "@/lib/server/data";
 import { blockLessonClash, replaceTeacherBlocks } from "@/lib/server/teacherBlocks";
 import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sameLoginId } from "@/lib/server/auth";
 
@@ -289,6 +291,21 @@ async function deleteTeacherAccountRun(f: FormData): Promise<FormResult> {
   clearLoginFails(u.loginId);
   revalidatePath("/", "layout");
   return done(`${u.name} 선생님 로그인 계정을 지웠습니다.`);
+}
+
+/** 교과가 비어 있는 선생님에게 가르치는 과목으로 짐작한 교과를 채운다(이미 적힌 교과는 그대로) */
+export async function fillDepartments(): Promise<FormResult> {
+  return guard(() => fillDepartmentsRun());
+}
+
+async function fillDepartmentsRun(): Promise<FormResult> {
+  await requireAdmin();
+  const m = await getMaster();
+  const sure = guessEmptyDepartments(m.teachers, m.currentLessons, m.names.subject).filter((g) => g.dept);
+  if (!sure.length) return done("채울 수 있는 교과가 없습니다.");
+  for (const g of sure) await db.update(schema.teachers).set({ department: g.dept }).where(and(eq(schema.teachers.id, g.id), or(sql`${schema.teachers.department} is null`, eq(schema.teachers.department, ""))));
+  revalidatePath("/", "layout");
+  return done(`선생님 ${sure.length}명의 교과를 채웠습니다.`);
 }
 
 /** 로그인 잠금 풀기(비밀번호를 여러 번 틀려 잠긴 계정) */
