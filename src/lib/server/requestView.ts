@@ -1,7 +1,7 @@
 import "server-only";
 import { formatDateShort } from "@/lib/timetable/dates";
 import { buildOccurrences } from "@/lib/timetable/effective";
-import { type Occurrence, type Op, isRevertOp, occKey } from "@/lib/timetable/types";
+import { type Op, isRevertOp, occKey } from "@/lib/timetable/types";
 import type { RequestStatus } from "@/db/schema";
 import { loadOverrides, type Master } from "./data";
 
@@ -22,15 +22,11 @@ export type RequestLine = {
   change: string | null;
 };
 
-/** 신청 하나를 표와 움직이는 그림으로 보여 줄 자료 */
+/** 신청 하나를 표로 보여 줄 자료 */
 export type RequestView = {
   lines: RequestLine[];
-  /** 그림용: 옮기는 수업(지금 자리 → 옮길 자리) */
-  moves: { occ: Occurrence; to: { date: string; period: number } }[];
   /** 다른 선생님 수업 수 */
   others: number;
-  /** 그림 글자: 반(classIds 를 쉼표로 이은 것)·선생님·과목 이름 */
-  names: { classes: Record<string, string>; teachers: Record<string, string>; subjects: Record<string, string> };
 };
 
 type Req = { id: number; status: RequestStatus; ops: Op[]; teacherId: number };
@@ -38,7 +34,7 @@ type Req = { id: number; status: RequestStatus; ops: Op[]; teacherId: number };
 const slot = (date: string, period: number) => `${formatDateShort(date)} ${period}교시`;
 
 /**
- * 신청들을 표·그림 자료로. 처리 전(기다림·승인됨) 신청은 지금 시간표 기준으로 원래 자리를 찾고,
+ * 신청들을 표 자료로. 처리 전(기다림·승인됨) 신청은 지금 시간표 기준으로 원래 자리를 찾고,
  * 처리가 끝난 신청은 기본 시간표 기준으로 찾는다(반영된 뒤에는 지금 시간표에 이미 옮긴 자리가 있으므로).
  */
 export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, RequestView>> {
@@ -58,15 +54,10 @@ export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, 
   for (const r of reqs) {
     const byKey = isOpen(r) ? liveByKey : baseByKey;
     const lines: RequestLine[] = [];
-    const moves: RequestView["moves"] = [];
-    const names: RequestView["names"] = { classes: {}, teachers: {}, subjects: {} };
     for (const op of r.ops) {
       const o = byKey.get(occKey(op.lessonId, op.date));
       if (!o) continue;
       const cls = m.names.classes(o.classIds);
-      names.classes[o.classIds.join(",")] = cls;
-      names.teachers[String(o.teacherId)] = m.names.teacher(o.teacherId);
-      names.subjects[String(o.subjectId)] = m.names.subject(o.subjectId);
 
       let to: { date: string; period: number } | null = null;
       const change: string[] = [];
@@ -86,7 +77,6 @@ export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, 
         if (op.roomId && op.roomId !== o.roomId) change.push(`특별실 ${m.roomById.get(op.roomId)?.name ?? op.roomId}`);
       }
       const moved = !!to && (to.date !== o.date || to.period !== o.period);
-      if (moved) moves.push({ occ: o, to: to! });
       lines.push({
         key: o.key,
         cls,
@@ -98,7 +88,7 @@ export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, 
         change: change.join(", ") || (moved ? null : "변경 없음"),
       });
     }
-    out.set(r.id, { lines, moves, others: lines.filter((l) => l.other).length, names });
+    out.set(r.id, { lines, others: lines.filter((l) => l.other).length });
   }
   return out;
 }

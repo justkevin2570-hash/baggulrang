@@ -1,40 +1,9 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
 import { IconArrowRight } from "@tabler/icons-react";
-import ChainDiagram from "@/components/ChainDiagram";
 import type { RequestView } from "@/lib/server/requestView";
 
-/**
- * 교체 신청 내용: 수업마다 한 줄씩(원래 → 옮길 곳) 표와, 교체 화면 추천과 같은 '수업이 옮겨 가는' 그림.
- * 그림은 화면에 처음 보일 때 한 번 저절로 움직이고, 버튼으로 다시 본다.
- * 학교 PC 는 Windows '애니메이션 효과'를 꺼 둔 곳이 많아(그러면 브라우저가 '움직임 줄이기'로 알린다) 그 설정과 상관없이
- * 한 번은 움직인다. 되풀이하지 않고 천천히 한 번이라 어지럽지 않다.
- */
+/** 교체 신청 내용: 수업마다 한 줄씩(원래 → 옮길 곳) 표 */
 export default function RequestDetail({ view }: { view: RequestView }) {
-  const { lines, moves, names } = view;
-  const box = useRef<HTMLDivElement>(null);
-  const [anim, setAnim] = useState({ after: false, token: 0 });
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el || !moves.length) return;
-    let timer = 0;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        // 화면에 들어오고 잠깐 처음 모습을 보여 준 뒤 움직인다
-        timer = window.setTimeout(() => setAnim((a) => (a.after ? a : { after: true, token: a.token + 1 })), 500);
-      },
-      { threshold: 0.3 },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      clearTimeout(timer);
-    };
-  }, [moves.length]);
+  const { lines } = view;
 
   if (!lines.length) return null;
   return (
@@ -72,28 +41,6 @@ export default function RequestDetail({ view }: { view: RequestView }) {
           </tbody>
         </table>
       </div>
-      {moves.length > 0 && (
-        <div ref={box}>
-          <ChainDiagram
-            compact
-            plan={{ changes: [], moves, count: moves.length, score: 0 }}
-            sourceKeys={new Set()}
-            teacher={(id) => names.teachers[String(id)] ?? ""}
-            className={(ids) => names.classes[ids.join(",")] ?? ""}
-            subj={(o) => names.subjects[String(o.subjectId)] ?? ""}
-            after={anim.after}
-            token={anim.token}
-          />
-          <button
-            type="button"
-            className="btn mt-1 min-h-9 text-sm"
-            aria-pressed={anim.after}
-            onClick={() => setAnim((a) => ({ after: !a.after, token: a.token + 1 }))}
-          >
-            {anim.after ? "처음 모습" : "결과 보기"}
-          </button>
-        </div>
-      )}
     </div>
   );
 }
