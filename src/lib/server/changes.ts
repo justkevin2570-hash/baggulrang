@@ -89,7 +89,8 @@ export async function checkChange(
     // 없는 교시: 관리자는 언제나 옮길 수 있다
     settings: opts.admin ? { ...m.engineSettings, allowExtraSlots: true } : m.engineSettings,
     names: m.names,
-    now: currentNow(m.periods),
+    // 관리자는 지난 수업도 고칠 수 있다(기록 정정: 어제 들어간 대강을 오늘 적기 등)
+    now: opts.admin ? undefined : currentNow(m.periods),
   };
   const before = buildOccurrences(m.lessons, overrides, dates);
   const pending = opts.pending ?? [];
@@ -104,7 +105,8 @@ export async function checkChange(
   let errors = pending.length ? validateWithPending(ctx, ops, pending) : validateOps(ctx, ops, before);
   errors = [
     ...errors,
-    ...substituteErrors(ops, new Map(m.lessons.map((l) => [l.id, l.teacherId])), m.departments, (id) => m.names.teacher(id), subjectInfo(m)),
+    // 교과가 다른 선생님 대강: 선생님 신청은 막고, 관리자는 넣을 수 있다(수업 편집에서 '대강으로 넣기')
+    ...(opts.admin ? [] : substituteErrors(ops, new Map(m.lessons.map((l) => [l.id, l.teacherId])), m.departments, (id) => m.names.teacher(id), subjectInfo(m))),
     ...setMoveErrors(ops, new Map(m.lessons.map((l) => [l.id, l]))),
     // 신청한 뒤 재직 해제된 선생님에게 대강·감독이 들어가지 않게(승인·반영 때도 다시 본다)
     ...[...new Set(ops.map((op) => op.teacherId).filter((t): t is number => t != null && m.teacherById.get(t)?.active !== true))].map(
@@ -386,146 +388,7 @@ async function afterChange(dates: string[], summary: string, teacherIds: number[
   await notifyUsers(userIds, { title, body: summary, url: dates[0] ? `/timetable?date=${dates[0]}` : "/" });
 }
 
-/* ───────── 관리자 수업 편집(이 날만) ───────── */
-
-export type LessonEdit = {
-  /** 옮길 날짜·교시(원래 자리면 null) */
-  targetDate: string | null;
-  targetPeriod: number | null;
-  teacherId: number | null;
-  subjectId: number | null;
-  roomId: number | null;
-  status: "normal" | "self_study" | "cancel";
-};
-
-export type EditResult = { ok: true; summary: string } | { ok: false; errors: string[]; needsForce?: boolean };
-
-/**
- * 관리자: 수업 1회(lessonId@date)를 마음대로 고친다.
- *  - 이미 바뀐 수업이면 그 수업의 이전 변경만 끄고 새로 기록(같은 묶음의 다른 수업은 그대로)
- *  - 지난 수업도 고칠 수 있다(기록 정정)
- *  - 겹침·복무·행사 등은 경고로 돌려주고, force 면 경고를 남기고 저장한다
- *  - edit 이 null 이면 원래 수업으로 되돌린다
- */
-export function adminEditOccurrence(input: Parameters<typeof adminEditOccurrenceNow>[0]): Promise<EditResult> {
-  return withChangeLock(() => adminEditOccurrenceNow(input));
-}
-
-async function adminEditOccurrenceNow(input: { user: SessionUser; lessonId: number; date: string; edit: LessonEdit | null; force: boolean; note: string | null; notify?: boolean }): Promise<EditResult> {
-  const { user, lessonId, date } = input;
-  if (user.role !== "admin") return { ok: false, errors: ["수업 편집은 관리자만 할 수 있습니다."] };
-  const m = await getMaster();
-  const lesson = m.lessons.find((l) => l.id === lessonId);
-  if (!lesson) return { ok: false, errors: ["없는 수업입니다."] };
-  const o = schema.lessonOverrides;
-  const [existing] = await db.select().from(o).where(and(eq(o.lessonId, lessonId), eq(o.date, date), eq(o.active, true)));
-
-  // 원래 값과 같은 칸은 비워 둔다(원래대로)
-  const e = input.edit;
-  let op: Op | null = null;
-  if (e) {
-    const moved = (e.targetDate && e.targetDate !== date) || (e.targetPeriod && e.targetPeriod !== lesson.period);
-    const teacherId = e.status === "self_study" ? e.teacherId : e.teacherId && e.teacherId !== lesson.teacherId ? e.teacherId : null;
-    const subjectId = e.subjectId && e.subjectId !== lesson.subjectId ? e.subjectId : null;
-    const roomId = e.roomId && e.roomId !== lesson.roomId ? e.roomId : null;
-    if (moved || teacherId || subjectId || roomId || e.status !== "normal") {
-      op = {
-        lessonId,
-        date,
-        ...(moved ? { targetDate: e.targetDate ?? date, targetPeriod: e.targetPeriod ?? lesson.period } : {}),
-        teacherId,
-        status: e.status,
-        subjectId,
-        roomId,
-      };
-    }
-  }
-  if (!op && !existing) return { ok: false, errors: ["바뀐 내용이 없습니다."] };
-
-  const dates = [...new Set([date, op?.targetDate, existing?.targetDate].filter((d): d is string => !!d))].sort();
-  const [overrides, absenceRows, events, open] = await Promise.all([
-    loadOverrides(dates[0], dates.at(-1)!),
-    loadAbsences(dates[0], dates.at(-1)!),
-    loadEvents(dates[0], dates.at(-1)!),
-    loadOpenRequests(),
-  ]);
-  const others = overrides.filter((x) => x.id !== existing?.id);
-  const before = buildOccurrences(m.lessons, overrides, dates);
-  const key = occKey(lessonId, date);
-
-  // 검사: 관리자에게는 막지 않고 경고로
-  const warnings: string[] = [];
-  if (op) {
-    const ctx = { lessons: m.lessons, overrides: others, absences: toEngineAbsences(absenceRows), settings: { ...m.engineSettings, allowExtraSlots: true }, names: m.names, events, gradeOf: (c: number) => m.classById.get(c)?.grade };
-    warnings.push(...validateOps(ctx, [op], buildOccurrences(m.lessons, others, dates)));
-    if (op.status === "normal" && op.teacherId) warnings.push(...substituteErrors([op], new Map(m.lessons.map((l) => [l.id, l.teacherId])), m.departments, (id) => m.names.teacher(id), subjectInfo(m)));
-    if (op.targetDate || op.targetPeriod) warnings.push(...setMoveErrors([op], new Map(m.lessons.map((l) => [l.id, l]))));
-    if (op.teacherId && m.teacherById.get(op.teacherId)?.active !== true) warnings.push(`${m.names.teacher(op.teacherId)} 선생님은 재직 해제되어 있습니다.`);
-    warnings.push(...blockWarningsOf(m, events, buildOccurrences(m.lessons, others, dates), [op]));
-  } else if (existing) {
-    // 되돌린 뒤 원래 자리에 다른 수업이 있으면 경고
-    const occs = buildOccurrences(m.lessons, others, dates);
-    const back = occs.find((x) => x.key === key);
-    if (back) warnings.push(...slotConflicts(indexBySlot(occs).get(slotKey(back.date, back.period)) ?? [], m.names));
-  }
-  const hitRequests = open.filter((r) => r.ops.some((x) => occKey(x.lessonId, x.date) === key));
-  if (hitRequests.length) warnings.push(`승인을 기다리는 교체 신청 ${hitRequests.length}건에 든 수업입니다. 저장하면 그 신청은 무효가 됩니다.`);
-  const uniq = [...new Set(warnings)];
-  if (uniq.length && !input.force) return { ok: false, errors: uniq, needsForce: true };
-
-  const cur = before.find((x) => x.key === key);
-  const label = cur ? `${occLabel(m, cur)}(${m.names.teacher(cur.teacherId)})` : `${formatDateShort(date)} 수업`;
-  const summary = op ? describeChange(m, buildOccurrences(m.lessons, others, dates), [op]).join(" / ") : `${label} → 원래 수업으로 되돌림`;
-
-  try {
-    await db.transaction(async (tx) => {
-      const [b] = await tx
-        .insert(schema.changeBundles)
-        .values({ kind: "edit", summary, note: input.note || null, createdBy: user.id, forced: uniq.length > 0, warnings: uniq, notified: input.notify !== false })
-        .returning({ id: schema.changeBundles.id });
-      if (existing) {
-        // 이전 변경은 끄고 '다시 바뀜'으로 잇는다(이 편집을 취소하면 다시 살아난다)
-        await replacePrevious(tx, [{ lessonId, date }], b.id);
-        // 원래 수업으로 되돌리면 그 시간에 적어 둔 복무도 지운다
-        if (!op) await clearAbsenceAt(tx, lesson.teacherId, date, lesson.period);
-      }
-      if (op) {
-        await tx.insert(o).values({
-          bundleId: b.id,
-          lessonId,
-          date,
-          targetDate: op.targetDate ?? null,
-          targetPeriod: op.targetPeriod ?? null,
-          teacherId: op.teacherId ?? null,
-          status: op.status ?? "normal",
-          subjectId: op.subjectId ?? null,
-          roomId: op.roomId ?? null,
-        });
-      } else if (!existing) {
-        // 바뀐 것이 없는 수업을 되돌리기: 기록만 남기는 빈 묶음
-        await tx.update(schema.changeBundles).set({ status: "cancelled", cancelledAt: new Date() }).where(eq(schema.changeBundles.id, b.id));
-      }
-      if (hitRequests.length) {
-        await tx
-          .update(schema.changeRequests)
-          .set({ status: "expired", decidedAt: new Date(), decidedBy: user.id, adminComment: EXPIRED_BY_CHANGE })
-          .where(and(inArray(schema.changeRequests.id, hitRequests.map((r) => r.id)), inArray(schema.changeRequests.status, ["pending", "approved"])));
-      }
-    });
-  } catch (err) {
-    if (isUniqueViolation(err)) return { ok: false, errors: ["다른 사용자가 방금 같은 수업을 변경했습니다. 새로고침 후 다시 시도하세요."] };
-    throw err;
-  }
-
-  const teacherIds = [lesson.teacherId, cur?.teacherId, op?.teacherId, existing?.teacherId].filter((x): x is number => x != null);
-  if (input.notify !== false) await afterChange(dates, summary, teacherIds, "관리자가 수업을 바꿨습니다");
-  const lessonTeacher = new Map(m.lessons.map((l) => [l.id, l.teacherId]));
-  for (const r of hitRequests) {
-    await notifyUsers([r.requestedBy], { title: "교체 신청 무효", body: `관리자가 같은 수업을 먼저 바꿔 신청이 무효가 되었습니다: ${r.summary}`, url: "/requests" });
-    await notifyCounterparts(r, lessonTeacher, "관리자가 같은 수업을 먼저 바꿨습니다");
-  }
-  return { ok: true, summary };
-}
+export type EditResult = { ok: true; summary: string } | { ok: false; errors: string[] };
 
 /* ───────── 관리자 '삭제'(이 날 이 교시만) ───────── */
 

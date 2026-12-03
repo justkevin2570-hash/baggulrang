@@ -249,6 +249,20 @@ describe("대강 · 자습", () => {
     expect(mergeDraft(d1, [coverChange(o, d1, "restore", null)])).toEqual({});
   });
 
+  it("관리자 수업 편집: 지금 선생님 그대로 특별실만 바꾸고, 원래 특별실로 고르면 변경이 지워진다", () => {
+    const a = L(1, 1, 1, [1]);
+    const { base, ctx, find } = setup([a]);
+    const o = find(base, a);
+    const d1 = mergeDraft({}, [coverChange(o, {}, "substitute", 1, undefined, { id: 7, origId: null })]);
+    expect(Object.values(d1)).toEqual([{ lessonId: a.id, date: MON, teacherId: 1, roomId: 7 }]);
+    expect(draftErrors(ctx, d1)).toEqual([]);
+    expect(find(applyDraft(base, d1, [a]), a)).toMatchObject({ teacherId: 1, roomId: 7, substituted: false });
+    expect(mergeDraft(d1, [coverChange(o, d1, "substitute", 1, undefined, { id: null, origId: null })])).toEqual({});
+    // 대강과 특별실을 함께
+    const d2 = mergeDraft({}, [coverChange(o, {}, "substitute", 2, undefined, { id: 7, origId: null })]);
+    expect(Object.values(d2)[0]).toMatchObject({ teacherId: 2, roomId: 7 });
+  });
+
   it("자습 감독은 수업 중인 교사에게 줄 수 없고, 옮긴 수업에 자습을 넣어도 시간은 유지된다", () => {
     const a = L(1, 1, 1, [1]);
     const b = L(1, 2, 2, [1]);

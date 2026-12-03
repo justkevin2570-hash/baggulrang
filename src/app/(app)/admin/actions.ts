@@ -834,7 +834,7 @@ async function addAbsenceRun(f: FormData): Promise<FormResult> {
   const cover = mine.filter((o) => o.origTeacherId !== teacherId);
   const own = mine.length - cover.length;
   const note = [
-    own ? `그 시간에 이 선생님 수업 ${own}시간이 있어 시간표에 분홍 칸으로 표시됩니다. 아래 목록에서 [과목/교사 수정]을 누르거나 교체 화면에서 대강·자습이나 교체를 넣어 주세요.` : null,
+    own ? `그 시간에 이 선생님 수업 ${own}시간이 있어 시간표에 분홍 칸으로 표시됩니다. 아래 목록에서 [수업 편집]을 누르거나 교체 화면에서 대강·자습이나 교체를 넣어 주세요.` : null,
     cover.length ? `다른 선생님 수업의 대강·자습 ${cover.length}건도 맡고 있습니다(${cover.slice(0, 5).map((o) => `${formatDateShort(o.date)} ${o.period}교시 ${m.names.classes(o.classIds)}`).join(", ")}${cover.length > 5 ? " …" : ""}). 다른 선생님으로 바꿔 주세요.` : null,
   ].filter(Boolean).join("\n");
   // 적은 복무와 확인할 점은 화면 위 상자로 보여 준다(주소만 바꾸고 스크롤은 그대로)

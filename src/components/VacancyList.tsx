@@ -12,7 +12,7 @@ const MAX_ROWS = 12;
 
 /**
  * 관리자: 앞으로 대강이 필요한 수업(복무인 선생님 수업) 목록.
- * 줄을 누르면 교체 화면에서 그 수업의 과목/교사 수정 창이 열린다.
+ * 줄을 누르면 교체 화면에서 그 수업의 수업 편집 창이 열린다.
  */
 export default async function VacancyList({ pending }: { pending: Set<string> }) {
   const today = todayKST();
@@ -31,7 +31,7 @@ export default async function VacancyList({ pending }: { pending: Set<string> })
       <h2 id="vac-h" className="text-base font-bold">
         대강이 필요한 수업 {list.length}건{todayN ? <span className="text-[#b42318]"> · 오늘 {todayN}건</span> : null}
       </h2>
-      <p className="mb-2 text-xs text-muted">복무(출장·병가 등)인 선생님의 수업입니다. 누르면 교체 화면에서 과목/교사 수정 창이 열립니다.</p>
+      <p className="mb-2 text-xs text-muted">복무(출장·병가 등)인 선생님의 수업입니다. 누르면 교체 화면에서 수업 편집 창이 열립니다.</p>
       <ul className="grid gap-1.5 sm:grid-cols-2">
         {list.slice(0, MAX_ROWS).map((o) => {
           const abs = o.teacherId != null ? absenceAt(w.absences, o.teacherId, o.date, o.period) : undefined;

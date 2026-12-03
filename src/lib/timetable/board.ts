@@ -62,6 +62,17 @@ export function lockReason(o: Occurrence, ctx: BoardContext, draft: Draft): stri
   return null;
 }
 
+/**
+ * 관리자 수업 편집을 열 수 없는 이유(없으면 null). 지난 수업(기록 정정)·자습으로 바뀐 수업도 고칠 수 있고,
+ * 승인을 기다리는 신청에 든 수업과 행사로 수업이 없는 시간만 막는다.
+ */
+export function adminEditLockReason(o: Occurrence, ctx: BoardContext, draft: Draft): string | null {
+  if (draft[o.key]) return null;
+  if (pendingKeys(ctx.pending).has(o.key)) return PENDING_LOCK_MESSAGE;
+  if (o.eventOff) return `'${o.eventOff}' 행사로 수업이 없는 시간입니다.`;
+  return null;
+}
+
 /** 확정된 변경이 있는 수업(작성 중 변경을 얹었어도) */
 export const hasConfirmedChange = (o: Occurrence) => (o.overrideId != null && o.overrideId > 0) || !!o.hadOverride;
 
@@ -102,6 +113,8 @@ export function coverChange(
   mode: "substitute" | "self_study" | "restore",
   teacherId: number | null,
   subject?: { id: number; origId: number },
+  /** 관리자 수업 편집: 그날 특별실(origId 는 기본 시간표의 특별실, null 은 교실) */
+  room?: { id: number | null; origId: number | null },
 ): { key: string; op: Op | null } {
   const prev = draft[o.key];
   // 옮겨 둔 시간은 그대로: 작성 중 변경이 있으면 그것, 없으면 확정된 변경(이미 옮겨진 수업)
@@ -113,14 +126,15 @@ export function coverChange(
       ? { targetDate: o.date, targetPeriod: o.period }
       : {};
   const subjectId = mode === "substitute" && subject && subject.id !== subject.origId ? subject.id : null;
-  if (mode === "restore" || (mode === "substitute" && teacherId === o.origTeacherId && subjectId == null)) {
+  const roomId = mode !== "restore" && room && room.id !== room.origId ? room.id : null;
+  if (mode === "restore" || (mode === "substitute" && teacherId === o.origTeacherId && subjectId == null && roomId == null)) {
     if (Object.keys(moved).length) return { key: o.key, op: { lessonId: o.lessonId, date: o.origDate, ...moved, teacherId: null } };
     // 이미 바뀐 수업을 원래 선생님으로: 원래대로 되돌림
     return { key: o.key, op: hasConfirmedChange(o) ? { lessonId: o.lessonId, date: o.origDate } : null };
   }
   return {
     key: o.key,
-    op: { lessonId: o.lessonId, date: o.origDate, ...moved, teacherId, ...(subjectId != null ? { subjectId } : {}), ...(mode === "self_study" ? { status: "self_study" as const } : {}) },
+    op: { lessonId: o.lessonId, date: o.origDate, ...moved, teacherId, ...(subjectId != null ? { subjectId } : {}), ...(roomId != null ? { roomId } : {}), ...(mode === "self_study" ? { status: "self_study" as const } : {}) },
   };
 }
 

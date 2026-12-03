@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { isDateStr } from "@/lib/timetable/dates";
 import { requireAdmin, requireUser, safeBack } from "@/lib/server/auth";
-import { adminEditOccurrence, commitChange, removeLessons, type EditResult } from "@/lib/server/changes";
+import { commitChange, removeLessons } from "@/lib/server/changes";
 import { checkEventSlot, skipEventSlot } from "@/lib/server/events";
 import { ChangeBusyError, withChangeLock } from "@/lib/server/changeLock";
 import { createRequest } from "@/lib/server/requests";
@@ -21,6 +21,8 @@ const OpSchema = z.object({
   teacherId: z.number().int().nullish(),
   /** 과목/교사 수정: 대강하며 가르칠 과목(원래 과목이면 없음) */
   subjectId: z.number().int().nullish(),
+  /** 관리자 수업 편집: 그날 특별실(선생님 신청에서는 버린다) */
+  roomId: z.number().int().nullish(),
   status: z.enum(["normal", "self_study"]).optional(),
 });
 const Input = z.object({ ops: z.array(OpSchema).min(1).max(40), kind: z.enum(["move", "swap", "cycle", "substitute", "self_study"]) });
@@ -63,7 +65,8 @@ async function submitBoardNow(_prev: SubmitState, f: FormData): Promise<SubmitSt
   }
   const res = await createRequest({
     user,
-    ops: parsed.ops,
+    // 특별실은 관리자만 바꾼다
+    ops: parsed.ops.map((op) => ({ ...op, roomId: undefined })),
     kind: parsed.kind,
     absenceType: absenceType || null,
     reason,
@@ -76,40 +79,6 @@ async function submitBoardNow(_prev: SubmitState, f: FormData): Promise<SubmitSt
 /** '관련 선생님께 알리기' 체크 칸: 칸이 있는 양식(notifyField)에서만 읽고, 없으면 알린다 */
 function readNotify(f: FormData): boolean {
   return f.get("notifyField") ? f.get("notify") === "1" : true;
-}
-
-const EditSchema = z.object({
-  lessonId: z.number().int(),
-  date,
-  edit: z
-    .object({
-      targetDate: date.nullable(),
-      targetPeriod: z.number().int().min(1).max(12).nullable(),
-      teacherId: z.number().int().nullable(),
-      subjectId: z.number().int().nullable(),
-      roomId: z.number().int().nullable(),
-      status: z.enum(["normal", "self_study", "cancel"]),
-    })
-    .nullable(),
-  force: z.boolean(),
-  note: z.string().max(200).nullable(),
-  /** 관련 선생님께 알리기(기본 켬) */
-  notify: z.boolean().default(true),
-});
-
-/** 관리자 수업 편집(이 날만): 경고가 있으면 needsForce 로 돌려주고, force 면 경고를 남기고 저장 */
-export async function adminEditAction(raw: unknown): Promise<EditResult> {
-  const user = await requireAdmin();
-  const parsed = EditSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, errors: ["입력이 올바르지 않습니다."] };
-  try {
-    const res = await adminEditOccurrence({ user, ...parsed.data, note: parsed.data.note?.trim() || null });
-    if (res.ok) revalidatePath("/", "layout");
-    return res;
-  } catch (e) {
-    if (e instanceof ChangeBusyError) return { ok: false, errors: [e.message] };
-    throw e;
-  }
 }
 
 const DeleteSchema = z.object({

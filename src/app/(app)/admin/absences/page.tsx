@@ -41,7 +41,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
   for (const r of rows) batchCount.set(`${r.batchId}:${r.teacherId}`, (batchCount.get(`${r.batchId}:${r.teacherId}`) ?? 0) + 1);
   const listHref = (extra = "") => `/admin/absences?${sp.all === "1" ? "all=1&" : ""}${extra}`;
   const teachers = m.teachers.filter((t) => t.active).sort((a, b) => a.name.localeCompare(b.name, "ko"));
-  // 방금 적은 복무에 걸린 수업(대강·자습이 아직 없는 내 수업): 줄마다 과목/교사 수정으로 바로 간다
+  // 방금 적은 복무에 걸린 수업(대강·자습이 아직 없는 내 수업): 줄마다 수업 편집으로 바로 간다
   const added = sp.batch && /^[0-9a-f-]{36}$/.test(sp.batch) ? await db.select().from(schema.absences).where(eq(schema.absences.batchId, sp.batch)) : [];
   const hit = added.length
     ? await (async () => {
@@ -58,7 +58,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-4">
       <AdminHead title="복무">
-        출장·연가·병가 같은 복무를 직접 적고, 잘못 적힌 것은 고치거나 지웁니다. 복무 시간에 그 선생님 수업이 있으면 시간표에 <b className="text-ink">분홍 칸</b>으로 표시되니, 적은 뒤 바로 나오는 목록이나 교체 화면(수업 오른쪽 클릭 → 과목/교사 수정)에서 대강·자습이나 교체를 넣어 주세요. 사유는 관리자와 본인만 봅니다.
+        출장·연가·병가 같은 복무를 직접 적고, 잘못 적힌 것은 고치거나 지웁니다. 복무 시간에 그 선생님 수업이 있으면 시간표에 <b className="text-ink">분홍 칸</b>으로 표시되니, 적은 뒤 바로 나오는 목록이나 교체 화면(수업 오른쪽 클릭 → 수업 편집)에서 대강·자습이나 교체를 넣어 주세요. 사유는 관리자와 본인만 봅니다.
       </AdminHead>
       <Notice error={sp.error} saved={!!saved}>
         {saved}
@@ -74,7 +74,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
           <h2 id="hit-h" className="text-base font-bold">
             방금 적은 복무에 걸린 수업 {hit.list.length}개
           </h2>
-          <p className="mb-2 text-xs text-muted">누르면 교체 화면에서 그 수업의 과목/교사 수정 창이 열립니다. 지난 수업은 빼고 보여 줍니다.</p>
+          <p className="mb-2 text-xs text-muted">누르면 교체 화면에서 그 수업의 수업 편집 창이 열립니다. 지난 수업은 빼고 보여 줍니다.</p>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {hit.list.map((o) => (
               <li key={o.key}>
@@ -85,7 +85,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
                   <span className="min-w-0 flex-1 truncate">
                     {hit.w.m.names.classes(o.classIds)} {hit.w.m.names.subject(o.subjectId)} · {hit.w.m.names.teacher(o.teacherId)}
                   </span>
-                  <span className="shrink-0 text-xs font-semibold underline underline-offset-4">과목/교사 수정</span>
+                  <span className="shrink-0 text-xs font-semibold underline underline-offset-4">수업 편집</span>
                 </Link>
               </li>
             ))}

@@ -14,7 +14,9 @@ import {
   boardBase,
   chainRows,
   completeChain,
+  adminEditLockReason,
   coverChange,
+  hasConfirmedChange,
   freeTeachers,
   draftErrors,
   draftKind,
@@ -42,7 +44,6 @@ import ChainDiagram from "@/components/ChainDiagram";
 import EventDialog, { newEventInput } from "@/components/EventDialog";
 import { cancelEventAction } from "@/app/(app)/events/actions";
 import { deleteSlotAction, setBlockAction, submitBoard, type SubmitState } from "./actions";
-import LessonEditDialog from "./LessonEditDialog";
 import { loadWarnings } from "@/lib/timetable/requests";
 import { blockAt, blockWarnings, type TeacherBlock } from "@/lib/timetable/blocks";
 import TeacherPicker from "@/components/TeacherPicker";
@@ -239,8 +240,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   const [menu, setMenu] = useState<{ x: number; y: number; occs: Occurrence[]; slot?: { d: string; p: number }; evs?: SchoolEvent[]; borrowed?: boolean; view?: "teacher" | "class" } | null>(null);
   /** 관리자: 교체 불가 지정 창(사유 적기) */
   const [blockDlg, setBlockDlg] = useState<{ teacherId: number; weekday: number; period: number; label: string; busy: boolean; error: string | null } | null>(null);
-  /** 관리자 수업 편집 창 */
-  const [editOcc, setEditOcc] = useState<{ occ: Occurrence; status?: "cancel" } | null>(null);
   /** 관리자 '이 칸 삭제' 확인 창: 지울 수업·행사(체크 해제하면 남긴다) */
   const [delDlg, setDelDlg] = useState<{ d: string; p: number; occs: Occurrence[]; evs: SchoolEvent[]; offOccs: string[]; offEvs: number[]; note: string; notify: boolean; busy: boolean; error: string | null } | null>(null);
   /** 행사 처리 창 */
@@ -274,7 +273,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (eventDlg || editOcc) return; // 행사 처리·수업 편집 창은 스스로 닫는다
+      if (eventDlg) return; // 행사 처리 창은 스스로 닫는다
       if (menu) setMenu(null);
       else if (chainPick) {
         setChainPick(null);
@@ -284,7 +283,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [menu, chainPick, coverKey, sourceKey, eventDlg, editOcc]);
+  }, [menu, chainPick, coverKey, sourceKey, eventDlg]);
   useEffect(() => {
     // 주 목록을 이번 주가 보이게 내려 둔다
     const box = weekListRef.current;
@@ -353,7 +352,8 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     }
     return m;
   }, [cur]);
-  const errors = useMemo(() => draftErrors(ctx, draft), [ctx, draft]);
+  // 관리자는 지난 수업도 고칠 수 있다(수업 편집으로 기록 정정)
+  const errors = useMemo(() => draftErrors(data.role === "admin" ? { ...ctx, now: undefined } : ctx, draft), [ctx, draft, data.role]);
   const toMove = useMemo(() => needsMove(cur, draft), [cur, draft]);
   const toMoveKeys = useMemo(() => new Set(toMove.map((o) => o.key)), [toMove]);
   const source = useMemo(() => {
@@ -580,12 +580,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   }
 
   const me = { id: data.myUserId, role: data.role, canManageEvents: data.canEvents };
-  /** 관리자: 수업 편집(이 날만). 작성 중인 교체에 든 수업은 먼저 정리해야 한다 */
-  function openEdit(o: Occurrence, status?: "cancel") {
-    setMenu(null);
-    if (draft[o.key]) return setNotice("바꾸는 내용에 들어 있는 수업입니다. 먼저 오른쪽 클릭 → 교체 취소를 하거나 확정한 뒤 편집하세요.");
-    setEditOcc({ occ: o, status });
-  }
   function openEvent(input: EventInput, editId: number | null = null) {
     setMenu(null);
     setEventDlg({ input, editId });
@@ -646,20 +640,30 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   function openCover(o: Occurrence, borrowed = false) {
     setMenu(null);
     if (!isAdmin && !isMine(o) && !borrowed) return setNotice(OTHERS_COVER);
-    const why = lockReason(o, ctx, draft);
+    const why = isAdmin ? adminEditLockReason(o, ctx, draft) : lockReason(o, ctx, draft);
     if (why) return setNotice(why);
     setNotice(null);
     setCoverKey(o.key);
   }
 
-  /** 과목/교사 수정 반영. subjectId 는 대강일 때 가르칠 과목 */
-  function applyCover(o: Occurrence, mode: "substitute" | "self_study" | "restore", tid: number | null, subjectId?: number | null) {
-    const origId = lessonById.get(o.lessonId)?.subjectId ?? o.subjectId;
+  /** 과목/교사 수정·수업 편집 반영. subjectId 는 대강일 때 가르칠 과목, roomId 는 관리자 수업 편집의 특별실(undefined 면 그대로) */
+  function applyCover(o: Occurrence, mode: "substitute" | "self_study" | "restore", tid: number | null, subjectId?: number | null, roomId?: number | null) {
+    const l = lessonById.get(o.lessonId);
+    const origId = l?.subjectId ?? o.subjectId;
     setHistory((h) => [...h, draft]);
-    setDraft(mergeDraft(draft, [coverChange(o, draft, mode, tid, subjectId != null ? { id: subjectId, origId } : undefined)]));
+    setDraft(mergeDraft(draft, [coverChange(o, draft, mode, tid, subjectId != null ? { id: subjectId, origId } : undefined, roomId !== undefined ? { id: roomId, origId: l?.roomId ?? null } : undefined)]));
     setCoverKey(null);
     setSourceKey(null);
     setNotice(mode === "restore" ? null : `바꾸는 내용에 넣었습니다. 아래에서 ${isAdmin ? "확정" : "교체 신청"}을 누르세요.`);
+  }
+
+  /** 관리자: 확정된 변경(교체·대강·자습·특별실)을 모두 없애고 기본 시간표대로(바꾸는 내용에 넣어 확정) */
+  function revertOcc(o: Occurrence) {
+    setHistory((h) => [...h, draft]);
+    setDraft(mergeDraft(draft, [{ key: o.key, op: { lessonId: o.lessonId, date: o.origDate } }]));
+    setCoverKey(null);
+    setSourceKey(null);
+    setNotice("원래 수업으로 되돌리는 것을 바꾸는 내용에 넣었습니다. 아래에서 확정을 누르세요.");
   }
 
   function showWeeks() {
@@ -781,16 +785,15 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                 </button>
               )}
               {(isAdmin || isMine(o) || menu.borrowed) && (
-                <button type="button" className="block min-h-10 w-full px-3 text-left hover:bg-slate-100" onClick={() => openCover(o, !!menu.borrowed)}>
-                  과목/교사 수정
+                <button type="button" className={`block min-h-10 w-full px-3 text-left hover:bg-slate-100 ${isAdmin ? "font-semibold" : ""}`} onClick={() => openCover(o, !!menu.borrowed)}>
+                  {isAdmin ? (
+                    <>
+                      수업 편집 <span className="text-xs font-normal text-muted">(이 날만)</span>
+                    </>
+                  ) : (
+                    "과목/교사 수정"
+                  )}
                 </button>
-              )}
-              {isAdmin && (
-                <>
-                  <button type="button" className="block min-h-10 w-full px-3 text-left font-semibold hover:bg-slate-100" onClick={() => openEdit(o)}>
-                    수업 편집 <span className="text-xs font-normal text-muted">(이 날만)</span>
-                  </button>
-                </>
               )}
             </div>
           ))}
@@ -955,26 +958,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           </div>
         </div>
       )}
-      {editOcc && (
-        <LessonEditDialog
-          occ={editOcc.occ}
-          base={lessonById.get(editOcc.occ.lessonId) ?? { teacherId: editOcc.occ.origTeacherId, subjectId: editOcc.occ.subjectId, roomId: editOcc.occ.roomId, period: editOcc.occ.origPeriod }}
-          label={occLabel(editOcc.occ)}
-          teachers={activeTeachers.map((t) => ({ id: t.id, name: `${t.name}${t.dept ? ` (${t.dept})` : ""}` }))}
-          subjects={data.subjects.map((x) => ({ id: x.id, name: x.name }))}
-          rooms={data.rooms}
-          dates={data.dates}
-          maxPeriod={maxP}
-          initialStatus={editOcc.status}
-          weeklyHref={`/admin/lessons?class=${editOcc.occ.classIds[0] ?? ""}&edit=${editOcc.occ.lessonId}`}
-          onClose={() => setEditOcc(null)}
-          onSaved={(msg) => {
-            setEditOcc(null);
-            setNotice(msg);
-            router.refresh();
-          }}
-        />
-      )}
       {eventDlg && (
         <EventDialog
           classes={data.classes}
@@ -1002,8 +985,21 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           kindOf={(sid, tid) => editKind(sid, tid, subjectDept, departments, departments.get(coverOcc.origTeacherId))}
           isAdmin={isAdmin}
           canRestore={!!draft[coverOcc.key] && (draft[coverOcc.key].teacherId != null || draft[coverOcc.key].status === "self_study" || draft[coverOcc.key].subjectId != null)}
-          onApply={(kind, sid, tid) => applyCover(coverOcc, kind, tid, sid)}
+          onApply={(kind, sid, tid, rid) => applyCover(coverOcc, kind, tid, sid, rid)}
           onRestore={() => applyCover(coverOcc, "restore", null)}
+          {...(isAdmin
+            ? {
+                canRevert: hasConfirmedChange(coverOcc),
+                onRevert: () => revertOcc(coverOcc),
+                currentTeacherId: coverOcc.teacherId,
+                currentSelfStudy: coverOcc.status === "self_study",
+                origTeacherId: lessonById.get(coverOcc.lessonId)?.teacherId ?? coverOcc.origTeacherId,
+                origSubjectId: lessonById.get(coverOcc.lessonId)?.subjectId,
+                rooms: data.rooms,
+                currentRoomId: coverOcc.roomId,
+                origRoomId: lessonById.get(coverOcc.lessonId)?.roomId ?? null,
+              }
+            : {})}
           onClose={() => setCoverKey(null)}
         />
       )}
