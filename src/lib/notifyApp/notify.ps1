@@ -104,7 +104,7 @@ function Open-Page([string]$path) {
   try { Start-Process ($Server + $path) } catch { Write-Log "열기 실패: $($_.Exception.Message)" }
 }
 
-# ── 알림 상자: 화면 오른쪽 아래(작업 표시줄 위). '열기'·'닫기'·× 를 누르기 전까지 남는다 ──
+# ── 알림 상자: 화면 오른쪽 아래(작업 표시줄 위). 상자를 누르거나(열기) × 를 누르기 전까지 남는다 ──
 $script:box = $null
 $script:boxCount = 0
 $DpiScale = 1.0
@@ -329,9 +329,6 @@ function New-Box {
   }
   $script:boxOpen = & $btn $true
   $script:boxOpen.add_Click({ Open-FromBox })
-  $script:boxClose = & $btn $false
-  $script:boxClose.Text = '닫기'
-  $script:boxClose.add_Click({ Close-Box })
   return $f
 }
 
@@ -344,9 +341,7 @@ function Set-BoxLayout {
   $u = [string]$script:lastUrl
   $script:boxOpen.Text = if ($script:boxCount -gt 1) { '모두 보기' } elseif ($u.StartsWith('/timetable')) { '시간표에서 보기' } elseif ($u.StartsWith('/requests')) { '신청 내역 보기' } else { '열기' }
   $ow = [Math]::Max((Px 76), ((Measure-W $script:boxOpen.Text $Fonts.btn) + (Px 28)))
-  $cw = Px 64
-  $script:boxClose.SetBounds(($L.w - $L.right - $cw), $L.btnY, $cw, (Px 28))
-  $script:boxOpen.SetBounds(($L.w - $L.right - $cw - (Px 6) - $ow), $L.btnY, $ow, (Px 28))
+  $script:boxOpen.SetBounds(($L.w - $L.right - $ow), $L.btnY, $ow, (Px 28))
   $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
   $f.Location = New-Object System.Drawing.Point(($wa.Right - $f.Width - (Px 12)), ($wa.Bottom - $f.Height - (Px 12)))
   $f.Invalidate()
