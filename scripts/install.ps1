@@ -52,7 +52,8 @@ if (-not $CheckOnly) {
     # C:\baggulrang 안에 풀어 한 단계 아래 폴더(C:\baggulrang\baggulrang-master)에서 실행한 경우: 그 폴더는 다음 단계에서 지운다
     $nested = $here.StartsWith("$target\", [StringComparison]::OrdinalIgnoreCase)
     if ((Test-Path -LiteralPath $target) -and -not (Test-AppFolder $target)) {
-      $others = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Where-Object { -not ($nested -and ($here -ieq $_.FullName -or $here.StartsWith("$($_.FullName)\", [StringComparison]::OrdinalIgnoreCase))) })
+      # 알림\ 은 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램)이라 함께 두어도 된다
+      $others = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "알림" } | Where-Object { -not ($nested -and ($here -ieq $_.FullName -or $here.StartsWith("$($_.FullName)\", [StringComparison]::OrdinalIgnoreCase))) })
       if ($others) { Stop-Install "$target 에 다른 파일이 들어 있어 설치하지 않았습니다. 그 폴더를 비우거나 이름을 바꾼 뒤 설치.cmd 를 다시 실행하세요." }
     }
     Say ""
