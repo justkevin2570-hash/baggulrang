@@ -9,6 +9,8 @@ import { deleteAdminAccount, deleteTeacher, fillDepartments, deleteTeacherAccoun
 import { todayKST } from "@/lib/timetable/dates";
 import BulkAccounts from "./BulkAccounts";
 import { guessEmptyDepartments } from "@/lib/timetable/departments";
+import { PUBLIC_NAME_MAX } from "@/lib/timetable/publicNames";
+import { syncPublicNames } from "@/lib/server/publicNames";
 import SaveAll from "./SaveAll";
 import RowSave from "./RowSave";
 
@@ -17,6 +19,8 @@ export const metadata = { title: "교사 · 계정" };
 export default async function TeachersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; deleted?: string; left?: string; done?: string; q?: string }> }) {
   const me = await requireAdmin();
   const sp = await searchParams;
+  // 학교 밖 보기 공개 이름(교과명·번호)을 지금 교과에 맞춘 뒤 읽는다
+  await syncPublicNames();
   const m = await getMaster();
   const users = await db.select().from(schema.users);
   const userByTeacher = new Map(users.filter((u) => u.teacherId).map((u) => [u.teacherId!, u]));
@@ -194,12 +198,12 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
       <div className="card overflow-x-auto p-0">
         <table className="table [&_td]:px-1.5 [&_td]:py-2 [&_th]:px-1.5 [&_th]:pt-3">
           <thead>
-            <tr className="whitespace-nowrap"><th className="pl-3">이름</th><th>교과</th><th>담임</th><th>시수</th><th>재직</th><th>아이디</th><th>비밀번호 재설정</th><th /><th>권한</th><th /></tr>
+            <tr className="whitespace-nowrap"><th className="pl-3">이름</th><th>교과</th><th title="학교 밖 보기에 실명 대신 보이는 이름">공개 이름</th><th>담임</th><th>시수</th><th>재직</th><th>아이디</th><th>비밀번호 재설정</th><th /><th>권한</th><th /></tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
               <tr>
-                <td colSpan={10} className="p-4 text-muted">
+                <td colSpan={11} className="p-4 text-muted">
                   찾는 선생님이 없습니다.
                 </td>
               </tr>
@@ -211,6 +215,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                 <tr key={t.id}>
                   <td className="pl-3"><input form={formId} name="name" defaultValue={t.name} className="input w-[5.5rem] px-2" aria-label="이름" /></td>
                   <td><input form={formId} name="department" defaultValue={t.department ?? ""} className="input w-[4.5rem] px-2" list="depts" aria-label="교과" /></td>
+                  <td><input form={formId} name="publicName" defaultValue={t.publicNameAuto ? "" : (t.publicName ?? "")} placeholder={t.publicNameAuto ? (t.publicName ?? "") : ""} maxLength={PUBLIC_NAME_MAX} className="input w-[4.5rem] px-2" aria-label="공개 이름(비우면 교과명)" title="학교 밖 보기에 보이는 이름. 비우면 교과명(같은 교과가 여럿이면 번호)" /></td>
                   <td>
                     <select form={formId} name="homeroom" defaultValue={t.homeroomClassId ?? ""} className="input w-[4.5rem] px-1" aria-label="담임 반">
                       <option value="">없음</option>

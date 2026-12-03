@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { changeOwnPassword, requireUser } from "@/lib/server/auth";
 import { revokeNotifyToken } from "@/lib/server/notifyApp";
+import { setPublicName } from "@/lib/server/publicNames";
+import { done, failed, type FormResult } from "@/lib/formResult";
 
 export type PasswordState = { error?: string; saved?: boolean };
 
@@ -20,4 +22,14 @@ export async function revokeNotifyAction() {
   const user = await requireUser({ allowTemporaryPassword: true });
   await revokeNotifyToken(user.id);
   revalidatePath("/account");
+}
+
+/** 학교 밖 보기에 보이는 내 이름(비우면 교과명으로) */
+export async function setMyPublicName(f: FormData): Promise<FormResult> {
+  const user = await requireUser();
+  if (!user.teacherId) return failed("선생님 계정만 정할 수 있습니다.");
+  const err = await setPublicName(user.teacherId, String(f.get("publicName") ?? ""));
+  if (err) return failed(err);
+  revalidatePath("/account");
+  return done(String(f.get("publicName") ?? "").trim() ? "공개 이름을 바꿨습니다." : "공개 이름을 교과명으로 되돌렸습니다.");
 }

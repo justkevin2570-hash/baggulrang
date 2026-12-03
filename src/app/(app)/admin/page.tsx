@@ -12,6 +12,7 @@ import RequestDetail from "@/components/RequestDetail";
 import { requestViews } from "@/lib/server/requestView";
 import { formatDateLong, formatDateShort, formatStamp, todayKST } from "@/lib/timetable/dates";
 import { setAdmin } from "./actions";
+import { outsideStatus } from "@/lib/server/outsideView";
 import { decide, publish } from "../requests/actions";
 
 export const metadata = { title: "오늘" };
@@ -54,6 +55,13 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
     : "자동 백업 기록이 아직 없습니다(교무실 PC에서 9시~17시 매시 정각에 합니다)";
   if (backupDays != null && backupDays > 3)
     todo.push({ text: `마지막 백업이 ${Math.floor(backupDays)}일 전입니다. 교무실 PC가 꺼져 있었거나 백업이 실패하고 있습니다`, href: "/help#backup", label: "백업 방법 보기" });
+
+  // 학교 밖 보기: 올리기가 계속 실패하거나 열쇠가 곧 만료되면 알린다
+  const outside = outsideStatus();
+  if (outside?.lastError && (outside.failures ?? 0) >= 3)
+    todo.push({ text: `학교 밖 보기에 시간표를 올리지 못하고 있습니다: ${outside.lastError}`, href: "/admin/settings/school#outside", label: "학교 밖 보기" });
+  if (outside?.expiresInDays != null && outside.expiresInDays <= 14)
+    todo.push({ text: outside.expiresInDays < 0 ? "학교 밖 보기 열쇠가 만료되어 시간표를 올리지 못합니다" : `학교 밖 보기 열쇠가 ${outside.expiresInDays}일 뒤 만료됩니다(${outside.tokenExpiresAt})`, href: "/admin/settings/school#outside", label: "열쇠 바꾸기" });
 
   // 들어온 신청: 주의할 점이 없으면 여기서 바로 승인·돌려보내기
   const R = schema.changeRequests;

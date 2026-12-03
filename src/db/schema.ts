@@ -31,6 +31,10 @@ export const teachers = sqliteTable("teachers", {
   note: text("note"),
   /** 시간표 양식에서의 순서(번호) */
   sortOrder: integer("sort_order"),
+  /** 학교 밖 보기에 실명 대신 보이는 이름(예: 국어1). 비어 있으면 학교 밖 보기에 이름 없이 */
+  publicName: varchar("public_name", { length: 20 }),
+  /** 공개 이름을 앱이 정했는지(교과명·번호). 선생님이나 관리자가 직접 정하면 false */
+  publicNameAuto: boolean("public_name_auto").notNull().default(true),
 });
 
 export const classes = sqliteTable(

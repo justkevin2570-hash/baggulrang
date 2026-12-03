@@ -4,13 +4,21 @@ import { notifyTokenStatus } from "@/lib/server/notifyApp";
 import { formatStamp } from "@/lib/timetable/dates";
 import PasswordForm from "@/components/PasswordForm";
 import SubmitButton from "@/components/SubmitButton";
-import { revokeNotifyAction } from "./actions";
+import ActionForm from "@/components/ActionForm";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { syncPublicNames } from "@/lib/server/publicNames";
+import { PUBLIC_NAME_MAX } from "@/lib/timetable/publicNames";
+import { revokeNotifyAction, setMyPublicName } from "./actions";
 
 export const metadata = { title: "내 계정" };
 
 export default async function AccountPage() {
   const user = await requireUser({ allowTemporaryPassword: true });
   const notify = await notifyTokenStatus(user.id);
+  // 학교 밖 보기에 보이는 내 이름(교과가 바뀌었으면 먼저 맞춘다)
+  if (user.teacherId) await syncPublicNames();
+  const [me] = user.teacherId ? await db.select({ publicName: schema.teachers.publicName, auto: schema.teachers.publicNameAuto }).from(schema.teachers).where(eq(schema.teachers.id, user.teacherId)) : [];
   return (
     <div className="max-w-xl space-y-8">
       <div>
@@ -61,6 +69,26 @@ export default async function AccountPage() {
           {" "}학교 PC 보안 프로그램이 막으면 정보부에 문의해 주세요.
         </p>
       </section>
+
+      {me && (
+        <section aria-labelledby="public-h" className="card space-y-3">
+          <h2 id="public-h" className="h2">
+            학교 밖 보기에서 내 이름
+          </h2>
+          <p className="text-sm">
+            학교 밖 보기에서 내 이름: <b>{me.publicName || "(없음)"}</b> <span className="text-muted">(공개되는 이름입니다)</span>
+          </p>
+          <p className="text-sm text-muted">
+            학교 밖에서 휴대폰으로 보는 시간표에는 실명 대신 이 이름이 보입니다. {me.auto ? "지금은 교과명으로 정해진 이름입니다." : "직접 정한 이름입니다."}
+            {!me.publicName && " 교과가 비어 있어 이름이 없습니다(학교 밖 보기 선생님 목록에 나오지 않음)."} {PUBLIC_NAME_MAX}자까지, 실명이나 다른 선생님이 쓰는 이름은 안 됩니다. 비우고
+            저장하면 교과명으로 돌아갑니다.
+          </p>
+          <ActionForm action={setMyPublicName} className="flex flex-wrap items-center gap-2">
+            <input name="publicName" defaultValue={me.auto ? "" : (me.publicName ?? "")} placeholder={me.auto ? (me.publicName ?? "") : ""} maxLength={PUBLIC_NAME_MAX} className="input w-[160px]" aria-label="공개 이름" autoComplete="off" />
+            <SubmitButton className="btn">저장</SubmitButton>
+          </ActionForm>
+        </section>
+      )}
 
       <section aria-labelledby="pw-h" className="space-y-3">
         <h2 id="pw-h" className="h2">

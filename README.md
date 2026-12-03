@@ -45,6 +45,7 @@
 **자세한 안내**
 - 그림으로 보는 관리자 안내: 받은 폴더의 `docs/admin-guide.html`을 브라우저로 여세요.
 - 손으로 설치하기, HTTPS(휴대폰 앱 설치 · 알림), 백업 · 되살리기, 문제 해결: [docs/school-install.md](docs/school-install.md)
+- 학교 밖에서 휴대폰으로 보기(학교 PC가 꺼져도, 실명·복무 제외): [docs/outside-view.md](docs/outside-view.md)
 
 ## 라이선스 · 무료로 쓰기
 

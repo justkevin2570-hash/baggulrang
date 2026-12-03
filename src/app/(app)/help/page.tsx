@@ -123,6 +123,13 @@ export default async function HelpPage() {
               <b>학생용 보기</b>: 관리 화면에서 켜면 로그인 없이 학급 시간표와 그날 바뀐 수업만 보는 주소가 생깁니다(교실 게시용). 선생님 이름을 가릴 수 있고, 휴대폰으로 찍을 QR 코드도 나옵니다. 학생용 보기와 &apos;바뀐 수업&apos; 화면은 띄워 두면 5분마다 저절로 새로 고쳐지니 교실·교무실 화면에 띄워 두세요.
             </li>
             <li>
+              <b>학교 밖 보기</b>: 관리 › 학교 설정에서 켜면 학교 PC가 꺼져 있어도 휴대폰으로 볼 수 있는 시간표 주소가 생깁니다. 선생님 실명·복무를 뺀 사본을 학교 GitHub 조직에 1~2분마다(바뀌었을 때) 올립니다. 선생님은 공개 이름(국어1 등)으로만 보이고, 선생님마다 내 계정에서 바꿀 수 있습니다. 처음 설정은{" "}
+              <a href="https://github.com/justkevin2570-hash/baggulrang/blob/master/docs/outside-view.md" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                설명서
+              </a>
+              를 따라 하세요.
+            </li>
+            <li>
               <Link href="/admin/absences" className="underline underline-offset-4">복무</Link>: 출장·연가 등을 직접 적거나 잘못 적힌 것을 지웁니다. 종일·여러 날도 됩니다. 그 시간에 수업이 있으면 시간표에 분홍 칸으로 표시되니 대강·교체를 넣어 주세요.
             </li>
             <li id="backup">

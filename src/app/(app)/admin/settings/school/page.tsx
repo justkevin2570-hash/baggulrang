@@ -6,10 +6,11 @@ import AdminHead, { Notice } from "@/components/AdminHead";
 import CopyLink from "@/components/CopyLink";
 import { removePastTerm, setBoardTeachers, setPublicBoard } from "../../actions";
 import SettingsForm from "../../SettingsForm";
+import OutsideViewCard from "./OutsideViewCard";
 
 export const metadata = { title: "학교 설정" };
 
-/** 관리 › 학교 설정: 학교 이름·학기·교시·결재란, 지난 학기, 학생용 보기 */
+/** 관리 › 학교 설정: 학교 이름·학기·교시·결재란, 지난 학기, 학생용 보기, 학교 밖 보기 */
 export default async function SchoolSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
@@ -19,7 +20,7 @@ export default async function SchoolSettingsPage({ searchParams }: { searchParam
 
   return (
     <div className="space-y-5">
-      <AdminHead title="학교 설정">학교 이름, 학기 시작·끝, 요일별 교시 수와 시간, 결재란, 학생용 보기를 정합니다.</AdminHead>
+      <AdminHead title="학교 설정">학교 이름, 학기 시작·끝, 요일별 교시 수와 시간, 결재란, 학생용 보기, 학교 밖 보기를 정합니다.</AdminHead>
       <Notice error={sp.error} />
       <SettingsForm
         s={{
@@ -93,6 +94,8 @@ export default async function SchoolSettingsPage({ searchParams }: { searchParam
           </ActionForm>
         )}
       </section>
+
+      <OutsideViewCard />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 type Field = HTMLInputElement | HTMLSelectElement;
 
-export type TeacherRow = { id: number; name: string; department: string; active: boolean; homeroom: number | null; loginId: string; password: string };
+export type TeacherRow = { id: number; name: string; department: string; active: boolean; homeroom: number | null; loginId: string; password: string; publicName?: string };
 
 const fieldsOf = (f: HTMLFormElement) => [...f.elements].filter((e): e is Field => (e instanceof HTMLInputElement || e instanceof HTMLSelectElement) && e.type !== "hidden");
 
@@ -27,6 +27,7 @@ export function readRow(f: HTMLFormElement): { dirty: boolean; row: TeacherRow }
       active: (get("active") as HTMLInputElement | undefined)?.checked ?? true,
       loginId: get("loginId")?.value ?? "",
       password: get("password")?.value ?? "",
+      publicName: get("publicName")?.value,
     },
   };
 }

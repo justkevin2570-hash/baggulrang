@@ -13,6 +13,8 @@ import { lessonOn } from "@/lib/timetable/effective";
 import { withChangeLock } from "@/lib/server/changeLock";
 import { parseBlockText } from "@/lib/timetable/blocks";
 import { guessEmptyDepartments } from "@/lib/timetable/departments";
+import { publicNameError } from "@/lib/timetable/publicNames";
+import { setPublicName, syncPublicNames } from "@/lib/server/publicNames";
 import { getMaster } from "@/lib/server/data";
 import { blockLessonClash, replaceTeacherBlocks } from "@/lib/server/teacherBlocks";
 import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sameLoginId } from "@/lib/server/auth";
@@ -171,7 +173,7 @@ async function setBoardTeachersRun(f: FormData): Promise<FormResult> {
 }
 
 /* 교사 */
-type TeacherInput = { id: number; name: string; department: string; active: boolean; homeroom?: number | null; loginId: string; password: string };
+type TeacherInput = { id: number; name: string; department: string; active: boolean; homeroom?: number | null; loginId: string; password: string; /** 학교 밖 보기 공개 이름(undefined 면 그대로, 빈칸이면 교과명으로) */ publicName?: string };
 
 /**
  * 교사 한 명 저장(추가·수정). 문제가 있으면 FormError 를 던지고 아무것도 바꾸지 않는다.
@@ -200,6 +202,15 @@ async function writeTeacher(t: TeacherInput, meId: number): Promise<string> {
     if (dup) stop(`${values.name}: 아이디 ${loginId}는 이미 사용 중입니다(대소문자는 가리지 않습니다).`);
     if (!existing && !password) stop(`${values.name}: 새 계정은 비밀번호가 필요합니다.`);
   }
+  // 공개 이름: 바뀐 것만, 저장하기 전에 검사(실명·남이 쓰는 이름·5자)
+  const pubRows = await db.select({ id: schema.teachers.id, name: schema.teachers.name, publicName: schema.teachers.publicName, auto: schema.teachers.publicNameAuto }).from(schema.teachers);
+  const mine = pubRows.find((r) => r.id === t.id);
+  const pubRaw = t.publicName?.trim();
+  const pubChange = pubRaw !== undefined && !!mine && (mine.auto ? pubRaw !== "" : pubRaw !== (mine.publicName ?? ""));
+  if (pubChange) {
+    const err = publicNameError(pubRaw, t.id, pubRows.map((r) => (r.id === t.id ? { ...r, name: values.name } : r)));
+    if (err) stop(`${values.name}: ${err}`);
+  }
   // 담임 반(목록의 줄에서만 고친다)
   const homeroom = t.homeroom !== undefined ? { homeroomClassId: t.homeroom || null } : {};
   let teacherId = t.id;
@@ -218,6 +229,12 @@ async function writeTeacher(t: TeacherInput, meId: number): Promise<string> {
       await db.insert(schema.users).values({ loginId, name: values.name, passwordHash: await hashPassword(password), role: "teacher", teacherId, mustChangePassword: true });
     }
   } else if (!values.active && existing) await endSessions(existing.id);
+  if (pubChange) {
+    const err = await setPublicName(teacherId, pubRaw);
+    if (err) stop(`${values.name}: ${err}`);
+  }
+  // 교과가 바뀌었으면 앱이 정하는 공개 이름(교과명·번호)도 맞춘다
+  await syncPublicNames();
   if (values.active) return "";
   return leftAfterLeave(teacherId, values.name);
 }
@@ -244,7 +261,7 @@ async function saveTeacherRun(f: FormData): Promise<FormResult> {
   const name = str(f, "name");
   let left = "";
   try {
-    left = await writeTeacher({ id: num(f, "id") || 0, name, department: str(f, "department"), active: f.get("active") === "on", homeroom: f.has("homeroom") ? num(f, "homeroom") || null : undefined, loginId: str(f, "loginId"), password: str(f, "password") }, me.id);
+    left = await writeTeacher({ id: num(f, "id") || 0, name, department: str(f, "department"), active: f.get("active") === "on", homeroom: f.has("homeroom") ? num(f, "homeroom") || null : undefined, loginId: str(f, "loginId"), password: str(f, "password"), publicName: f.has("publicName") ? str(f, "publicName") : undefined }, me.id);
   } catch (e) {
     if (!(e instanceof FormError)) throw e;
     fail("/admin/teachers", e.message);
@@ -256,13 +273,13 @@ async function saveTeacherRun(f: FormData): Promise<FormResult> {
 }
 
 /** 교사 표에서 고친 줄을 한꺼번에 저장한다. 문제가 있는 줄은 건너뛰고 까닭을 돌려준다 */
-export async function saveTeacherRows(rows: { id: number; name: string; department: string; active: boolean; homeroom: number | null; loginId: string; password: string }[]): Promise<{ saved: number; savedIds: number[]; errors: string[]; left: string[] }> {
+export async function saveTeacherRows(rows: { id: number; name: string; department: string; active: boolean; homeroom: number | null; loginId: string; password: string; publicName?: string }[]): Promise<{ saved: number; savedIds: number[]; errors: string[]; left: string[] }> {
   const me = await requireAdmin();
   const out = { saved: 0, savedIds: [] as number[], errors: [] as string[], left: [] as string[] };
   for (const r of rows.slice(0, 300)) {
     if (!Number.isInteger(r.id) || r.id <= 0) continue;
     try {
-      const left = await writeTeacher({ id: r.id, name: String(r.name ?? ""), department: String(r.department ?? ""), active: !!r.active, homeroom: Number(r.homeroom) || null, loginId: String(r.loginId ?? ""), password: String(r.password ?? "") }, me.id);
+      const left = await writeTeacher({ id: r.id, name: String(r.name ?? ""), department: String(r.department ?? ""), active: !!r.active, homeroom: Number(r.homeroom) || null, loginId: String(r.loginId ?? ""), password: String(r.password ?? ""), publicName: r.publicName == null ? undefined : String(r.publicName) }, me.id);
       out.saved++;
       out.savedIds.push(r.id);
       if (left) out.left.push(left);
