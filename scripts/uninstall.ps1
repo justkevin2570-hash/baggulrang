@@ -77,7 +77,9 @@ $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Obj
   $cl = $_.CommandLine
   ($_.Name -eq "powershell.exe" -and $cl -and ($cl -like "*run-server.ps1*" -or $cl -like "*run-caddy.ps1*" -or $cl -like "*backup.ps1*")) -or
   ($_.Name -eq "caddy.exe" -and $_.ExecutablePath -and $_.ExecutablePath -like "$CaddyDir*") -or
-  ($_.Name -eq "node.exe" -and $cl -and ($folders | Where-Object { $cl -like "*$_*" }))
+  ($_.Name -eq "node.exe" -and $cl -and ($folders | Where-Object { $cl -like "*$_*" })) -or
+  # 설치 폴더 안(알림\계정 이름)에 깐 바꿀랑 알림도 폴더와 함께 지워지므로 끈다
+  ($_.Name -eq "powershell.exe" -and $cl -and $cl -like "*notify.ps1*" -and ($folders | Where-Object { $cl -like "*$_\알림\*" }))
 }
 foreach ($p in $procs) { if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue } }
 for ($i = 0; $i -lt 20; $i++) {
@@ -90,6 +92,14 @@ Say "▶ 작업 스케줄러 · 방화벽 · 바로가기 지우기" Cyan
 foreach ($t in $tasksFound) { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
 foreach ($r in $rulesFound) { Get-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue }
 foreach ($s in $shortcutsFound) { Remove-Item -LiteralPath $s -Force -ErrorAction SilentlyContinue }
+# 설치 폴더 안의 바꿀랑 알림을 가리키는 시작 프로그램 바로가기(계정마다)도 지운다
+$wsh = New-Object -ComObject WScript.Shell
+foreach ($u in @(Get-ChildItem "$env:SystemDrive\Users" -Directory -Force -ErrorAction SilentlyContinue)) {
+  $l = Join-Path $u.FullName "AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\바꿀랑 알림.lnk"
+  if (-not (Test-Path -LiteralPath $l)) { continue }
+  try { $a = $wsh.CreateShortcut($l).Arguments } catch { continue }
+  if ($folders | Where-Object { $a -like "*$_\알림\*" }) { Remove-Item -LiteralPath $l -Force -ErrorAction SilentlyContinue }
+}
 # 설치할 때 git 에 '믿을 폴더'로 적어 둔 줄도 지운다
 if (Get-Command git -ErrorAction SilentlyContinue) {
   foreach ($f in $folders) { cmd /c "git config --global --unset-all safe.directory `"^$([regex]::Escape($f.Replace('\', '/')))$`" >nul 2>&1" | Out-Null }

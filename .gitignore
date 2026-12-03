@@ -56,3 +56,6 @@ next-env.d.ts
 /runtime/
 /runtime.new/
 /runtime.old/
+
+# 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램, 계정마다 알림\계정 이름)
+/알림/

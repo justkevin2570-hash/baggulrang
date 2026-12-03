@@ -4,9 +4,11 @@
 # 점검만: '점검.cmd' 더블클릭(아무것도 설치하지 않고 이 PC 에서 돌아갈 수 있는지만 봅니다)
 # 여러 번 실행해도 됩니다. 이미 된 단계는 건너뜁니다.
 #
-# 자리: 프로그램은 이 폴더, 데이터(DB·백업·기록)는 C:\TimetableData(동기화 폴더 밖 고정 자리)
+# 자리: 프로그램은 C:\baggulrang(이미 설치된 PC 는 그 폴더), 데이터(DB·백업·기록)는 C:\TimetableData(동기화 폴더 밖 고정 자리)
+#   받은 ZIP 을 어디에 풀든(다운로드 폴더 등) 이 폴더의 파일을 그 자리로 복사한 뒤 거기서 설치를 이어 간다.
+#   그 뒤 받은 폴더는 지워도 된다. (-From: 그렇게 복사해 온 원래 폴더. 설치가 저절로 넘긴다)
 
-param([switch]$CheckOnly)
+param([switch]$CheckOnly, [string]$From)
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -34,6 +36,46 @@ function Node-Major {
 if (-not (Test-IsAdmin) -and -not $CheckOnly) {
   Start-Process powershell.exe -Verb RunAs -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"")
   exit 0
+}
+
+# ── 설치할 자리로 옮기기 ──
+# 이미 설치된 PC 는 그 폴더, 처음이면 C:\baggulrang. 지금 폴더가 거기가 아니면 파일을 복사하고 거기서 설치를 이어 간다
+if (-not $CheckOnly) {
+  $here = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+  $installed = Get-InstalledFolder
+  $target = if ($installed) { $installed } else { $DefaultRoot }
+  if ($target -ine $here) {
+    Clear-Host
+    Say "==============================================" Cyan
+    Say "  바꿀랑 (시간표 · 수업교체)  학교 PC 설치" Cyan
+    Say "==============================================" Cyan
+    # C:\baggulrang 안에 풀어 한 단계 아래 폴더(C:\baggulrang\baggulrang-master)에서 실행한 경우: 그 폴더는 다음 단계에서 지운다
+    $nested = $here.StartsWith("$target\", [StringComparison]::OrdinalIgnoreCase)
+    if ((Test-Path -LiteralPath $target) -and -not (Test-AppFolder $target)) {
+      # 알림\ 은 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램)이라 함께 두어도 된다
+      $others = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "알림" } | Where-Object { -not ($nested -and ($here -ieq $_.FullName -or $here.StartsWith("$($_.FullName)\", [StringComparison]::OrdinalIgnoreCase))) })
+      if ($others) { Stop-Install "$target 에 다른 파일이 들어 있어 설치하지 않았습니다. 그 폴더를 비우거나 이름을 바꾼 뒤 설치.cmd 를 다시 실행하세요." }
+    }
+    Say ""
+    if ($installed) { Say "이 PC 에는 $target 에 설치돼 있어 그 폴더를 새 파일로 바꿉니다(설정 · 자료는 그대로)." }
+    else { Say "프로그램을 $target 에 설치합니다." }
+    Say "  받은 폴더: $here" Gray
+    New-Item -ItemType Directory -Force $target | Out-Null
+    robocopy $here $target /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" "$here\.next" | Out-Null
+    if ($LASTEXITCODE -ge 8) { Stop-Install "$target 에 파일을 복사하지 못했습니다(robocopy $LASTEXITCODE)." }
+    # 설정(.env)은 덮어쓰지 않지만, 그 자리에 아직 없으면 가져간다(예전 Docker 판 폴더의 HTTPS 주소 등)
+    if ((Test-Path -LiteralPath (Join-Path $here ".env")) -and -not (Test-Path -LiteralPath (Join-Path $target ".env"))) { Copy-Item -LiteralPath (Join-Path $here ".env") (Join-Path $target ".env") }
+    # 받은 폴더를 지울 수 있게 그 안에 머물지 않는다
+    Set-Location $env:TEMP
+    & (Join-Path $target "scripts\install.ps1") -From $here
+    exit $LASTEXITCODE
+  }
+  # C:\baggulrang 안에 풀었던 폴더는 앱을 만들 때 함께 읽혀 문제를 일으키므로 먼저 지운다
+  if ($From -and $From.StartsWith("$here\", [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $From)) {
+    cmd /c "rd /s /q `"\\?\$From`" >nul 2>&1" | Out-Null
+    if (Test-Path -LiteralPath $From) { Stop-Install "$From 폴더를 지우지 못했습니다. 그 폴더를 열어 둔 창을 닫고 손으로 지운 뒤, $here 의 설치.cmd 를 실행하세요." }
+    $From = $null
+  }
 }
 
 Clear-Host
@@ -196,7 +238,12 @@ if (Has "git") {
       Say "  연결하지 못했습니다(인터넷 연결 등). 앱은 그대로 쓸 수 있습니다." Yellow
       Say "  업데이트는 새 버전 ZIP 파일을 '다운로드' 폴더에 넣고 바탕화면 '바꿀랑 업데이트'를 누르면 됩니다(GitHub 계정 없이)." Yellow
     }
-  } else { Say "  이미 연결됨" Green }
+  } else {
+    # 예전 저장소(이름 바꾸기 전)에 연결된 폴더도 지금 저장소에서 받게 한다(기록이 이어지지 않아도 update.ps1 이 새 버전으로 맞춤)
+    cmd /c "git remote set-url origin $RepoUrl >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) { cmd /c "git remote add origin $RepoUrl >nul 2>&1" }
+    Say "  이미 연결됨" Green
+  }
 } else { Say "  Git 이 없어 ZIP 파일로 업데이트합니다." Yellow }
 
 # ── 10. 바탕화면 바로가기 ──
@@ -218,6 +265,8 @@ $lines += "※ PC 를 켜면 앱이 저절로 켜집니다(Windows 로그인 없
 $lines += "※ 데이터: $DataDir"
 $lines += "※ 백업: $BackupDir  (9~17시 매시·업데이트 직전에 저절로, 30일 보관. USB 등에도 가끔 복사해 두세요)"
 $lines += "※ 처음 할 일: 관리자로 로그인 → 설정 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
+$lines += "※ 프로그램 폴더: $Root"
+if ($From -and (Test-Path -LiteralPath $From)) { $lines += "※ 받은 폴더($From)와 내려받은 ZIP 은 이제 지워도 됩니다." }
 # 예전 Docker 판에서 HTTPS 를 쓰던 PC: .env 에 주소·토큰이 남아 있으면 새 방식으로 켜라고 알린다
 $envNow = Read-DotEnv $envFile
 if ($envNow["DOMAIN"] -and $envNow["CF_API_TOKEN"] -and -not (Test-HttpsTask)) {
