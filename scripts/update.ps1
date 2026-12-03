@@ -4,7 +4,7 @@
 # 새 코드를 받는 방법은 둘 중 하나(알아서 고른다):
 #   · GitHub 에 연결된 폴더(.git 있음) → git fetch 후 앞으로 감기(기록이 새로 정리됐으면 새 버전으로 바꿔 끼움)
 #   · 연결되지 않은 폴더(ZIP 으로 설치) → '다운로드' 폴더(또는 이 폴더)에 둔 새 버전 ZIP 을 풀어 덮어쓴다.
-#     .env·설치 결과.txt·runtime 은 건드리지 않는다(DB 는 C:\TimetableData 라 상관없음). ZIP 을 직접 정하려면 -Zip <경로>
+#     .env·설치 결과.txt·runtime 은 건드리지 않는다(DB 는 C:\BaggulrangData 라 상관없음). ZIP 을 직접 정하려면 -Zip <경로>
 # 되살리기(문제가 생겼을 때): powershell -ExecutionPolicy Bypass -File scripts\restore.ps1
 
 param([string]$Zip)
@@ -48,6 +48,9 @@ if (-not (Test-Path $DbFile)) {
   [Environment]::Exit(1)
 }
 
+# 예전 이름(timetable)으로 설치된 PC 면 바꿀랑 이름으로 옮긴다(자료 폴더 · DB · 작업 스케줄러 · 방화벽 규칙)
+$null = Move-OldNames
+
 Say "▶ 백업" Cyan
 & (Join-Path $PSScriptRoot "backup.ps1")
 if ($LASTEXITCODE -ne 0) { Fail "백업이 안 되어 업데이트를 멈췄습니다." }
@@ -57,7 +60,7 @@ if ($linked) {
   git fetch -q origin master
   if ($LASTEXITCODE -ne 0) { Fail "새 코드를 받지 못했습니다. 인터넷 연결을 확인하세요." }
   # 보통은 이어진 새 버전이라 그대로 앞으로 감는다. 저장소 기록을 새로 정리한 뒤라 이어지지 않으면
-  # 받은 새 버전으로 바꿔 끼운다(.env · 설치 결과.txt · runtime · backups 는 git 이 다루지 않아 그대로, 데이터는 C:\TimetableData)
+  # 받은 새 버전으로 바꿔 끼운다(.env · 설치 결과.txt · runtime · backups 는 git 이 다루지 않아 그대로, 데이터는 C:\BaggulrangData)
   # (PowerShell 5.1 은 git 의 오류 출력을 오류로 바꿔 멈추므로 cmd 로 돌리고 결과 번호만 본다)
   cmd /c "git merge -q --ff-only origin/master >nul 2>&1"
   if ($LASTEXITCODE -ne 0) {
@@ -67,7 +70,7 @@ if ($linked) {
   }
 } else {
   # ZIP 을 임시 폴더에 풀고, 그 안의 프로젝트 폴더(scripts\install.ps1 과 package.json 이 있는 곳)를 이 폴더에 덮어쓴다
-  $tmp = Join-Path $env:TEMP ("timetable-update-" + (Get-Date -Format "yyyyMMddHHmmss"))
+  $tmp = Join-Path $env:TEMP ("baggulrang-update-" + (Get-Date -Format "yyyyMMddHHmmss"))
   try {
     Expand-Archive -Path $Zip -DestinationPath $tmp -Force
     $src = Get-ChildItem $tmp -Recurse -Filter "install.ps1" -File | Where-Object { $_.Directory.Name -eq "scripts" -and (Test-Path (Join-Path $_.Directory.Parent.FullName "package.json")) } |

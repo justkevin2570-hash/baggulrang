@@ -25,7 +25,7 @@
 
 ## 기술 정보 (담당자용)
 
-- 구성: Node.js(앱 Next.js) + SQLite(DB 파일 `C:\TimetableData\timetable.db`), 한 PC에서 실행(Windows 작업 스케줄러로 부팅 때 자동 실행)
+- 구성: Node.js(앱 Next.js) + SQLite(DB 파일 `C:\BaggulrangData\baggulrang.db`), 한 PC에서 실행(Windows 작업 스케줄러로 부팅 때 자동 실행)
 - 사용 포트(교내 PC → 서버 PC): TCP 3000
 - 밖으로 나가는 접속: 프로그램 설치·업데이트(Node.js 설치 파일, GitHub, npm)
 - 학교 밖에서 서버 PC로 들어오는 접속: 없음

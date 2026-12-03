@@ -1,6 +1,6 @@
 ﻿# HTTPS 문지기(Caddy) 지킴이: .env 의 DOMAIN·CF_API_TOKEN 을 넘겨 caddy run. 멈추면 10초 뒤 다시 켠다.
-# Windows 작업 스케줄러 'timetable https' 가 PC 를 켤 때(로그인하지 않아도) SYSTEM 계정으로 실행한다. 켜고 끄기는 scripts\https.ps1.
-# 기록: C:\TimetableData\logs\ (caddy.log Caddy 출력, run-caddy.log 켜고 멈춘 때)
+# Windows 작업 스케줄러 'baggulrang https' 가 PC 를 켤 때(로그인하지 않아도) SYSTEM 계정으로 실행한다. 켜고 끄기는 scripts\https.ps1.
+# 기록: C:\BaggulrangData\logs\ (caddy.log Caddy 출력, run-caddy.log 켜고 멈춘 때)
 
 $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "common.ps1")

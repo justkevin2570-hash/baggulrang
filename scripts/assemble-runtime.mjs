@@ -29,7 +29,7 @@ fs.cpSync(path.join(root, "public"), path.join(out, "public"), { recursive: true
 fs.cpSync(path.join(root, "drizzle"), path.join(out, "drizzle"), { recursive: true });
 // 비밀 값은 프로젝트 폴더의 .env 한 곳에만 둔다(run-server.ps1 이 읽어 넘긴다)
 for (const f of fs.readdirSync(out)) if (f.startsWith(".env")) fs.rmSync(path.join(out, f));
-// 개발용 DB 가 딸려 들어왔으면 뺀다(학교 PC 의 DB 는 C:\TimetableData)
+// 개발용 DB 가 딸려 들어왔으면 뺀다(학교 PC 의 DB 는 C:\BaggulrangData)
 fs.rmSync(path.join(out, "data"), { recursive: true, force: true });
 
 const libsqlDir = path.join(root, "node_modules", "@libsql");

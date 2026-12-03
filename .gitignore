@@ -51,7 +51,7 @@ next-env.d.ts
 # DB 스크립트 묶음(Docker 빌드)
 /dist-scripts
 
-# SQLite DB(개발용). 학교 PC 는 C:\TimetableData
+# SQLite DB(개발용). 학교 PC 는 C:\BaggulrangData
 /data/
 /runtime/
 /runtime.new/

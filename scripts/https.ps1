@@ -6,9 +6,9 @@
 #
 # 하는 일
 #   1. .env 의 DOMAIN·CF_API_TOKEN 확인(없으면 물어서 적음). 미리 할 일(도메인·Cloudflare 토큰)은 docs\school-install.md 6번
-#   2. caddyserver.com 공식 내려받기에서 Cloudflare DNS 모듈이 든 caddy.exe 를 C:\TimetableData\caddy\ 에 받음(처음 한 번)
-#   3. Caddyfile 을 C:\TimetableData\caddy\ 로 옮겨 적고 caddy validate 로 검사
-#   4. 방화벽 80·443 열기, 작업 스케줄러 'timetable https'(SYSTEM, PC 켤 때, 멈추면 다시) 등록·켜기
+#   2. caddyserver.com 공식 내려받기에서 Cloudflare DNS 모듈이 든 caddy.exe 를 C:\BaggulrangData\caddy\ 에 받음(처음 한 번)
+#   3. Caddyfile 을 C:\BaggulrangData\caddy\ 로 옮겨 적고 caddy validate 로 검사
+#   4. 방화벽 80·443 열기, 작업 스케줄러 'baggulrang https'(SYSTEM, PC 켤 때, 멈추면 다시) 등록·켜기
 #   5. .env 의 INSECURE_COOKIES 를 비우고(보안 쿠키) 앱 서버 다시 켜기, 인증서 받기를 기다려 결과 알림
 # 다시 실행해도 된다(토큰·주소를 바꿨을 때도 이것만 다시 실행).
 
@@ -26,7 +26,7 @@ trap { if ($Refresh) { break }; Close-Failed "HTTPS 설정 중 문제가 생겼�
 Restart-AsAdmin $PSCommandPath $fwd
 Set-Location $Root
 $envFile = Join-Path $Root ".env"
-$FirewallRule = "timetable https"
+$FirewallRule = $HttpsFirewallRule
 
 # ── 업데이트 때: 켜져 있을 때만, 새 설정이 검사를 통과하면 바꿔 끼운다 ──
 if ($Refresh) {
@@ -55,14 +55,14 @@ function Restart-App {
 
 
 if (-not (Test-Path $envFile)) { Fail "설정 파일(.env)이 없습니다. 먼저 '설치.cmd' 로 설치하세요." }
-if (-not (Get-ScheduledTask -TaskName $ServerTask -ErrorAction SilentlyContinue)) { Fail "앱 서버가 등록돼 있지 않습니다. 먼저 '설치.cmd' 로 설치하세요." }
+if (-not (@($ServerTask, $OldServerTask) | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue })) { Fail "앱 서버가 등록돼 있지 않습니다. 먼저 '설치.cmd' 로 설치하세요." }
 
 # ── 끄기 ──
 if ($Off) {
   Step "HTTPS 끄기(내부망 http 로 되돌리기)"
   Stop-HttpsProxy
-  Unregister-ScheduledTask -TaskName $HttpsTask -Confirm:$false -ErrorAction SilentlyContinue
-  Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+  foreach ($t in @($HttpsTask, $OldHttpsTask)) { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
+  foreach ($r in @($FirewallRule, $OldHttpsFirewallRule)) { Get-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
   Set-DotEnvValue $envFile "INSECURE_COOKIES" "1"
   Restart-App
   Write-UrlShortcuts  # 바탕화면 '바꿀랑 (교사)' 주소를 맞춤(관리자는 늘 localhost)
@@ -80,11 +80,11 @@ if ($domain) {
   $a = Read-Host "  HTTPS 주소: $domain  (그대로면 Enter, 바꾸려면 새 주소)"
   if ($a) { $domain = $a }
 } else {
-  Say "  선생님들이 접속할 주소를 적습니다(예: timetable.ourtt.kr). 'https://' 는 빼고 적습니다."
+  Say "  선생님들이 접속할 주소를 적습니다(예: baggulrang.ourtt.kr). 'https://' 는 빼고 적습니다."
   $domain = Read-Host "  HTTPS 주소"
 }
 $domain = $domain.Trim().ToLower() -replace '^https?://', '' -replace '/.*$', ''
-if ($domain -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { Fail "주소 모양이 이상합니다: '$domain' (예: timetable.ourtt.kr)" }
+if ($domain -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { Fail "주소 모양이 이상합니다: '$domain' (예: baggulrang.ourtt.kr)" }
 
 $token = $cfg["CF_API_TOKEN"]
 if ($token) {

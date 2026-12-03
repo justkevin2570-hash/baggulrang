@@ -2,22 +2,57 @@
 #
 # 자리
 #   프로젝트 폴더(이 폴더의 위)   : 프로그램 코드, .env(설정), runtime\(실행 폴더)
-#   C:\TimetableData              : DB(timetable.db), backups\, logs\  ← OneDrive 같은 동기화 폴더 밖 고정 자리
-#     (다른 곳을 쓰려면 시스템 환경 변수 TIMETABLE_DATA 에 폴더를 적는다)
+#   C:\BaggulrangData             : DB(baggulrang.db), backups\, logs\, caddy\  ← OneDrive 같은 동기화 폴더 밖 고정 자리
+#     (다른 곳을 쓰려면 시스템 환경 변수 BAGGULRANG_DATA 에 폴더를 적는다. 예전 이름 TIMETABLE_DATA 도 읽는다)
+#   예전 이름(timetable)으로 설치된 PC(C:\TimetableData, timetable.db, 작업 'timetable …')는
+#   Move-OldNames 가 옮길 때까지 예전 자리를 그대로 쓰고, 설치 · 업데이트 · 서버가 켜질 때 저절로 옮긴다.
 
 $Root = Split-Path -Parent $PSScriptRoot
-$DataDir = if ($env:TIMETABLE_DATA) { $env:TIMETABLE_DATA } else { "C:\TimetableData" }
-$DbFile = Join-Path $DataDir "timetable.db"
-$BackupDir = Join-Path $DataDir "backups"
-$LogDir = Join-Path $DataDir "logs"
 $RuntimeDir = Join-Path $Root "runtime"
-$ServerTask = "timetable server"
-$BackupTask = "timetable backup"
 $Port = 3000
 $Url = "http://localhost:$Port"
 # 프로그램을 두는 기본 자리. 받은 ZIP 을 어디에 풀든 설치.cmd 가 여기로 복사해 설치한다(이미 설치된 PC 는 그 폴더 그대로)
-$DefaultRoot = "C:\baggulrang"
-# 바꿀랑 프로그램 폴더가 맞는지(엉뚱한 폴더를 덮어쓰거나 지우지 않게): scripts\install.ps1 과 이름이 timetable-app 인 package.json
+$DefaultRoot = "C:\Baggulrang"
+
+# 작업 스케줄러 · 방화벽 이름(예전 이름은 옮길 때와 지울 때 찾는다)
+$ServerTask = "baggulrang server"
+$BackupTask = "baggulrang backup"
+$HttpsTask = "baggulrang https"
+$OldServerTask = "timetable server"
+$OldBackupTask = "timetable backup"
+$OldHttpsTask = "timetable https"
+$HttpFirewallRule = "baggulrang http"
+$HttpsFirewallRule = "baggulrang https"
+$OldHttpFirewallRule = "timetable http"
+$OldHttpsFirewallRule = "timetable https"
+
+# 자료 폴더
+$OldDataDir = "C:\TimetableData"
+$CustomDataDir = if ($env:BAGGULRANG_DATA) { $env:BAGGULRANG_DATA } elseif ($env:TIMETABLE_DATA) { $env:TIMETABLE_DATA } else { $null }
+$NewDataDir = if ($CustomDataDir) { $CustomDataDir } else { "C:\BaggulrangData" }
+
+# 폴더 안의 DB 파일: baggulrang.db (아직 옮기지 않아 예전 이름 timetable.db 만 있으면 그것)
+function Get-DbFileIn([string]$dir) {
+  $new = Join-Path $dir "baggulrang.db"
+  $old = Join-Path $dir "timetable.db"
+  if (-not (Test-Path -LiteralPath $new) -and (Test-Path -LiteralPath $old)) { return $old }
+  return $new
+}
+
+# 자료 폴더 안의 자리들을 정한다(옮긴 뒤 다시 부른다)
+function Set-DataPaths([string]$dir) {
+  $script:DataDir = $dir
+  $script:DbFile = Get-DbFileIn $dir
+  $script:BackupDir = Join-Path $dir "backups"
+  $script:LogDir = Join-Path $dir "logs"
+  # HTTPS(Caddy): caddy.exe · 설정 · 인증서
+  $script:CaddyDir = Join-Path $dir "caddy"
+  $script:CaddyExe = Join-Path $script:CaddyDir "caddy.exe"
+  $script:CaddyConfig = Join-Path $script:CaddyDir "Caddyfile"
+}
+Set-DataPaths $(if (-not $CustomDataDir -and -not (Test-Path -LiteralPath $NewDataDir) -and (Test-Path -LiteralPath $OldDataDir)) { $OldDataDir } else { $NewDataDir })
+
+# 바꿀랑 프로그램 폴더가 맞는지(엉뚱한 폴더를 덮어쓰거나 지우지 않게): scripts\install.ps1 과 이름이 baggulrang(예전 timetable-app)인 package.json
 function Test-AppFolder([string]$dir) {
   if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return $false }
   $full = [IO.Path]::GetFullPath($dir).TrimEnd('\')
@@ -27,7 +62,7 @@ function Test-AppFolder([string]$dir) {
   if (-not (Test-Path -LiteralPath (Join-Path $full "scripts\install.ps1"))) { return $false }
   $pkg = Join-Path $full "package.json"
   if (-not (Test-Path -LiteralPath $pkg)) { return $false }
-  return [bool]((Get-Content -LiteralPath $pkg -Raw -Encoding UTF8) -match '"name"\s*:\s*"timetable-app"')
+  return [bool]((Get-Content -LiteralPath $pkg -Raw -Encoding UTF8) -match '"name"\s*:\s*"(baggulrang|timetable-app)"')
 }
 
 # 작업 스케줄러 작업이 가리키는 프로그램 폴더(작업 폴더, 없으면 실행하는 스크립트 위치로). 없으면 $null
@@ -46,9 +81,11 @@ function Get-TaskFolder([string]$name) {
 
 # 이 PC 에 이미 설치된 프로그램 폴더(서버 작업, 없으면 자동 백업 작업이 가리키는 곳). 없으면 $null
 function Get-InstalledFolder {
-  $d = Get-TaskFolder $ServerTask
-  if (-not $d) { $d = Get-TaskFolder $BackupTask }
-  return $d
+  foreach ($t in @($ServerTask, $OldServerTask, $BackupTask, $OldBackupTask)) {
+    $d = Get-TaskFolder $t
+    if ($d) { return $d }
+  }
+  return $null
 }
 
 function Say([string]$msg, [string]$color = "White") { Write-Host $msg -ForegroundColor $color }
@@ -130,6 +167,11 @@ function Write-DesktopShortcuts {
   if ($ico) { $lnk.IconLocation = "$ico,0" }
   $lnk.Save()
   foreach ($n in $OldShortcutNames) { Remove-Item -LiteralPath (Join-Path $desk $n) -Force -ErrorAction SilentlyContinue }
+  # 자료 폴더를 옮긴 뒤 예전 자리에 아이콘만 남았으면(예전 업데이트 프로그램이 다시 만든 것) 지운다
+  if ($DataDir -ne $OldDataDir -and (Test-Path -LiteralPath $OldDataDir)) {
+    $left = @(Get-ChildItem -LiteralPath $OldDataDir -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "icons" })
+    if (-not $left) { Remove-Item -LiteralPath $OldDataDir -Recurse -Force -ErrorAction SilentlyContinue }
+  }
   # 바탕화면 아이콘 다시 그리기
   try { & (Join-Path $env:SystemRoot "System32\ie4uinit.exe") -show } catch {}
 }
@@ -190,7 +232,7 @@ function Import-DotEnv([string]$file) {
 
 # 앱 서버 멈추기: 작업 스케줄러 작업과, 그 작업이 띄운 node 를 모두 끝낸다
 function Stop-AppServer {
-  Stop-ScheduledTask -TaskName $ServerTask -ErrorAction SilentlyContinue
+  foreach ($t in @($ServerTask, $OldServerTask)) { Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue }
   $mine = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
     $_.CommandLine -and (($_.Name -eq "node.exe" -and $_.CommandLine -like "*$RuntimeDir*") -or ($_.Name -eq "powershell.exe" -and $_.CommandLine -like "*run-server.ps1*"))
   }
@@ -201,7 +243,11 @@ function Stop-AppServer {
   }
 }
 
-function Start-AppServer { Start-ScheduledTask -TaskName $ServerTask }
+# 서버 켜기(아직 예전 이름 작업만 있는 PC 는 그것으로)
+function Start-AppServer {
+  if (Get-ScheduledTask -TaskName $ServerTask -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName $ServerTask }
+  else { Start-ScheduledTask -TaskName $OldServerTask }
+}
 
 # 앱이 열릴 때까지 기다린다(열리면 $true)
 function Wait-AppReady([int]$seconds = 120) {
@@ -330,10 +376,7 @@ function Move-DockerData($d) {
 
 # ── HTTPS(Caddy) ──
 # scripts\https.ps1 이 켠다. caddy.exe·설정·인증서는 데이터 폴더의 caddy\ 에 둔다(프로젝트 폴더를 덮어써도 그대로).
-$HttpsTask = "timetable https"
-$CaddyDir = Join-Path $DataDir "caddy"
-$CaddyExe = Join-Path $CaddyDir "caddy.exe"
-$CaddyConfig = Join-Path $CaddyDir "Caddyfile"
+# (작업 이름 $HttpsTask 와 자리 $CaddyDir · $CaddyExe · $CaddyConfig 는 이 파일 맨 위에서 정한다)
 $CaddyDownloadUrl = "https://caddyserver.com/api/download?os=windows&arch=amd64&p=github.com%2Fcaddy-dns%2Fcloudflare"
 
 # .env 를 읽어 KEY → 값 표로(창의 환경 변수는 건드리지 않음)
@@ -405,19 +448,101 @@ function Register-HttpsTask {
     -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -Priority 5
   $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
   Register-ScheduledTask -TaskName $HttpsTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-    -Description "시간표 앱 HTTPS 문지기(Caddy, 80·443 → localhost:$Port). 인증서 자동 갱신. 기록: $LogDir\caddy.log" -Force | Out-Null
+    -Description "바꿀랑 HTTPS 문지기(Caddy, 80·443 → localhost:$Port). 인증서 자동 갱신. 기록: $LogDir\caddy.log" -Force | Out-Null
 }
 
-function Test-HttpsTask { [bool](Get-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue) }
+function Test-HttpsTask { [bool](@($HttpsTask, $OldHttpsTask) | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue }) }
 
 # HTTPS 문지기 멈추기: 작업과, 그 작업이 띄운 caddy.exe·지킴이 스크립트를 끝낸다
 function Stop-HttpsProxy {
-  Stop-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue
+  foreach ($t in @($HttpsTask, $OldHttpsTask)) { Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue }
+  $dirs = @($CaddyDir, (Join-Path $OldDataDir "caddy"), (Join-Path $NewDataDir "caddy"))
   $mine = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    ($_.Name -eq "caddy.exe" -and $_.ExecutablePath -and $_.ExecutablePath -like "$CaddyDir*") -or ($_.Name -eq "powershell.exe" -and $_.CommandLine -like "*run-caddy.ps1*")
+    $exe = $_.ExecutablePath
+    ($_.Name -eq "caddy.exe" -and $exe -and ($dirs | Where-Object { $exe -like "$_*" })) -or ($_.Name -eq "powershell.exe" -and $_.CommandLine -like "*run-caddy.ps1*")
   }
   foreach ($p in $mine) { if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue } }
   Start-Sleep -Seconds 1
 }
 
-function Start-HttpsProxy { Start-ScheduledTask -TaskName $HttpsTask }
+function Start-HttpsProxy {
+  if (Get-ScheduledTask -TaskName $HttpsTask -ErrorAction SilentlyContinue) { Start-ScheduledTask -TaskName $HttpsTask }
+  else { Start-ScheduledTask -TaskName $OldHttpsTask }
+}
+
+# ── 예전 이름(timetable) → 바꿀랑 ──
+# 예전 이름으로 설치된 PC 를 옮긴다. 옮길 것이 없으면 아무것도 하지 않으므로 여러 번 불러도 된다.
+#   자료 폴더 C:\TimetableData → C:\BaggulrangData(복사가 아니라 이름만 바꿈), DB timetable.db → baggulrang.db,
+#   작업 스케줄러 'timetable …' → 'baggulrang …', 방화벽 규칙 'timetable …' → 'baggulrang …'
+# -InServer: 서버 지킴이(run-server.ps1)가 켜질 때 부른다. 그때는 서버 작업을 멈추거나 지우지 않는다
+#   (자기 자신이므로. 두 작업이 함께 켜져도 run-server.ps1 은 하나만 돈다. 예전 서버 작업은 다음 설치 · 업데이트 때 지움)
+# -Log: 진행 문구를 남기는 방법(기본은 화면)
+# 다 옮겼으면 $true. 자료 폴더나 DB 를 쓰는 중이라 못 옮겼으면 $false(그동안은 예전 자리 · 이름을 그대로 쓴다)
+function Move-OldNames([switch]$InServer, [scriptblock]$Log = { param($m) Say "  $m" Gray }) {
+  $oldTasks = @(@($OldServerTask, $OldBackupTask, $OldHttpsTask) | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue })
+  if ($InServer) { $oldTasks = @($oldTasks | Where-Object { $_ -ne $OldServerTask }) }
+  $oldRules = @(@($OldHttpFirewallRule, $OldHttpsFirewallRule) | Where-Object { Get-NetFirewallRule -DisplayName $_ -ErrorAction SilentlyContinue })
+  $moveData = (-not $CustomDataDir) -and (Test-Path -LiteralPath $OldDataDir) -and -not (Test-Path -LiteralPath $NewDataDir)
+  $oldDb = Join-Path $DataDir "timetable.db"
+  $newDb = Join-Path $DataDir "baggulrang.db"
+  $renameDb = (Test-Path -LiteralPath $oldDb) -and -not (Test-Path -LiteralPath $newDb)
+  if (-not ($oldTasks -or $oldRules -or $moveData -or $renameDb)) { return $true }
+
+  & $Log "예전 이름(timetable)을 바꿀랑 이름으로 바꿉니다."
+  $hadHttps = Test-HttpsTask
+  $serverWasUp = (-not $InServer) -and [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+  $ok = $true
+  if ($moveData -or $renameDb) {
+    # 자료 폴더의 파일을 쥐고 있는 것(HTTPS 문지기 · 자동 백업 · 서버)을 멈춘다
+    if ($hadHttps) { Stop-HttpsProxy }
+    foreach ($t in @($BackupTask, $OldBackupTask)) { Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue }
+    if (-not $InServer) { Stop-AppServer }
+  }
+  if ($moveData) {
+    for ($i = 0; $i -lt 5 -and -not (Test-Path -LiteralPath $NewDataDir); $i++) {
+      try { Rename-Item -LiteralPath $OldDataDir -NewName (Split-Path -Leaf $NewDataDir) -ErrorAction Stop } catch { Start-Sleep -Seconds 2 }
+    }
+    if (Test-Path -LiteralPath $NewDataDir) {
+      Set-DataPaths $NewDataDir
+      & $Log "자료 폴더: $OldDataDir → $NewDataDir"
+    } else {
+      $ok = $false
+      & $Log "자료 폴더를 아직 옮기지 못했습니다(쓰는 중인 파일이 있음). 그동안 $OldDataDir 를 그대로 쓰고, 다음에 다시 옮깁니다."
+    }
+  }
+  # DB 파일 이름: 서버가 쓰던 임시 파일(-wal · -shm)이 남아 있으면 함께 바꾸고, 하나라도 안 되면 되돌린다
+  $oldDb = Join-Path $DataDir "timetable.db"
+  $newDb = Join-Path $DataDir "baggulrang.db"
+  if ((Test-Path -LiteralPath $oldDb) -and -not (Test-Path -LiteralPath $newDb)) {
+    $done = @()
+    try {
+      foreach ($sfx in @("-wal", "-shm", "")) {
+        if (Test-Path -LiteralPath "$oldDb$sfx") { Rename-Item -LiteralPath "$oldDb$sfx" -NewName "baggulrang.db$sfx" -ErrorAction Stop; $done += $sfx }
+      }
+      & $Log "DB 파일: timetable.db → baggulrang.db"
+    } catch {
+      foreach ($sfx in $done) { Rename-Item -LiteralPath "$newDb$sfx" -NewName "timetable.db$sfx" -ErrorAction SilentlyContinue }
+      $ok = $false
+      & $Log "DB 파일 이름을 아직 바꾸지 못했습니다(쓰는 중). 그동안 timetable.db 를 그대로 씁니다."
+    }
+    Set-DataPaths $DataDir
+  }
+  # 방화벽 규칙: 이름만 바꾼다(이미 새 이름이 있으면 예전 것을 지움)
+  foreach ($pair in @(@($OldHttpFirewallRule, $HttpFirewallRule), @($OldHttpsFirewallRule, $HttpsFirewallRule))) {
+    $old = Get-NetFirewallRule -DisplayName $pair[0] -ErrorAction SilentlyContinue
+    if (-not $old) { continue }
+    if (Get-NetFirewallRule -DisplayName $pair[1] -ErrorAction SilentlyContinue) { $old | Remove-NetFirewallRule -ErrorAction SilentlyContinue }
+    else { $old | Set-NetFirewallRule -NewDisplayName $pair[1] -ErrorAction SilentlyContinue }
+  }
+  # 작업 스케줄러: 예전 작업을 지우고 새 이름으로 등록
+  foreach ($t in $oldTasks) {
+    Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue
+  }
+  if (-not $InServer -or -not (Get-ScheduledTask -TaskName $ServerTask -ErrorAction SilentlyContinue)) { & (Join-Path $PSScriptRoot "server-task.ps1") }
+  & (Join-Path $PSScriptRoot "backup-task.ps1")
+  if ($hadHttps) { Register-HttpsTask; Start-HttpsProxy }
+  if ($oldTasks -or $oldRules) { & $Log "작업 스케줄러 · 방화벽 규칙을 'baggulrang …' 이름으로 바꿨습니다." }
+  if ($serverWasUp) { Start-AppServer }
+  return $ok
+}

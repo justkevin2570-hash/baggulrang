@@ -1,10 +1,12 @@
 ﻿# 학교 PC 원클릭 설치(Docker 없이): 점검 → Node.js·Git 설치 → 앱 만들기 → (예전 Docker 판이면 데이터 옮기기)
 #   → 서버 등록(PC 를 켜면 저절로) → 관리자 계정 → 방화벽·절전·자동 백업·바탕화면 바로가기 → 선생님들께 안내할 주소
 # 실행: 프로젝트 폴더의 '설치.cmd' 더블클릭(관리자 권한을 묻습니다)
-# 점검만: '점검.cmd' 더블클릭(아무것도 설치하지 않고 이 PC 에서 돌아갈 수 있는지만 봅니다)
+# 먼저 이 PC 를 점검하고, 통과하면 설치할 곳을 보여 주고 '예' 를 입력해야 설치한다(아니면 점검만 하고 끝)
+# 점검만(설치는 하지 않음): powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckOnly
 # 여러 번 실행해도 됩니다. 이미 된 단계는 건너뜁니다.
 #
-# 자리: 프로그램은 C:\baggulrang(이미 설치된 PC 는 그 폴더), 데이터(DB·백업·기록)는 C:\TimetableData(동기화 폴더 밖 고정 자리)
+# 자리: 프로그램은 C:\Baggulrang(이미 설치된 PC 는 그 폴더), 데이터(DB·백업·기록)는 C:\BaggulrangData(동기화 폴더 밖 고정 자리)
+#   예전 이름(C:\TimetableData · 작업 'timetable …')으로 설치된 PC 는 설치할 때 바꿀랑 이름으로 옮긴다.
 #   받은 ZIP 을 어디에 풀든(다운로드 폴더 등) 이 폴더의 파일을 그 자리로 복사한 뒤 거기서 설치를 이어 간다.
 #   그 뒤 받은 폴더는 지워도 된다. (-From: 그렇게 복사해 온 원래 폴더. 설치가 저절로 넘긴다)
 
@@ -38,45 +40,20 @@ if (-not (Test-IsAdmin) -and -not $CheckOnly) {
   exit 0
 }
 
-# ── 설치할 자리로 옮기기 ──
-# 이미 설치된 PC 는 그 폴더, 처음이면 C:\baggulrang. 지금 폴더가 거기가 아니면 파일을 복사하고 거기서 설치를 이어 간다
-if (-not $CheckOnly) {
-  $here = [IO.Path]::GetFullPath($Root).TrimEnd('\')
-  $installed = Get-InstalledFolder
-  $target = if ($installed) { $installed } else { $DefaultRoot }
-  if ($target -ine $here) {
-    Clear-Host
-    Say "==============================================" Cyan
-    Say "  바꿀랑 (시간표 · 수업교체)  학교 PC 설치" Cyan
-    Say "==============================================" Cyan
-    # C:\baggulrang 안에 풀어 한 단계 아래 폴더(C:\baggulrang\baggulrang-master)에서 실행한 경우: 그 폴더는 다음 단계에서 지운다
-    $nested = $here.StartsWith("$target\", [StringComparison]::OrdinalIgnoreCase)
-    if ((Test-Path -LiteralPath $target) -and -not (Test-AppFolder $target)) {
-      # 알림\ 은 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램)이라 함께 두어도 된다
-      $others = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "알림" } | Where-Object { -not ($nested -and ($here -ieq $_.FullName -or $here.StartsWith("$($_.FullName)\", [StringComparison]::OrdinalIgnoreCase))) })
-      if ($others) { Stop-Install "$target 에 다른 파일이 들어 있어 설치하지 않았습니다. 그 폴더를 비우거나 이름을 바꾼 뒤 설치.cmd 를 다시 실행하세요." }
-    }
-    Say ""
-    if ($installed) { Say "이 PC 에는 $target 에 설치돼 있어 그 폴더를 새 파일로 바꿉니다(설정 · 자료는 그대로)." }
-    else { Say "프로그램을 $target 에 설치합니다." }
-    Say "  받은 폴더: $here" Gray
-    New-Item -ItemType Directory -Force $target | Out-Null
-    robocopy $here $target /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" "$here\.next" | Out-Null
-    if ($LASTEXITCODE -ge 8) { Stop-Install "$target 에 파일을 복사하지 못했습니다(robocopy $LASTEXITCODE)." }
-    # 설정(.env)은 덮어쓰지 않지만, 그 자리에 아직 없으면 가져간다(예전 Docker 판 폴더의 HTTPS 주소 등)
-    if ((Test-Path -LiteralPath (Join-Path $here ".env")) -and -not (Test-Path -LiteralPath (Join-Path $target ".env"))) { Copy-Item -LiteralPath (Join-Path $here ".env") (Join-Path $target ".env") }
-    # 받은 폴더를 지울 수 있게 그 안에 머물지 않는다
-    Set-Location $env:TEMP
-    & (Join-Path $target "scripts\install.ps1") -From $here
-    exit $LASTEXITCODE
-  }
-  # C:\baggulrang 안에 풀었던 폴더는 앱을 만들 때 함께 읽혀 문제를 일으키므로 먼저 지운다
-  if ($From -and $From.StartsWith("$here\", [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $From)) {
-    cmd /c "rd /s /q `"\\?\$From`" >nul 2>&1" | Out-Null
-    if (Test-Path -LiteralPath $From) { Stop-Install "$From 폴더를 지우지 못했습니다. 그 폴더를 열어 둔 창을 닫고 손으로 지운 뒤, $here 의 설치.cmd 를 실행하세요." }
-    $From = $null
-  }
-}
+# ── 설치할 자리 ──
+# 이미 설치된 PC 는 그 폴더, 처음이면 C:\Baggulrang. 받은 폴더(다운로드 등)에서 실행했으면 점검 · 확인을 마친 뒤 그 자리로 복사하고 거기서 이어 간다
+$here = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+$installed = Get-InstalledFolder
+$target = if ($installed) { $installed } else { $DefaultRoot }
+$nodeMajor = Node-Major
+
+# 받은 폴더에서 복사해 온 뒤(-From): C:\Baggulrang 안에 풀었던 폴더는 앱을 만들 때 함께 읽혀 문제를 일으키므로 먼저 지운다
+if ($From -and $From.StartsWith("$here\", [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $From)) {
+  cmd /c "rd /s /q `"\\?\$From`" >nul 2>&1" | Out-Null
+  if (Test-Path -LiteralPath $From) { Stop-Install "$From 폴더를 지우지 못했습니다. 그 폴더를 열어 둔 창을 닫고 손으로 지운 뒤, $here 의 설치.cmd 를 실행하세요." }
+  $From = $null
+  $resumed = $true
+} else { $resumed = [bool]$From }
 
 Clear-Host
 Say "==============================================" Cyan
@@ -84,50 +61,90 @@ Say "  바꿀랑 (시간표 · 수업교체)  학교 PC 설치" Cyan
 if ($CheckOnly) { Say "  (점검만 합니다. 아무것도 설치하지 않습니다)" Cyan }
 Say "==============================================" Cyan
 
-# ── 1. 이 PC 에서 돌아갈 수 있는지 ──
-Step "1. 이 PC 점검"
-$problems = @()
-$build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber
-if ($build -lt 17763) { $problems += "Windows 버전이 낮습니다(빌드 $build). Windows 10 1809 이상이나 Windows 11 이 필요합니다." }
-else { Say "  Windows 빌드 $build : 통과" Green }
-if (-not [Environment]::Is64BitOperatingSystem) { $problems += "64비트 Windows 가 필요합니다." }
+# 점검과 '설치할까요?' 는 처음 한 번만(받은 폴더에서 복사해 와 이어 갈 때는 건너뜀)
+if (-not $resumed) {
+  # ── 1. 이 PC 에서 돌아갈 수 있는지 ──
+  Step "1. 이 PC 점검"
+  $problems = @()
+  $build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber
+  if ($build -lt 17763) { $problems += "Windows 버전이 낮습니다(빌드 $build). Windows 10 1809 이상이나 Windows 11 이 필요합니다." }
+  else { Say "  Windows 빌드 $build : 통과" Green }
+  if (-not [Environment]::Is64BitOperatingSystem) { $problems += "64비트 Windows 가 필요합니다." }
 
-$cs = Get-CimInstance Win32_ComputerSystem
-$ramGB = [math]::Round($cs.TotalPhysicalMemory / 1GB)
-if ($ramGB -lt 2) { $problems += "메모리가 ${ramGB}GB 입니다. 2GB 이상(4GB 권장)이 필요합니다." }
-else { Say "  메모리 ${ramGB}GB : 통과" Green }
+  $cs = Get-CimInstance Win32_ComputerSystem
+  $ramGB = [math]::Round($cs.TotalPhysicalMemory / 1GB)
+  if ($ramGB -lt 2) { $problems += "메모리가 ${ramGB}GB 입니다. 2GB 이상(4GB 권장)이 필요합니다." }
+  else { Say "  메모리 ${ramGB}GB : 통과" Green }
 
-$drive = Get-PSDrive -Name ($Root.Substring(0, 1))
-$freeGB = [math]::Round($drive.Free / 1GB, 1)
-$cFreeGB = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
-if ($freeGB -lt 3) { $problems += "$($drive.Name): 드라이브 남은 공간이 ${freeGB}GB 입니다. 3GB 이상 필요합니다(앱 만들 때 쓰는 부품)." }
-else { Say "  남은 공간 ($($drive.Name):) ${freeGB}GB : 통과" Green }
-if ($cFreeGB -lt 1) { $problems += "C: 드라이브 남은 공간이 ${cFreeGB}GB 뿐입니다. 1GB 이상 비워 주세요(데이터는 $DataDir 에 둡니다)." }
+  $drive = Get-PSDrive -Name ($target.Substring(0, 1))
+  $freeGB = [math]::Round($drive.Free / 1GB, 1)
+  $cFreeGB = [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1)
+  if ($freeGB -lt 3) { $problems += "$($drive.Name): 드라이브 남은 공간이 ${freeGB}GB 입니다. 3GB 이상 필요합니다(앱 만들 때 쓰는 부품)." }
+  else { Say "  남은 공간 ($($drive.Name):) ${freeGB}GB : 통과" Green }
+  if ($cFreeGB -lt 1) { $problems += "C: 드라이브 남은 공간이 ${cFreeGB}GB 뿐입니다. 1GB 이상 비워 주세요(데이터는 $DataDir 에 둡니다)." }
 
-if (Test-SyncedPath $Root) { Say "  이 폴더는 OneDrive 같은 동기화 폴더 안에 있습니다. 프로그램은 괜찮지만, 데이터는 동기화되지 않는 $DataDir 에 둡니다." Yellow }
+  if (Test-SyncedPath $target) { Say "  설치할 폴더가 OneDrive 같은 동기화 폴더 안에 있습니다. 프로그램은 괜찮지만, 데이터는 동기화되지 않는 $DataDir 에 둡니다." Yellow }
 
-$nodeMajor = Node-Major
-if (-not (Has "winget") -and ($nodeMajor -lt 20 -or -not (Has "git"))) { $problems += "프로그램 자동 설치 도구(winget)가 없습니다. Microsoft Store 에서 '앱 설치 관리자(App Installer)'를 설치한 뒤 다시 실행하세요." }
-else { Say "  자동 설치 도구 : 통과" Green }
+  if (-not (Has "winget") -and ($nodeMajor -lt 20 -or -not (Has "git"))) { $problems += "프로그램 자동 설치 도구(winget)가 없습니다. Microsoft Store 에서 '앱 설치 관리자(App Installer)'를 설치한 뒤 다시 실행하세요." }
+  else { Say "  자동 설치 도구 : 통과" Green }
 
-try {
-  $null = Invoke-WebRequest -Uri "https://registry.npmjs.org" -UseBasicParsing -TimeoutSec 10 -Method Head
-  Say "  인터넷 연결 : 통과" Green
-} catch { $problems += "인터넷(registry.npmjs.org)에 연결되지 않습니다. 인터넷망 PC 인지 확인하세요(앱을 만들 때 부품을 받습니다. 데이터는 밖으로 보내지 않습니다)." }
+  try {
+    $null = Invoke-WebRequest -Uri "https://registry.npmjs.org" -UseBasicParsing -TimeoutSec 10 -Method Head
+    Say "  인터넷 연결 : 통과" Green
+  } catch { $problems += "인터넷(registry.npmjs.org)에 연결되지 않습니다. 인터넷망 PC 인지 확인하세요(앱을 만들 때 부품을 받습니다. 데이터는 밖으로 보내지 않습니다)." }
 
-if ($problems.Count) {
+  if ($problems.Count) {
+    Say ""
+    Say "이 PC 에서는 아직 설치할 수 없습니다:" Red
+    foreach ($p in $problems) { Say "  · $p" Red }
+    Read-Host "`nEnter를 누르면 창이 닫힙니다" | Out-Null
+    exit 1
+  }
+  if ($CheckOnly) {
+    Say ""
+    Say "이 PC 에서 설치할 수 있습니다. 설치하려면 '설치.cmd'를 더블클릭하세요." Green
+    Read-Host "`nEnter를 누르면 창이 닫힙니다" | Out-Null
+    exit 0
+  }
+
   Say ""
-  Say "이 PC 에서는 아직 설치할 수 없습니다:" Red
-  foreach ($p in $problems) { Say "  · $p" Red }
-  Read-Host "`nEnter를 누르면 창이 닫힙니다" | Out-Null
-  exit 1
+  Say "점검을 통과했습니다." Green
+  if ($installed) { Say "설치할 곳: $target  (이미 설치된 폴더를 새 버전으로 바꿉니다. 설정 · 자료는 그대로)" }
+  else { Say "설치할 곳: $target" }
+  Say "자료(DB · 백업)는 $DataDir 에 둡니다." Gray
+  $go = Read-Host "설치하려면 예 를 입력하세요(다른 것을 입력하면 점검만 하고 끝냅니다)"
+  if ($go -ne "예") {
+    Say "설치하지 않았습니다. 아무것도 바뀌지 않았습니다."
+    Read-Host "`nEnter를 누르면 창이 닫힙니다" | Out-Null
+    exit 0
+  }
+
+  # 받은 폴더에서 실행했으면 설치할 자리로 복사하고 거기서 이어 간다
+  if ($target -ine $here) {
+    # C:\Baggulrang 안에 풀어 한 단계 아래 폴더(C:\Baggulrang\baggulrang)에서 실행한 경우: 그 폴더는 이어 갈 때 지운다
+    $nested = $here.StartsWith("$target\", [StringComparison]::OrdinalIgnoreCase)
+    if ((Test-Path -LiteralPath $target) -and -not (Test-AppFolder $target)) {
+      # 알림\ 은 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램)이라 함께 두어도 된다
+      $others = @(Get-ChildItem -LiteralPath $target -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "알림" } | Where-Object { -not ($nested -and ($here -ieq $_.FullName -or $here.StartsWith("$($_.FullName)\", [StringComparison]::OrdinalIgnoreCase))) })
+      if ($others) { Stop-Install "$target 에 다른 파일이 들어 있어 설치하지 않았습니다. 그 폴더를 비우거나 이름을 바꾼 뒤 설치.cmd 를 다시 실행하세요." }
+    }
+    Step "$target 에 프로그램 복사"
+    Say "  받은 폴더: $here" Gray
+    New-Item -ItemType Directory -Force $target | Out-Null
+    robocopy $here $target /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" "$here\.next" | Out-Null
+    if ($LASTEXITCODE -ge 8) { Stop-Install "$target 에 파일을 복사하지 못했습니다(robocopy $LASTEXITCODE)." }
+    # 설정(.env)은 덮어쓰지 않지만, 그 자리에 아직 없으면 가져간다(예전 Docker 판 폴더의 HTTPS 주소 등)
+    if ((Test-Path -LiteralPath (Join-Path $here ".env")) -and -not (Test-Path -LiteralPath (Join-Path $target ".env"))) { Copy-Item -LiteralPath (Join-Path $here ".env") (Join-Path $target ".env") }
+    Say "  복사했습니다." Green
+    # 받은 폴더를 지울 수 있게 그 안에 머물지 않는다
+    Set-Location $env:TEMP
+    & (Join-Path $target "scripts\install.ps1") -From $here
+    exit $LASTEXITCODE
+  }
 }
-if ($CheckOnly) {
-  Say ""
-  Say "이 PC 에서 설치할 수 있습니다. 설치하려면 '설치.cmd'를 더블클릭하세요." Green
-  Read-Host "`nEnter를 누르면 창이 닫힙니다" | Out-Null
-  exit 0
-}
+
+# 예전 이름(timetable)으로 설치된 PC 면 바꿀랑 이름으로 옮긴다(자료 폴더 · DB · 작업 스케줄러 · 방화벽 규칙)
+$null = Move-OldNames
 
 # ── 2. Node.js·Git 설치 ──
 Step "2. 필요한 프로그램 설치"
@@ -210,8 +227,8 @@ if ($adminId) {
 
 # ── 8. 방화벽·절전·자동 백업 ──
 Step "8. 방화벽 · 절전 · 자동 백업"
-if (-not (Get-NetFirewallRule -DisplayName "timetable http" -ErrorAction SilentlyContinue)) {
-  New-NetFirewallRule -DisplayName "timetable http" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public | Out-Null
+if (-not (Get-NetFirewallRule -DisplayName $HttpFirewallRule -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -DisplayName $HttpFirewallRule -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public | Out-Null
 }
 Say "  방화벽: 교내 PC 에서 $Port 번으로 들어오게 열었습니다" Green
 powercfg /change standby-timeout-ac 0 | Out-Null

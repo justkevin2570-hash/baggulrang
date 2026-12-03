@@ -1,6 +1,8 @@
 ﻿# 앱 서버 지킴이: DB 마이그레이션 → 서버 실행. 서버가 멈추면 10초 뒤 다시 켠다.
-# Windows 작업 스케줄러 'timetable server' 가 PC 를 켤 때(로그인하지 않아도) SYSTEM 계정으로 이 스크립트를 실행한다.
-# 기록: C:\TimetableData\logs\ (server.log 서버 출력, server-error.log 오류, run-server.log 켜고 멈춘 때)
+# Windows 작업 스케줄러 'baggulrang server' 가 PC 를 켤 때(로그인하지 않아도) SYSTEM 계정으로 이 스크립트를 실행한다.
+# 기록: C:\BaggulrangData\logs\ (server.log 서버 출력, server-error.log 오류, run-server.log 켜고 멈춘 때)
+# 예전 이름(timetable)으로 설치된 PC 면 서버를 켜기 전에 자료 폴더 · DB · 작업 이름을 바꿀랑 이름으로 옮긴다(Move-OldNames).
+# 하나만 돈다: 예전 작업과 새 작업이 함께 켜져도 두 번째 것은 바로 끝난다.
 # 시험용: -TestPort 3005 -TestDataDir D:\시험 -TestRuntime runtime.new
 
 param([int]$TestPort = 0, [string]$TestDataDir = "", [string]$TestRuntime = "")
@@ -8,12 +10,27 @@ param([int]$TestPort = 0, [string]$TestDataDir = "", [string]$TestRuntime = "")
 $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "common.ps1")
 if ($TestPort) { $Port = $TestPort }
-if ($TestDataDir) { $DataDir = $TestDataDir; $DbFile = Join-Path $DataDir "timetable.db"; $LogDir = Join-Path $DataDir "logs" }
+if ($TestDataDir) { Set-DataPaths $TestDataDir }
 if ($TestRuntime) { $RuntimeDir = Join-Path $Root $TestRuntime }
+
+# 하나만 돌기(시험용으로 다른 포트에서 켤 때는 상관없음)
+if (-not $TestPort) {
+  $first = $false
+  $runMutex = New-Object System.Threading.Mutex($true, "Global\BaggulrangServer", [ref]$first)
+  if (-not $first) { exit 0 }
+}
+
+function Log([string]$m) {
+  New-Item -ItemType Directory -Force $LogDir | Out-Null
+  Add-Content -Path (Join-Path $LogDir "run-server.log") -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" -Encoding UTF8
+}
+# 예전 이름으로 설치된 PC 면 옮긴다(못 옮기면 이번에는 예전 자리 그대로 쓰고 다음에 다시)
+if (-not $TestDataDir) {
+  try { $null = Move-OldNames -InServer -Log { param($m) Log $m } } catch { Log "예전 이름 옮기기 중 문제: $($_.Exception.Message)" }
+}
 
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $runLog = Join-Path $LogDir "run-server.log"
-function Log([string]$m) { Add-Content -Path $runLog -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" -Encoding UTF8 }
 
 Import-DotEnv (Join-Path $Root ".env")
 $env:NODE_ENV = "production"

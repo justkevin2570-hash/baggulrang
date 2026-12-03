@@ -1,24 +1,26 @@
-# 바꿀랑 PC 알림 설치: C:\baggulrang\알림\(Windows 계정 이름)에 복사하고 시작 프로그램에 등록한 뒤 실행한다.
+# 바꿀랑 PC 알림 설치: C:\Baggulrang\알림\(Windows 계정 이름)에 복사하고 시작 프로그램에 등록한 뒤 실행한다.
 # 계정마다 폴더를 따로 두어 한 PC 를 여러 선생님이 써도 연결 코드가 섞이지 않는다.
-# 그 폴더에 쓸 수 없는 PC(학교 보안 설정 등)는 예전처럼 내 계정 폴더(%APPDATA%\TimetableNotify)에 둔다.
+# 그 폴더에 쓸 수 없는 PC(학교 보안 설정 등)는 내 계정 폴더(%APPDATA%\BaggulrangNotify)에 둔다.
 # 관리자 권한이 필요 없고, 이 PC의 다른 설정은 바꾸지 않는다.
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $Src = $PSScriptRoot
-$OldDir = Join-Path $env:APPDATA 'TimetableNotify'
+$UserDir = Join-Path $env:APPDATA 'BaggulrangNotify'
+# 예전 판이 깔리던 자리(옮길 때 지운다)
+$OldDirs = @((Join-Path $env:APPDATA 'TimetableNotify'), $UserDir)
 $Title = '바꿀랑 알림'
 
-# 설치할 자리: C:\baggulrang\알림\(계정 이름). 만들거나 쓸 수 없으면 %APPDATA%\TimetableNotify
+# 설치할 자리: C:\Baggulrang\알림\(계정 이름). 만들거나 쓸 수 없으면 %APPDATA%\BaggulrangNotify
 function Get-InstallDir {
-  $d = Join-Path (Join-Path "$env:SystemDrive\baggulrang" '알림') $env:USERNAME
+  $d = Join-Path (Join-Path "$env:SystemDrive\Baggulrang" '알림') $env:USERNAME
   try {
     New-Item -ItemType Directory -Force -Path $d | Out-Null
     $probe = Join-Path $d '.write-test'
     [IO.File]::WriteAllText($probe, 'ok')
     Remove-Item -LiteralPath $probe -Force
     return $d
-  } catch { return $OldDir }
+  } catch { return $UserDir }
 }
 
 try {
@@ -32,8 +34,8 @@ try {
   Start-Sleep -Milliseconds 500
 
   $Dir = Get-InstallDir
-  # 예전 자리(%APPDATA%\TimetableNotify)에 깔린 것은 지운다(새 자리로 옮김)
-  if ($Dir -ne $OldDir) { Remove-Item -LiteralPath $OldDir -Recurse -Force -ErrorAction SilentlyContinue }
+  # 예전 자리(%APPDATA%\TimetableNotify 등)에 깔린 것은 지운다(새 자리로 옮김)
+  foreach ($o in $OldDirs) { if ($o -ne $Dir) { Remove-Item -LiteralPath $o -Recurse -Force -ErrorAction SilentlyContinue } }
   New-Item -ItemType Directory -Force -Path $Dir | Out-Null
   Copy-Item (Join-Path $Src 'notify.ps1') $Dir -Force
   Copy-Item (Join-Path $Src 'config.json') $Dir -Force
