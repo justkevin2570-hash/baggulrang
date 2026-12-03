@@ -132,6 +132,7 @@ ipconfig
 | 백업 | `powershell -ExecutionPolicy Bypass -File scripts\backup.ps1` → `C:\TimetableData\backups`에 날짜 붙은 `.db` 파일(DB를 통째로 복사, 서버가 켜져 있어도 됨), 30일 지난 것은 지움 |
 | 업데이트 | `powershell -ExecutionPolicy Bypass -File scripts\update.ps1` → 백업 → 새 코드 받기 → 새 버전 만들기 → 바꿔 끼우기(안 열리면 옛 버전으로 되돌림) |
 | 되살리기 | `powershell -ExecutionPolicy Bypass -File scripts\restore.ps1` (가장 최근 백업으로. 파일을 정하려면 뒤에 경로) |
+| 지우기 | **`제거.cmd`** 더블클릭(= `scripts\uninstall.ps1`) → 서버 · 자동 백업 · HTTPS 작업, 방화벽 규칙, 바탕화면 바로가기, 설치 폴더를 지움. 자료 폴더(`C:\TimetableData`)는 물어보고 기본은 남김(`삭제` 입력 시 바탕화면에 마지막 DB 복사본을 남기고 지움). 새 ZIP의 `제거.cmd`로도 예전 설치 폴더를 찾아 지움 |
 
 **자동 백업**(작업 스케줄러 `timetable backup`) — `설치.cmd`가 등록합니다. 손으로 등록하려면 관리자 PowerShell에서:
 

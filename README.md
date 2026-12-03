@@ -37,6 +37,8 @@
 
 **업데이트**: 바탕화면 **바꿀랑 업데이트**를 더블클릭하면 백업 → 새 버전 받기 → 바꿔 끼우기를 알아서 합니다. 새 버전이 열리지 않으면 옛 버전으로 저절로 되돌리고, 자료는 건드리지 않습니다.
 
+**지우기**: 폴더의 **`제거.cmd`** 를 더블클릭합니다. 서버 · 자동 백업 · 방화벽 규칙 · 바탕화면 바로가기 · 설치 폴더를 지웁니다. 자료(`C:\TimetableData`)는 기본으로 남기고, `삭제`를 입력했을 때만 지웁니다(그때도 바탕화면에 마지막 자료 복사본을 남김). 새로 받은 ZIP을 풀어 그 안의 `제거.cmd`를 실행해도 이미 설치된 폴더(예: 예전 이름 `C:\timetable-app`)를 찾아 지웁니다. Node.js · Git은 남깁니다.
+
 **자세한 안내**
 - 그림으로 보는 관리자 안내: 받은 폴더의 `docs/admin-guide.html`을 브라우저로 여세요.
 - 손으로 설치하기, HTTPS(휴대폰 앱 설치 · 알림), 백업 · 되살리기, 문제 해결: [docs/school-install.md](docs/school-install.md)
@@ -166,6 +168,7 @@ powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만
 powershell -ExecutionPolicy Bypass -File scripts\restore.ps1         # 가장 최근 백업으로 되살리기(파일을 정하려면 뒤에 경로)
 powershell -ExecutionPolicy Bypass -File scripts\restart-server.ps1  # 서버 다시 켜기
 powershell -ExecutionPolicy Bypass -File scripts\https.ps1           # HTTPS 켜기(Caddy). 끄기는 -Off
+powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1       # 지우기(= 제거.cmd). 자료 폴더는 물어보고, 기본은 남김
 ```
 
 - 백업은 `VACUUM INTO` 로 DB 를 통째로 복사한 파일 하나라 서버가 켜져 있어도 됩니다. 9~17시 매시 자동 백업(`timetable backup`, SYSTEM)은 설치·업데이트 때 등록합니다. USB·NAS 등 다른 곳에도 복사해 두세요.

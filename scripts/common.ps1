@@ -15,6 +15,32 @@ $ServerTask = "timetable server"
 $BackupTask = "timetable backup"
 $Port = 3000
 $Url = "http://localhost:$Port"
+# 바꿀랑 프로그램 폴더가 맞는지(엉뚱한 폴더를 덮어쓰거나 지우지 않게): scripts\install.ps1 과 이름이 timetable-app 인 package.json
+function Test-AppFolder([string]$dir) {
+  if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return $false }
+  $full = [IO.Path]::GetFullPath($dir).TrimEnd('\')
+  # 드라이브 맨 위, Windows · Program Files · 사용자 폴더 · 바탕화면 자체는 프로그램 폴더로 보지 않는다
+  $never = @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:USERPROFILE, [Environment]::GetFolderPath("Desktop")) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') }
+  if ($full.Length -le 3 -or ($never -contains $full)) { return $false }
+  if (-not (Test-Path -LiteralPath (Join-Path $full "scripts\install.ps1"))) { return $false }
+  $pkg = Join-Path $full "package.json"
+  if (-not (Test-Path -LiteralPath $pkg)) { return $false }
+  return [bool]((Get-Content -LiteralPath $pkg -Raw -Encoding UTF8) -match '"name"\s*:\s*"timetable-app"')
+}
+
+# 작업 스케줄러 작업이 가리키는 프로그램 폴더(작업 폴더, 없으면 실행하는 스크립트 위치로). 없으면 $null
+function Get-TaskFolder([string]$name) {
+  $t = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+  if (-not $t) { return $null }
+  foreach ($a in $t.Actions) {
+    if ($a.WorkingDirectory -and (Test-AppFolder $a.WorkingDirectory)) { return [IO.Path]::GetFullPath($a.WorkingDirectory).TrimEnd('\') }
+    if ($a.Arguments -match '-File\s+"([^"]+)"') {
+      $d = Split-Path -Parent (Split-Path -Parent $Matches[1])
+      if (Test-AppFolder $d) { return [IO.Path]::GetFullPath($d).TrimEnd('\') }
+    }
+  }
+  return $null
+}
 
 function Say([string]$msg, [string]$color = "White") { Write-Host $msg -ForegroundColor $color }
 
