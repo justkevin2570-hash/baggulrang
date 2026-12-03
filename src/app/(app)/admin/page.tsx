@@ -1,6 +1,6 @@
 import ActionForm from "@/components/ActionForm";
 import Link from "next/link";
-import { IconAlertTriangle, IconArrowsExchange, IconCalendarEvent, IconCircleCheck, IconCloudCheck, IconCloudOff, IconListDetails, IconPlus } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowsExchange, IconCalendarEvent, IconCircleCheck, IconCloudCheck, IconCloudOff, IconListDetails } from "@tabler/icons-react";
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster, loadAbsences, untimedPeriods } from "@/lib/server/data";
 import { eq, and, inArray, isNotNull } from "drizzle-orm";
@@ -72,8 +72,7 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
     .where(and(eq(schema.users.role, "admin"), isNotNull(schema.users.teacherId)));
 
   const quick = [
-    { href: "/admin/absences", label: "복무 적기", Icon: IconPlus, primary: true },
-    { href: "/swap", label: "교체하기", Icon: IconArrowsExchange },
+    { href: "/swap", label: "교체하기", Icon: IconArrowsExchange, primary: true },
     { href: "/events", label: "행사 넣기", Icon: IconCalendarEvent },
     { href: `/changes?date=${today}`, label: "오늘 바뀐 수업", Icon: IconListDetails },
   ];

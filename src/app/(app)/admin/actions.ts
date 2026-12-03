@@ -835,6 +835,55 @@ async function deleteAbsenceRun(f: FormData): Promise<FormResult> {
   return done("지웠습니다.");
 }
 
+/**
+ * 복무 고치기: 종류·사유·교시, 그리고 하루짜리면 날짜.
+ * 여러 날을 한 번에 적은 복무는 '같이 적은 날 모두'를 고르면 종류·사유·교시를 모두에 똑같이 고친다(날짜는 그대로).
+ * 교체(신청·확정)로 생긴 기록은 그 교체 시간에 맞춰 적힌 것이라 종류·사유만 고친다.
+ */
+export async function updateAbsence(f: FormData): Promise<FormResult> {
+  return guard(() => updateAbsenceRun(f));
+}
+
+async function updateAbsenceRun(f: FormData): Promise<FormResult> {
+  await requireAdmin();
+  const back = "/admin/absences";
+  const [a] = await db.select().from(schema.absences).where(eq(schema.absences.id, num(f, "id")));
+  if (!a) fail(back, "그 복무 기록이 없습니다. 이미 지워졌을 수 있습니다.");
+  const type = str(f, "type");
+  if (!ABSENCE_TYPES.includes(type as AbsenceType)) fail(back, "복무 종류를 고르세요.");
+  const reason = str(f, "reason").slice(0, 200) || null;
+  const fromChange = (
+    await Promise.all([
+      db.select({ id: schema.changeRequests.id }).from(schema.changeRequests).where(eq(schema.changeRequests.absenceBatchId, a.batchId)).limit(1),
+      db.select({ id: schema.changeBundles.id }).from(schema.changeBundles).where(eq(schema.changeBundles.absenceBatchId, a.batchId)).limit(1),
+    ])
+  ).some((r) => r.length > 0);
+  const all = f.get("all") === "1";
+  const targets = all ? await db.select().from(schema.absences).where(and(eq(schema.absences.batchId, a.batchId), eq(schema.absences.teacherId, a.teacherId))) : [a];
+  const ids = targets.map((t) => t.id);
+  if (fromChange) {
+    await db.update(schema.absences).set({ type: type as AbsenceType, reason }).where(inArray(schema.absences.id, ids));
+  } else {
+    const [settings] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
+    const maxP = Math.max(1, ...(settings?.periodsPerDay ?? [7]));
+    const allDay = f.get("allDay") === "1";
+    const periodFrom = allDay ? 1 : Math.floor(num(f, "periodFrom"));
+    const periodTo = allDay ? maxP : Math.floor(num(f, "periodTo"));
+    if (!(periodFrom >= 1 && periodTo >= periodFrom && periodTo <= 12)) fail(back, "교시를 확인하세요(시작 교시가 끝 교시보다 늦을 수 없습니다).");
+    // 날짜는 하루만 고칠 때만 바꾼다
+    const date = !all && f.has("date") ? str(f, "date") : null;
+    if (date != null && (!isDateStr(date) || !isSchoolDay(date))) fail(back, "날짜를 확인하세요(수업하는 날, 월~금).");
+    const days = targets.map((t) => (date && t.id === a.id ? date : t.date));
+    // 같은 선생님의 같은 날 겹치는 다른 복무가 있으면 고치지 않는다
+    const others = (await db.select().from(schema.absences).where(and(eq(schema.absences.teacherId, a.teacherId), inArray(schema.absences.date, days)))).filter((x) => !ids.includes(x.id));
+    const clash = others.find((x) => x.periodFrom <= periodTo && x.periodTo >= periodFrom);
+    if (clash) fail(back, `${formatDateShort(clash.date)} ${clash.periodFrom}~${clash.periodTo}교시에 이미 ${clash.type} 기록이 있습니다. 그 기록을 먼저 고치거나 지우세요.`);
+    await db.update(schema.absences).set({ type: type as AbsenceType, reason, periodFrom, periodTo }).where(inArray(schema.absences.id, ids));
+    if (date) await db.update(schema.absences).set({ date }).where(eq(schema.absences.id, a.id));
+  }
+  revalidatePath("/", "layout");
+  return done(`복무 ${ids.length}건을 고쳤습니다.`, back);
+}
 
 /* 교체 불가 시간(겸임 등) */
 

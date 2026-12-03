@@ -55,11 +55,11 @@ export default async function SettingsHub() {
   const groups: { title: string; hint: string; cards: Card[] }[] = [
     {
       title: "수시로",
-      hint: "병가·출장 연락, 휴업일·시험, 겸임",
+      hint: "휴업일·시험, 겸임, 병가·출장 연락",
       cards: [
-        { href: "/admin/absences", title: "복무", desc: "출장·병가·연가 적기 · 지우기", Icon: IconBriefcase, tone: TONE.sky },
         { href: "/events", title: "학사 일정", desc: "휴업일·시험·행사, 요일 바꾸기", Icon: IconCalendar, tone: TONE.teal },
         { href: "/admin/blocks", title: "교체 불가 시간", desc: blocked ? `겸임 등 ${blocked}명` : "겸임 등 매주 옮기면 경고할 시간", Icon: IconLock, tone: TONE.amber },
+        { href: "/admin/absences", title: "복무", desc: "출장·병가·연가 적기 · 고치기 · 지우기", Icon: IconBriefcase, tone: TONE.sky },
       ],
     },
     {
