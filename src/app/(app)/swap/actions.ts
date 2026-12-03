@@ -11,6 +11,8 @@ import { commitChange, removeLessons } from "@/lib/server/changes";
 import { checkEventSlot, skipEventSlot } from "@/lib/server/events";
 import { ChangeBusyError, withChangeLock } from "@/lib/server/changeLock";
 import { createRequest } from "@/lib/server/requests";
+import { isPhone } from "@/lib/server/device";
+import { PC_ONLY_MESSAGE } from "@/lib/device";
 
 const date = z.string().refine(isDateStr);
 const OpSchema = z.object({
@@ -41,6 +43,8 @@ export async function submitBoard(prev: SubmitState, f: FormData): Promise<Submi
 
 async function submitBoardNow(_prev: SubmitState, f: FormData): Promise<SubmitState> {
   const user = await requireUser();
+  // 수업 교체는 PC에서만
+  if (await isPhone()) return { error: PC_ONLY_MESSAGE };
   let parsed;
   try {
     parsed = Input.parse(JSON.parse(String(f.get("draft") ?? "")));
@@ -94,6 +98,7 @@ const DeleteSchema = z.object({
 /** 관리자 '삭제': 그 날 그 교시의 고른 수업(그 날만 지움)과 행사(그 칸만 뺌) */
 export async function deleteSlotAction(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; errors: string[] }> {
   const user = await requireAdmin();
+  if (await isPhone()) return { ok: false, errors: [PC_ONLY_MESSAGE] };
   const parsed = DeleteSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, errors: ["입력이 올바르지 않습니다."] };
   const { date: d, period, lessons, eventIds, note, notify } = parsed.data;
@@ -143,6 +148,7 @@ const BlockSchema = z.object({
 /** 관리자: 교체 화면 오른쪽 클릭으로 그 선생님의 그 요일·교시를 교체 불가로 정하거나 푼다(매주, 또는 그 날만) */
 export async function setBlockAction(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   await requireAdmin();
+  if (await isPhone()) return { ok: false, error: PC_ONLY_MESSAGE };
   const parsed = BlockSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "입력이 올바르지 않습니다." };
   const { teacherId, weekday, period, label, on, date: day } = parsed.data;

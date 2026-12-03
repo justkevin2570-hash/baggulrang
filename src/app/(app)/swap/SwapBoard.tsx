@@ -50,6 +50,8 @@ import TeacherPicker from "@/components/TeacherPicker";
 import { groupTeachersByDept } from "@/lib/timetable/teacherGroups";
 import SubjectTeacherDialog from "./SubjectTeacherDialog";
 import NotifyCheck from "@/components/NotifyCheck";
+import PcOnly from "@/components/PcOnly";
+import { PHONE_MEDIA } from "@/lib/device";
 import { PLACEHOLDER_SUBJECTS, editKind, gradeSubjects, subjectDepartments } from "@/lib/timetable/subjects";
 
 export type BoardData = {
@@ -163,11 +165,11 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   const [sourceKey, setSourceKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(data.done);
   const [weeks, setWeeks] = useState<string[]>(data.chosen);
-  /** 좁은 화면(휴대폰)인지 */
-  const [narrow, setNarrow] = useState(false);
+  /** 휴대폰인지(PC 화면 요청으로 열어도 화면이 작고 손가락으로 누르면). 휴대폰에서는 교체를 하지 않는다 */
+  const [phone, setPhone] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 639px)");
-    const on = () => setNarrow(mq.matches);
+    const mq = window.matchMedia(PHONE_MEDIA);
+    const on = () => setPhone(mq.matches);
     on();
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
@@ -194,11 +196,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       }
       return !v;
     });
-  /** 휴대폰에서 보는 주(펼친 주 가운데 몇 번째): 고르고 온 수업이 있으면 그 주, 없으면 이번 주 */
-  const [mWeek, setMWeek] = useState(() => {
-    const d = data.pick?.split("@")[1] ?? data.thisWeek;
-    return Math.max(0, data.chosen.findIndex((w) => d >= w && d <= addDays(w, 6)));
-  });
   const [state, formAction] = useActionState<SubmitState, FormData>(submitBoard, {});
   const weekListRef = useRef<HTMLDivElement>(null);
   const weekPickerRef = useRef<HTMLDetailsElement>(null);
@@ -694,8 +691,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   const absenceTeachers = [...new Set(draftOps.map(([k]) => baseByKey.get(k)?.teacherId).filter((x): x is number => x != null))];
   /** 지금 무엇을 할 차례인지(위쪽 안내) */
   const step = draftOps.length ? 3 : sourceKey ? 2 : 1;
-  /** 휴대폰: 펼친 주 가운데 한 주씩만 보여 준다(표가 화면 밖으로 나가지 않게) */
-  const shownWeeks = narrow ? [data.chosen[Math.min(mWeek, data.chosen.length - 1)]] : data.chosen;
+  const shownWeeks = data.chosen;
   const kind = draftOps.length ? draftKind(base, draft) : null;
   const kindWord = kind === "cycle" ? `선생님 ${new Set(draftOps.map(([k]) => baseByKey.get(k)?.teacherId)).size}분이 돌려 바꾸기` : kind ? KIND_WORD[kind] : "";
   /** 알림을 받을 선생님 수(바뀌기 전·후 담당) */
@@ -735,18 +731,9 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     };
   };
 
-  /** 고른 수업을 옮길 수 있는 칸(휴대폰에서 표 대신 목록으로 고르기) */
-  const targets = source
-    ? [...verdicts.entries()]
-        .filter(([k, v]) => v.kind !== "blocked" && !(bySlot.get(k) ?? []).some((o) => sourceKeys.has(o.key)))
-        .map(([k, v]) => {
-          const [d, ps] = k.split("#");
-          const p = Number(ps);
-          return { d, p, kind: v.kind, partner: quietSlot(d, p) ? undefined : partnerOf(d, p)?.short };
-        })
-        .sort((a, b) => a.d.localeCompare(b.d) || a.p - b.p)
-    : [];
-  const teacherCell = (d: string, p: number) => (bySlot.get(`${d}#${p}`) ?? []).filter((o) => o.teacherId === teacherId);
+
+  // 휴대폰에서는 교체를 하지 않는다(PC에서만)
+  if (phone) return <PcOnly />;
 
   return (
     // 다른 화면과 같은 폭 안에서: 2주가 한눈에 들어오고 3주째부터는 표 안에서 옆으로 민다
@@ -1155,49 +1142,8 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       )}
 
       <div className="min-w-0 space-y-4">
-        {/* 휴대폰: 한 주씩 넘겨 보기 */}
-        {narrow && data.chosen.length > 1 && (
-          <div className="flex items-center gap-2">
-            <button type="button" className="btn min-h-11 px-3" disabled={mWeek <= 0} onClick={() => setMWeek((i) => Math.max(0, i - 1))}>
-              ‹ 앞 주
-            </button>
-            <span className="mono flex-1 text-center text-sm font-semibold">
-              {md(shownWeeks[0])}~{md(addDays(shownWeeks[0], 4))}
-            </span>
-            <button type="button" className="btn min-h-11 px-3" disabled={mWeek >= data.chosen.length - 1} onClick={() => setMWeek((i) => Math.min(data.chosen.length - 1, i + 1))}>
-              다음 주 ›
-            </button>
-          </div>
-        )}
-        {/* 휴대폰: 고른 수업을 옮길 수 있는 칸을 목록으로(다른 주에 있어도 바로 고르기) */}
-        {narrow && sourceOcc && (
-          <section aria-labelledby="targets-h" className="box p-3">
-            <h2 id="targets-h" className="text-sm font-bold">
-              {targets.length ? `바꿀 수 있는 칸 ${targets.length}곳` : "바꿀 수 있는 칸이 없습니다"}
-            </h2>
-            <p className="mb-2 text-xs text-muted">{occLabel(sourceOcc)}을(를) 골랐습니다. 아래에서 누르거나 표의 초록·노랑 칸을 누르세요. 그만두려면 고른 수업을 다시 누릅니다.</p>
-            <ul className="grid max-h-72 gap-1 overflow-y-auto">
-              {targets.slice(0, 40).map((t) => (
-                <li key={`${t.d}#${t.p}`}>
-                  <button
-                    type="button"
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-md border border-edge px-3 text-left text-sm ${t.kind === "ok" ? "bg-green-100" : "bg-yellow-100"}`}
-                    onClick={() => clickCell("teacher", t.d, t.p, teacherCell(t.d, t.p), { stopPropagation() {}, clientX: 0, clientY: 0 } as unknown as React.MouseEvent)}
-                  >
-                    <span className="mono shrink-0 font-semibold">
-                      {formatDateShort(t.d)} {t.p}교시
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{t.partner ?? "옮기기"}</span>
-                    <span className="shrink-0 text-xs">{t.kind === "ok" ? "1:1" : "여럿이"}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         <BoardGrid
           shownWeeks={shownWeeks}
-          compact={narrow}
           title={`${names.teacher(teacherId)} 선생님 시간표`}
           data={data}
           maxP={maxP}
@@ -1234,7 +1180,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         {showClass && (
         <BoardGrid
           shownWeeks={shownWeeks}
-          compact={narrow}
           title={`${names.classes([classId])} 학급 시간표`}
           data={data}
           maxP={maxP}
@@ -1280,7 +1225,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           </div>
           {draftOps.length === 0 ? (
             <p className="text-sm text-muted">
-              아직 없습니다. 위 시간표에서 바꿀 수업을 누르면 여기에 정리됩니다. 대강·자습은 수업 칸을 오른쪽 클릭(휴대폰에서는 길게 누르기)하세요.
+              아직 없습니다. 위 시간표에서 바꿀 수업을 누르면 여기에 정리됩니다. 대강·자습은 수업 칸을 오른쪽 클릭하세요.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -1442,10 +1387,8 @@ export default function SwapBoard({ data }: { data: BoardData }) {
 }
 
 function BoardGrid(props: {
-  /** 보여 줄 주(휴대폰은 한 주) */
+  /** 보여 줄 주 */
   shownWeeks: string[];
-  /** 휴대폰: 칸을 좁게 */
-  compact?: boolean;
   title: string;
   data: BoardData;
   maxP: number;
@@ -1477,36 +1420,18 @@ function BoardGrid(props: {
   owns: (o: Occurrence) => boolean;
 }) {
   const { data, verdicts, sourceKeys, toMoveKeys, draft } = props;
-  // 터치 화면(휴대폰·태블릿): 칸을 길게 누르면 오른쪽 클릭 메뉴가 열린다
-  const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({ timer: null, fired: false });
-  const endPress = () => {
-    if (press.current.timer) clearTimeout(press.current.timer);
-    press.current.timer = null;
-  };
-  const startPress = (e: React.TouchEvent, open: (ev: React.MouseEvent) => void) => {
-    endPress();
-    press.current.fired = false;
-    const { clientX, clientY } = e.touches[0];
-    press.current.timer = setTimeout(() => {
-      press.current.timer = null;
-      press.current.fired = true;
-      open({ preventDefault() {}, clientX, clientY } as unknown as React.MouseEvent);
-    }, 550);
-  };
   const weeks = props.shownWeeks;
   const dates = data.dates.filter((d) => weeks.some((w) => d >= w && d <= addDays(w, 6)));
   const weekNo = new Map(data.weeks.map((w) => [w.monday, w.no]));
   // 모든 요일 칸을 같은 너비로(내용 길이에 따라 넓어지지 않게)
-  // 휴대폰(한 주씩)에서는 다섯 날이 화면 폭에 들어가게 좁힌다
-  const compact = !!props.compact;
-  const PERIOD_W = compact ? 24 : 30;
-  const DAY_W = compact ? 62 : 94;
+  const PERIOD_W = 30;
+  const DAY_W = 94;
   const periods = Array.from({ length: props.maxP }, (_, i) => i + 1);
   return (
     <div className="card p-0">
       <div className="border-b border-line px-3 py-2 text-[15px] font-bold">{props.title}</div>
       <div className="overflow-x-auto">
-        <table className={`table-fixed border-collapse leading-tight ${compact ? "text-[12px]" : "text-[13px]"}`} style={{ width: weeks.length * (PERIOD_W + 5 * DAY_W) }}>
+        <table className={`table-fixed border-collapse leading-tight text-[13px]`} style={{ width: weeks.length * (PERIOD_W + 5 * DAY_W) }}>
           <colgroup>
             {weeks.map((w) => [<col key={`p${w}`} style={{ width: PERIOD_W }} />, ...[0, 1, 2, 3, 4].map((i) => <col key={`${w}-${i}`} style={{ width: DAY_W }} />)])}
           </colgroup>
@@ -1528,7 +1453,7 @@ function BoardGrid(props: {
                     ]
                   : []),
                 <th key={d} scope="col" className={`border-b border-l border-b-edge print:border-b-ink px-1.5 py-1.5 text-center font-semibold ${i % 5 === 0 ? "border-l-ink" : "border-l-line"} ${d === data.now.date ? "bg-ink text-white" : "bg-paper"}`}>
-                  {DAYS[i % 5]}<span className={`mono font-normal ${compact ? "block text-xs" : "ml-2"}`}>{md(d)}</span>
+                  {DAYS[i % 5]}<span className="mono ml-2 font-normal">{md(d)}</span>
                   <DayPlanMark date={d} className="block text-xs leading-tight font-semibold" />
                 </th>,
               ])}
@@ -1592,17 +1517,8 @@ function BoardGrid(props: {
                     <td
                       key={d}
                       title={title || undefined}
-                      onClick={(e) => {
-                        // 길게 눌러 메뉴를 연 직후의 누름은 무시
-                        if (press.current.fired) return void (press.current.fired = false);
-                        props.onCell(d, p, occs, e);
-                      }}
+                      onClick={(e) => props.onCell(d, p, occs, e)}
                       onContextMenu={(e) => props.onMenu(e, occs, d, p, evs)}
-                      onTouchStart={(e) => startPress(e, (ev) => props.onMenu(ev, occs, d, p, evs))}
-                      onTouchEnd={endPress}
-                      onTouchMove={endPress}
-                      onTouchCancel={endPress}
-                      style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
                       className={`relative h-14 overflow-hidden border-b border-l border-line px-1.5 py-1 text-center align-middle ${i % 5 === 0 ? "border-l-ink" : ""} ${dim ? "cursor-not-allowed text-[#8a8a84]" : "cursor-pointer"} border-b-line ${bg} ${past ? "opacity-85" : ""} ${isSource ? "outline-3 -outline-offset-2 outline-ink" : ""} ${mustMove ? "outline-2 -outline-offset-2 outline-red-600" : ""} ${changed ? "text-red-800" : ""} ${hovered ? `outline-3 -outline-offset-2 outline-blue-600 ${isSource ? "" : "bg-blue-100"}` : ""} ${targetNums.length && !hovered ? "outline-2 outline-dashed -outline-offset-2 outline-blue-600 bg-blue-50" : ""} ${evs.length ? "pt-[17px]" : ""}`}
                     >
                       {/* 행사 띠: 칸 맨 위에 떠 있게(수업과 함께 적힘) */}

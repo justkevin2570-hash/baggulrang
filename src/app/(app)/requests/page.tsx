@@ -15,6 +15,8 @@ import { cancel, decide, publish, publishOne, withdraw } from "./actions";
 import History from "./History";
 import RequestDetail from "@/components/RequestDetail";
 import { requestViews, type RequestView } from "@/lib/server/requestView";
+import { isPhone } from "@/lib/server/device";
+import { PC_ONLY_MESSAGE } from "@/lib/device";
 
 /** 탭 제목도 메뉴 이름과 같게: 관리자는 신청함, 교사는 신청 내역 */
 export async function generateMetadata() {
@@ -64,13 +66,19 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         .limit(NEWS);
   if (!history) await db.update(N).set({ readAt: new Date() }).where(and(eq(N.userId, user.id), isNull(N.readAt)));
 
+  const phone = await isPhone();
   const head = (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <h1 className="h1">{isAdmin ? "신청" : "신청 내역"}</h1>
-        <Link href="/swap" className="btn-primary min-h-11">
-          {isAdmin ? "시간표 바꾸기" : "새 교체 신청"}
-        </Link>
+        {/* 수업 교체는 PC에서만 */}
+        {phone ? (
+          <span className="text-sm text-muted">{PC_ONLY_MESSAGE}</span>
+        ) : (
+          <Link href="/swap" className="btn-primary min-h-11">
+            {isAdmin ? "시간표 바꾸기" : "새 교체 신청"}
+          </Link>
+        )}
       </div>
       {!isAdmin && (
       <nav aria-label="보기" className="flex w-fit overflow-hidden rounded-md border border-edge bg-white">

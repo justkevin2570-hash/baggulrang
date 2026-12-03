@@ -7,6 +7,8 @@ import { MAX_BOARD_WEEKS } from "@/lib/timetable/board";
 import { ABSENCE_TYPES } from "@/db/schema";
 import SwapBoard, { type BoardData } from "./SwapBoard";
 import ViewSwitch from "@/components/ViewSwitch";
+import PcOnly from "@/components/PcOnly";
+import { isPhone } from "@/lib/server/device";
 
 export const metadata = { title: "교체" };
 
@@ -22,6 +24,8 @@ function termWeeks(termStart: string | null, termEnd: string | null, today: stri
 
 export default async function SwapPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
+  // 수업 교체는 PC에서만: 휴대폰이면 안내만(무거운 자료도 읽지 않는다)
+  if (await isPhone()) return <PcOnly />;
   const sp = await searchParams;
   const m = await getMaster();
   const today = todayKST();

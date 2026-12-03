@@ -20,6 +20,8 @@ import LessonChip, { BlockTag, Legend, type ChipTone } from "@/components/Lesson
 import SetFrame, { setLetter } from "@/components/SetFrame";
 import WeekNav from "@/components/WeekNav";
 import ViewSwitch from "@/components/ViewSwitch";
+import { isPhone } from "@/lib/server/device";
+import { PC_ONLY_MESSAGE } from "@/lib/device";
 import EventBand from "@/components/EventBand";
 import NewsBand from "@/components/NewsBand";
 import TimetablePicker from "./TimetablePicker";
@@ -29,7 +31,9 @@ export const metadata = { title: "시간표" };
 type View = "teacher" | "class";
 
 /** 눌러서 교체 화면으로 갈 수 있는 수업인가: 관리자는 모든 수업, 교사는 본인 수업. 지난·자습·결강·신청 중 수업은 제외(이미 바뀐 수업도 다시 바꿀 수 있다) */
-function swapHref(o: Occurrence, user: SessionUser, now: { date: string; period: number }, pending: Set<string>): string | undefined {
+function swapHref(o: Occurrence, user: SessionUser, now: { date: string; period: number }, pending: Set<string>, phone: boolean): string | undefined {
+  // 수업 교체는 PC에서만(휴대폰에서는 시간표를 보기만)
+  if (phone) return undefined;
   if (user.role !== "admin" && o.teacherId !== user.teacherId) return undefined;
   if (o.status !== "normal" || o.eventOff || pending.has(o.key)) return undefined;
   if (o.date < now.date || (o.date === now.date && o.period < now.period)) return undefined;
@@ -37,9 +41,10 @@ function swapHref(o: Occurrence, user: SessionUser, now: { date: string; period:
 }
 
 /** 내 수업(관리자는 모든 수업)인데 누를 수 없을 때 그 까닭: 누르면 잠깐 보여 준다 */
-function swapWhy(o: Occurrence, user: SessionUser, now: { date: string; period: number }, pending: Set<string>): string | undefined {
+function swapWhy(o: Occurrence, user: SessionUser, now: { date: string; period: number }, pending: Set<string>, phone: boolean): string | undefined {
   if (user.role !== "admin" && o.teacherId !== user.teacherId) return undefined;
-  if (swapHref(o, user, now, pending)) return undefined;
+  if (swapHref(o, user, now, pending, phone)) return undefined;
+  if (phone && swapHref(o, user, now, pending, false)) return PC_ONLY_MESSAGE;
   if (o.date < now.date || (o.date === now.date && o.period < now.period)) return "지난 수업은 바꿀 수 없습니다";
   if (pending.has(o.key)) return "신청 중인 수업입니다(신청 내역에서 확인)";
   if (o.eventOff) return "행사로 수업이 없는 시간입니다";
@@ -49,6 +54,7 @@ function swapWhy(o: Occurrence, user: SessionUser, now: { date: string; period: 
 
 export default async function TimetablePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
+  const phone = await isPhone();
   const sp = await searchParams;
   // 주소의 날짜가 잘못됐으면 오늘로
   const date = isDateStr(sp.date) ? sp.date : nextSchoolDay(todayKST());
@@ -88,7 +94,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   const title = view === "teacher" ? `${m.names.teacher(id)} 선생님` : `${m.names.classes([id])} 학급`;
   const thisWeek = weekStart(date);
   const nowPeriod = w.dates.includes(today) ? ongoingPeriod(m.periods) : null;
-  const canSwapAny = occs.some((o) => swapHref(o, user, now, pending));
+  const canSwapAny = occs.some((o) => swapHref(o, user, now, pending, phone));
   const day = w.dates.includes(date) ? date : w.dates[0];
   const q = (d: string) => ({ query: { view, id: idParam, date: d } });
 
@@ -143,12 +149,12 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                   extra={[g.set ? `${g.set} ${isFixedSet(o) ? "세트수업" : "코티칭"}` : null, changesShown && o.moved ? `원래 ${formatDateShort(o.origDate)} ${o.origPeriod}교시` : null, o.substituted ? `원래 ${m.names.teacher(o.origTeacherId)} 선생님` : null]
                     .filter(Boolean)
                     .join(" · ")}
-                  href={swapHref(o, user, now, pending)}
-                  why={swapWhy(o, user, now, pending)}
+                  href={swapHref(o, user, now, pending, phone)}
+                  why={swapWhy(o, user, now, pending, phone)}
                 />
               ));
               // 코티칭(한 반을 여러 선생님이 함께): 묶음 틀 없이 네모 "코" 표시. 학급 시간표에서는 한 칸으로 합친다
-              if (g.set && !isFixedSet(g.items[0])) return view === "class" ? coChip(m, g.set, g.items, toneOf(g.items[0], w.vacantKeys, changesShown), swapHref(g.items[0], user, now, pending)) : chips;
+              if (g.set && !isFixedSet(g.items[0])) return view === "class" ? coChip(m, g.set, g.items, toneOf(g.items[0], w.vacantKeys, changesShown), swapHref(g.items[0], user, now, pending, phone)) : chips;
               // 선생님 시간표의 세트수업은 본인 반·과목이 분명하니 일반 수업처럼(묶음 틀 없이)
               return g.set && !(view === "teacher" && isFixedSet(g.items[0])) ? (
                 <SetFrame key={`set-${g.set}`} name={g.set} fixed={isFixedSet(g.items[0])} collapsed={view === "class" && isFixedSet(g.items[0])} info={describeSet(setMembersOf(w.occs, g.items[0]), m.names)}>
@@ -167,7 +173,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
-      {user.role === "admin" && <ViewSwitch current="view" teacherId={view === "teacher" ? id : null} classId={view === "class" ? id : null} />}
+      {user.role === "admin" && !phone && <ViewSwitch current="view" teacherId={view === "teacher" ? id : null} classId={view === "class" ? id : null} />}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line pb-3">
         {/* 휴대폰에서는 표가 화면 위쪽에서 시작하도록 제목을 한 줄로 줄인다 */}
         <div className="flex w-full items-baseline gap-2 sm:block sm:w-auto">
@@ -317,6 +323,7 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
   const d = { ...d0, absences: visibleAbsences(d0.absences, user, d0.m.settings.showAbsenceType) };
   const { m } = d;
   const now = currentNow(m.periods);
+  const phone = await isPhone();
   // 그날 교시 수보다 늦은 시간에 옮겨 온 수업(예외 수업)이 있으면 그 교시까지
   const n = Math.max(m.engineSettings.periodsPerDay[lessonWeekday(date) - 1] ?? 0, ...d.occs.map((o) => o.period));
   const periods = Array.from({ length: n }, (_, i) => i + 1);
@@ -328,11 +335,11 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
   // 교체 표시: 관리자는 모든 줄, 선생님은 내 줄(전체 선생님 보기)에서만
   const shownFor = (o: Occurrence) => (view === "teacher" ? showsChanges(user, "teacher", o.teacherId ?? -1) : showsChanges(user, "class", 0));
   const tones = new Set<ChipTone>(d.occs.filter((o) => !o.eventOff).map((o) => toneOf(o, d.vacantKeys, shownFor(o))));
-  const canSwapAny = d.occs.some((o) => swapHref(o, user, now, pending));
+  const canSwapAny = d.occs.some((o) => swapHref(o, user, now, pending, phone));
 
   return (
     <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: Math.max(820, 128 + n * 170) }}>
-      {user.role === "admin" && <ViewSwitch current="view" />}
+      {user.role === "admin" && !phone && <ViewSwitch current="view" />}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line pb-3">
         <div>
           <p className="eyebrow text-[12px]">전체 시간표 · {formatDateShort(date)}<DayPlanMark date={date} className="ml-2 font-semibold" /></p>
@@ -421,11 +428,11 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
                               badge={g.set && !isFixedSet(o) ? "코" : view === "teacher" && g.set && isFixedSet(o) ? setLetter(g.set) : undefined}
                               badgeSquare={!!g.set && !isFixedSet(o)}
                               sub={view === "teacher" ? subjectLabel(m, o) : m.names.teacher(o.teacherId)}
-                              href={swapHref(o, user, now, pending)}
-                              why={swapWhy(o, user, now, pending)}
+                              href={swapHref(o, user, now, pending, phone)}
+                              why={swapWhy(o, user, now, pending, phone)}
                             />
                           ));
-                          if (g.set && !isFixedSet(g.items[0])) return view === "class" ? coChip(m, g.set, g.items, toneOf(g.items[0], d.vacantKeys, rowShown), swapHref(g.items[0], user, now, pending)) : chips;
+                          if (g.set && !isFixedSet(g.items[0])) return view === "class" ? coChip(m, g.set, g.items, toneOf(g.items[0], d.vacantKeys, rowShown), swapHref(g.items[0], user, now, pending, phone)) : chips;
                           return g.set && !(view === "teacher" && isFixedSet(g.items[0])) ? (
                             <SetFrame key={`set-${g.set}`} name={g.set} fixed={isFixedSet(g.items[0])} collapsed={view === "class" && isFixedSet(g.items[0])} info={describeSet(setMembersOf(d.occs, g.items[0]), m.names)}>
                               {chips}

@@ -14,6 +14,7 @@ import { formatDateLong, formatDateShort, formatStamp, todayKST } from "@/lib/ti
 import { setAdmin } from "./actions";
 import { outsideStatus } from "@/lib/server/outsideView";
 import { decide, publish } from "../requests/actions";
+import { isPhone } from "@/lib/server/device";
 
 export const metadata = { title: "오늘" };
 
@@ -80,7 +81,8 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
     .where(and(eq(schema.users.role, "admin"), isNotNull(schema.users.teacherId)));
 
   const quick = [
-    { href: "/swap", label: "교체하기", Icon: IconArrowsExchange, primary: true },
+    // 수업 교체는 PC에서만
+    ...((await isPhone()) ? [] : [{ href: "/swap", label: "교체하기", Icon: IconArrowsExchange, primary: true }]),
     { href: "/events", label: "행사 넣기", Icon: IconCalendarEvent },
     { href: `/changes?date=${today}`, label: "오늘 바뀐 수업", Icon: IconListDetails },
   ];

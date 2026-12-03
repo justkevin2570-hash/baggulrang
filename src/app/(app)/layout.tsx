@@ -16,6 +16,7 @@ import NavLinks from "@/components/NavLinks";
 import PasswordForm from "@/components/PasswordForm";
 import { ToastProvider } from "@/components/Toast";
 import { logoutAction } from "./actions";
+import { isPhone } from "@/lib/server/device";
 
 /**
  * 관리자로 로그인한 창은 탭 제목 끝을 '바꿀랑 관리자'로 한다.
@@ -79,6 +80,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // 신청함 숫자: 관리자는 처리할 신청, 교사는 아직 안 본 소식
   // 관리자는 관리 전용 메뉴(선생님 일은 교사용 아이디로), 선생님은 그대로
+  // 수업 교체는 PC에서만: 휴대폰에서는 '교체' 메뉴를 두지 않는다
+  const phone = await isPhone();
   const links =
     user.role === "admin"
       ? [
@@ -90,7 +93,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ]
       : [
           { href: "/timetable", label: "시간표" },
-          { href: "/swap", label: "교체" },
+          ...(phone ? [] : [{ href: "/swap", label: "교체" }]),
           // 신청 내역을 열면 그 화면이 소식을 읽음으로 바꾸므로, 숫자도 바로 지운다(clearOnVisit)
           { href: "/requests", label: "신청 내역", badge: unread, clearOnVisit: true },
           ...(canManageEvents(user) ? [{ href: "/events", label: "행사" }] : []),
