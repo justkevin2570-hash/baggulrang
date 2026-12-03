@@ -36,7 +36,7 @@
 4. 관리 › **교사 · 계정**: 교과를 확인하고 선생님 계정을 한꺼번에 만들어 나눠 드립니다.
 5. 선생님들께 주소와 아이디를 안내합니다. 선생님 PC에 'PC 알림 프로그램'을 깔면 수업이 바뀔 때 화면 구석에 알려 줍니다(로그인 후 **내 계정**에서 받기).
 
-**업데이트**: 바탕화면 **바꿀랑 업데이트**를 더블클릭하면 백업 → 새 버전 받기 → 바꿔 끼우기를 알아서 합니다. 새 버전이 열리지 않으면 옛 버전으로 저절로 되돌리고, 자료는 건드리지 않습니다.
+**업데이트**: 바탕화면 **바꿀랑 업데이트**를 더블클릭하면 백업 → 새 버전 받기 → 바꿔 끼우기를 알아서 합니다. 새 버전은 GitHub이 미리 만들어 둔 것을 받아 보통 1~2분이면 끝납니다. 새 버전이 열리지 않으면 옛 버전으로 저절로 되돌리고, 자료는 건드리지 않습니다.
 
 예전 이름으로 설치된 PC(자료 폴더 `C:\TimetableData`, 작업 스케줄러 `timetable …`)는 업데이트하거나 다시 설치할 때 저절로 바꿀랑 이름(`C:\BaggulrangData`, `baggulrang …`)으로 옮겨집니다. 자료 폴더는 복사하지 않고 이름만 바꿉니다.
 
@@ -167,7 +167,7 @@ http://localhost:3000 접속. 데모 계정:
 ### 업데이트 · 백업 · 되살리기 (Windows, 프로젝트 폴더에서)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\update.ps1          # 백업 → 새 코드 → 새 실행 폴더 → 바꿔 끼우기(안 열리면 옛 것으로 되돌림)
+powershell -ExecutionPolicy Bypass -File scripts\update.ps1          # 백업 → 새 코드 → 새 실행 폴더(GitHub 이 만든 것, 안 되면 직접) → 바꿔 끼우기. -Force: 최신이어도 다시
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만(C:\BaggulrangData\backups 에 .db, 30일 지난 것은 지움)
 powershell -ExecutionPolicy Bypass -File scripts\restore.ps1         # 가장 최근 백업으로 되살리기(파일을 정하려면 뒤에 경로)
 powershell -ExecutionPolicy Bypass -File scripts\restart-server.ps1  # 서버 다시 켜기

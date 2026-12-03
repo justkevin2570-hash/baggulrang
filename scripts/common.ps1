@@ -288,6 +288,96 @@ function Build-Runtime {
   } finally { Pop-Location }
 }
 
+# ── GitHub 이 미리 만들어 둔 실행 폴더 ──
+# master 에 바뀐 것이 올라가면 GitHub(Windows)이 실행 폴더를 만들어 Releases '내려받기'에 올린다(.github/workflows/release-zip.yml).
+#   runtime.json            : 어느 커밋으로 만들었는지(commit), 확인값(sha256), 크기(size), 만든 때(built)
+#   baggulrang-runtime.zip  : 실행 폴더(runtime) 그대로
+# 업데이트·설치는 이것을 받아 확인값과 커밋이 맞을 때만 쓰고, 아니면 예전처럼 이 PC 에서 직접 만든다(Build-Runtime).
+$RepoSlug = "justkevin2570-hash/baggulrang"
+$ReleaseBase = "https://github.com/$RepoSlug/releases/download/download"
+$RuntimeZipName = "baggulrang-runtime.zip"
+
+function Enable-Tls12 { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 }
+
+# 파일 하나 받기(진행 막대를 끄지 않으면 PowerShell 5.1 은 몇 배 느려진다)
+function Save-Url([string]$url, [string]$file, [int]$timeout = 60) {
+  Enable-Tls12
+  $old = $ProgressPreference
+  $ProgressPreference = "SilentlyContinue"
+  try { Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing -TimeoutSec $timeout } finally { $ProgressPreference = $old }
+}
+
+# runtime.json 읽기. 못 읽거나 모양이 이상하면 $null
+function Get-RuntimeManifest {
+  $tmp = Join-Path $env:TEMP ("baggulrang-runtime-" + [guid]::NewGuid().ToString("N") + ".json")
+  try {
+    Save-Url "$ReleaseBase/runtime.json" $tmp 30
+    $m = Get-Content $tmp -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ("$($m.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($m.sha256)" -notmatch '^[0-9a-f]{64}$') { return $null }
+    return $m
+  } catch { return $null } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+}
+
+# 실행 폴더 이름표(BUILD.txt)에 적힌 커밋. 없으면 $null(예전 버전이 만든 실행 폴더)
+function Get-RuntimeCommit([string]$dir = $RuntimeDir) {
+  $f = Join-Path $dir "BUILD.txt"
+  if (-not (Test-Path $f)) { return $null }
+  if ((Get-Content $f -Raw -Encoding UTF8) -match 'commit:\s*([0-9a-f]{40})') { return $Matches[1] }
+  return $null
+}
+
+# 프로그램 폴더 코드의 커밋: GitHub 에 연결된 폴더는 git 으로, ZIP 으로 받은 폴더는 scripts\COMMIT.txt 로. 모르면 $null
+function Get-CodeCommit {
+  if ((Test-Path (Join-Path $Root ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $c = "$(cmd /c "git -C `"$Root`" rev-parse HEAD 2>nul")".Trim()
+    if ($LASTEXITCODE -eq 0 -and $c -match '^[0-9a-f]{40}$') { return $c }
+  }
+  $f = Join-Path $PSScriptRoot "COMMIT.txt"
+  if (Test-Path $f) { $c = (Get-Content $f -Raw).Trim(); if ($c -match '^[0-9a-f]{40}$') { return $c } }
+  return $null
+}
+
+# GitHub 이 만들어 둔 실행 폴더를 받아 runtime.new 로 푼다. 이 코드($commit)로 만든 것이고 확인값이 맞을 때만. 되면 $true
+function Install-PrebuiltRuntime($manifest, [string]$commit) {
+  if (-not $commit -or -not $manifest) { return $false }
+  if ($manifest.commit -ne $commit) { Say "  GitHub 에 만들어 둔 것은 다른 버전($("$($manifest.commit)".Substring(0, 7)))이라 쓰지 않습니다." Yellow; return $false }
+  if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { Say "  이 PC($env:PROCESSOR_ARCHITECTURE)에 맞게 미리 만든 것이 없습니다." Yellow; return $false }
+  $new = Join-Path $Root "runtime.new"
+  $tmp = Join-Path $env:TEMP ("baggulrang-runtime-" + [guid]::NewGuid().ToString("N") + ".zip")
+  try {
+    $mb = [math]::Max(1, [math]::Round([double]$manifest.size / 1MB))
+    Say "  GitHub 이 만들어 둔 새 버전 받는 중…(${mb}MB)"
+    Save-Url "$ReleaseBase/$RuntimeZipName" $tmp 900
+    # 받은 파일이 runtime.json 에 적힌 것과 같은지(중간에 끊기거나 바뀐 파일은 쓰지 않는다)
+    $hash = (Get-FileHash -Path $tmp -Algorithm SHA256).Hash.ToLower()
+    if ($hash -ne $manifest.sha256) { Say "  받은 파일의 확인값이 맞지 않아 쓰지 않습니다." Yellow; return $false }
+    if (Test-Path $new) { Remove-Item -Recurse -Force $new }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($tmp, $new)
+    if (-not (Test-Path (Join-Path $new "server.js")) -or (Get-RuntimeCommit $new) -ne $commit) {
+      Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
+      Say "  받은 새 버전이 온전하지 않아 쓰지 않습니다." Yellow
+      return $false
+    }
+    Say "  받았습니다(확인값 · 버전 맞음)." Green
+    return $true
+  } catch {
+    Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
+    Say "  GitHub 이 만들어 둔 새 버전을 받지 못했습니다: $($_.Exception.Message)" Yellow
+    return $false
+  } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+}
+
+# 실행 폴더(runtime.new) 준비: GitHub 이 만들어 둔 것을 받고(1분 안팎), 안 되면 이 PC 에서 직접 만든다(몇 분)
+function Get-Runtime([string]$commit, $manifest = $null) {
+  if ($commit) {
+    if (-not $manifest) { $manifest = Get-RuntimeManifest }
+    if (Install-PrebuiltRuntime $manifest $commit) { return }
+  }
+  Say "  이 PC 에서 직접 만듭니다(몇 분 걸립니다)." Yellow
+  Build-Runtime
+}
+
 # runtime.new 를 runtime 으로 바꿔 끼운다(서버는 멈춘 상태에서). 옛 것은 runtime.old 로 남긴다
 function Switch-Runtime {
   $new = Join-Path $Root "runtime.new"
@@ -361,6 +451,11 @@ function Move-DockerData($d) {
   Push-Location $Root
   try {
     $env:DB_FILE = $DbFile
+    # GitHub 이 만든 실행 폴더를 받아 설치했으면 옮기는 도구(tsx)가 없으니 먼저 받는다
+    if (-not (Test-Path (Join-Path $Root "node_modules\.bin\tsx.cmd"))) {
+      Say "  옮기는 도구 받는 중…(npm ci, 몇 분)"
+      cmd /c "npm ci --no-audit --no-fund --loglevel=error"
+    }
     cmd /c "npx tsx --conditions=react-server scripts/pg-to-sqlite.ts --container $($d.Db)"
     $ok = ($LASTEXITCODE -eq 0)
   } finally { Pop-Location }

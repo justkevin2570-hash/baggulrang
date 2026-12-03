@@ -1,7 +1,12 @@
-# master 에 바뀐 것이 들어갈 때마다 학교 PC 용 내려받기 ZIP(baggulrang.zip)을 만들어 Releases 에 올린다.
-# GitHub 자동 ZIP(Code › Download ZIP)은 안에 'baggulrang-master' 폴더가 한 겹 더 들어 있어,
-# 풀면 같은 이름 폴더가 두 번 나온다. 이 ZIP 은 파일을 바로 담아 풀면 바로 설치.cmd 가 보인다.
-# README 의 링크: https://github.com/justkevin2570-hash/baggulrang/releases/latest/download/baggulrang.zip
+# master 에 바뀐 것이 들어갈 때마다 Releases 의 '내려받기'(tag: download)에 학교 PC 용 파일을 올린다.
+#   baggulrang.zip          : 설치용 ZIP(저장소 파일만, 폴더 한 겹 없이). README 의 링크:
+#                             https://github.com/justkevin2570-hash/baggulrang/releases/latest/download/baggulrang.zip
+#                             GitHub 자동 ZIP(Code › Download ZIP)은 안에 'baggulrang-master' 폴더가 한 겹 더 들어 있어,
+#                             풀면 같은 이름 폴더가 두 번 나온다. 이 ZIP 은 풀면 바로 설치.cmd 가 보인다.
+#   baggulrang-runtime.zip  : Windows 에서 미리 만든 실행 폴더(runtime). 학교 PC 는 업데이트·설치 때 이것을 받아
+#                             바꿔 끼우기만 한다(npm ci · next build 를 PC 에서 하지 않음 → 몇 분 → 1분 안팎)
+#   runtime.json            : 위 실행 폴더를 만든 커밋 · 확인값(SHA-256) · 크기 · 만든 때. 학교 PC 는 커밋과 확인값이 맞을 때만 쓴다
+# 실행 폴더 만들기가 실패해도 설치용 ZIP 은 올린다(그때 학교 PC 는 예전처럼 직접 만든다).
 name: 내려받기 ZIP
 
 on:
@@ -17,21 +22,102 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  zip:
+  runtime:
+    name: 실행 폴더 만들기(Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 부품 받기
+        run: npm ci --no-audit --no-fund --loglevel=error
+
+      - name: 실행 폴더 만들기(runtime.new)
+        run: npm run build:runtime
+
+      - name: 켜지는지 확인(빈 DB 로 마이그레이션 → 서버 켜고 로그인 화면 열기)
+        shell: pwsh
+        run: |
+          $env:DB_FILE = Join-Path $env:RUNNER_TEMP "check.db"
+          $env:MIGRATIONS_DIR = Join-Path $PWD "runtime.new\drizzle"
+          $env:NODE_ENV = "production"
+          $env:PORT = "3999"
+          $env:HOSTNAME = "127.0.0.1"
+          Push-Location runtime.new
+          node scripts\migrate.cjs
+          if ($LASTEXITCODE -ne 0) { throw "마이그레이션 실패" }
+          $p = Start-Process node -ArgumentList "server.js" -PassThru -NoNewWindow
+          Pop-Location
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            try { if ((Invoke-WebRequest "http://127.0.0.1:3999/login" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { $ok = $true; break } } catch { }
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "서버가 열리지 않습니다" }
+          if ((Get-Content runtime.new\BUILD.txt -Raw) -notmatch "commit: $env:GITHUB_SHA") { throw "BUILD.txt 에 커밋이 없습니다" }
+
+      - name: ZIP · runtime.json 만들기
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Push-Location runtime.new
+          7z a -tzip -mx=7 ..\out\baggulrang-runtime.zip . | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z 실패" }
+          Pop-Location
+          $zip = Get-Item out\baggulrang-runtime.zip
+          [ordered]@{
+            commit = $env:GITHUB_SHA
+            sha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            size   = $zip.Length
+            built  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          } | ConvertTo-Json | Set-Content out\runtime.json -Encoding utf8NoBOM
+          Get-Content out\runtime.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime
+          path: out/
+          retention-days: 1
+
+  release:
+    name: Releases 에 올리기
+    needs: runtime
+    # 실행 폴더 만들기가 실패해도 설치용 ZIP 은 올린다(취소됐을 때만 건너뜀: 더 새 커밋이 뒤따라 올린다)
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: ZIP 만들기(저장소에 든 파일만, 폴더 한 겹 없이)
-        run: git archive --format=zip -o baggulrang.zip HEAD
+      - name: 설치용 ZIP 만들기(저장소에 든 파일만, 폴더 한 겹 없이. scripts/COMMIT.txt 에 커밋이 적힘)
+        run: |
+          mkdir -p out
+          git archive --format=zip -o out/baggulrang.zip HEAD
+
+      - name: 실행 폴더 가져오기
+        if: ${{ needs.runtime.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: out/
 
       - name: Releases 의 '내려받기' 에 올리기(지난 것은 바꿔 끼움)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls -la out
+          note="학교 PC 에 설치할 바꿀랑 ZIP 입니다. baggulrang.zip 을 받아서 아무 곳에나 풀고 설치.cmd 를 더블클릭하세요. baggulrang-runtime.zip · runtime.json 은 설치·업데이트가 알아서 받는 파일입니다. (만든 때: $(date -u +'%Y-%m-%d %H:%M') UTC, 커밋 ${GITHUB_SHA::7})"
+          if [ ! -f out/runtime.json ]; then note="$note (이번에는 미리 만든 실행 폴더가 없어 학교 PC 가 직접 만듭니다)"; fi
           gh release delete download --cleanup-tag --yes || true
-          gh release create download baggulrang.zip \
+          gh release create download out/* \
             --target "$GITHUB_SHA" \
             --title "바꿀랑 내려받기" \
-            --notes "학교 PC 에 설치할 바꿀랑 ZIP 입니다. 받아서 아무 곳에나 풀고 설치.cmd 를 더블클릭하세요. (만든 때: $(date -u +'%Y-%m-%d %H:%M') UTC, 커밋 ${GITHUB_SHA::7})" \
+            --notes "$note" \
             --latest

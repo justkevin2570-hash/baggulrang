@@ -174,8 +174,8 @@ if (-not (Test-Path $envFile)) {
 } else { Say "  .env : 이미 있음(그대로 씁니다)" Green }
 
 # ── 4. 앱 만들기 ──
-Step "4. 앱 만들기(처음에는 5~10분 걸립니다)"
-try { Build-Runtime } catch { Stop-Install $_.Exception.Message }
+Step "4. 앱 받기(GitHub 이 만들어 둔 것을 받습니다. 받지 못하면 이 PC 에서 직접 만들어 5~10분)"
+try { Get-Runtime (Get-CodeCommit) } catch { Stop-Install $_.Exception.Message }
 
 # ── 5. 예전 Docker 판 데이터 ──
 $docker = $null

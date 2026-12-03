@@ -12,6 +12,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 
 const root = process.cwd();
@@ -53,14 +54,19 @@ await build({
   logLevel: "warning",
 });
 
-fs.writeFileSync(
-  path.join(out, "BUILD.txt"),
-  `만든 때: ${new Date().toISOString()}\n${(() => {
-    try {
-      return fs.readFileSync(path.join(root, ".git", "HEAD"), "utf8").trim();
-    } catch {
-      return "";
-    }
-  })()}\n`,
-);
+// 이름표: 어느 커밋으로 만들었는지(업데이트가 '이미 최신인지', 'GitHub 이 만든 것이 이 코드와 맞는지' 볼 때 쓴다)
+function commitOf() {
+  if (/^[0-9a-f]{40}$/.test(process.env.GITHUB_SHA ?? "")) return process.env.GITHUB_SHA;
+  try {
+    const c = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    if (/^[0-9a-f]{40}$/.test(c)) return c;
+  } catch {}
+  // GitHub 내려받기 ZIP(git archive)에는 scripts/COMMIT.txt 에 커밋이 적혀 있다
+  try {
+    const c = fs.readFileSync(path.join(root, "scripts", "COMMIT.txt"), "utf8").trim();
+    if (/^[0-9a-f]{40}$/.test(c)) return c;
+  } catch {}
+  return "";
+}
+fs.writeFileSync(path.join(out, "BUILD.txt"), `만든 때: ${new Date().toISOString()}\ncommit: ${commitOf()}\n`);
 console.log(`실행 폴더를 만들었습니다: ${out}`);

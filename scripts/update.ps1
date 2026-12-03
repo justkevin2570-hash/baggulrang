@@ -1,4 +1,7 @@
-﻿# 업데이트: 백업 → 새 코드 받기 → 새 실행 폴더 만들기(서버는 켜 둔 채) → 서버 잠깐 멈추고 바꿔 끼우기 → 다시 켜기.
+﻿# 업데이트: 백업 → 새 코드 받기 → 새 실행 폴더 받기(서버는 켜 둔 채) → 서버 잠깐 멈추고 바꿔 끼우기 → 다시 켜기.
+# 새 실행 폴더는 GitHub 이 master 마다 미리 만들어 둔 것을 받는다(1분 안팎. 확인값·버전이 맞을 때만).
+#   방금 올라온 버전이면 GitHub 이 다 만들 때까지 기다리고(최대 15분), 그래도 없으면 이 PC 에서 직접 만든다(npm ci → next build, 몇 분).
+#   이미 최신이면 아무것도 바꾸지 않는다(그래도 다시 받으려면 -Force).
 # DB 구조 변경은 서버가 켜질 때 자동 적용된다. 새 버전이 열리지 않으면 옛 실행 폴더로 저절로 되돌린다.
 # 실행: 바탕화면 '바꿀랑 업데이트' 더블클릭(관리자 권한 창에서 '예'), 또는  powershell -ExecutionPolicy Bypass -File scripts\update.ps1
 # 새 코드를 받는 방법은 둘 중 하나(알아서 고른다):
@@ -7,15 +10,37 @@
 #     .env·설치 결과.txt·runtime 은 건드리지 않는다(DB 는 C:\BaggulrangData 라 상관없음). ZIP 을 직접 정하려면 -Zip <경로>
 # 되살리기(문제가 생겼을 때): powershell -ExecutionPolicy Bypass -File scripts\restore.ps1
 
-param([string]$Zip)
+param([string]$Zip, [switch]$Force)
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 # 다 되면 창을 저절로 닫는다(실패하면 Enter 를 기다린다)
 $global:AutoCloseWindow = $true
-Restart-AsAdmin $PSCommandPath $(if ($Zip) { @("-Zip", "`"$Zip`"") } else { @() })
+$forward = @()
+if ($Zip) { $forward += @("-Zip", "`"$Zip`"") }
+if ($Force) { $forward += "-Force" }
+Restart-AsAdmin $PSCommandPath $forward
 Set-Location $Root
 $linked = Test-Path (Join-Path $Root ".git")
+
+# GitHub 이 이 커밋의 실행 폴더를 다 만들 때까지 기다린다(방금 올라온 버전일 때만, 최대 15분). runtime.json(맞지 않으면 마지막으로 읽은 것)을 돌려준다
+function Wait-RuntimeManifest([string]$commit) {
+  $m = Get-RuntimeManifest
+  if ($m -and $m.commit -eq $commit) { return $m }
+  $t = "$(cmd /c "git log -1 --format=%ct $commit 2>nul")".Trim()
+  if ($t -notmatch '^\d+$' -or ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$t) -gt 40 * 60) { return $m }
+  Say "  방금 올라온 새 버전이라 GitHub 이 만드는 중입니다. 다 되면 받습니다(보통 5~10분, 최대 15분 기다림)…"
+  $until = (Get-Date).AddMinutes(15)
+  while ((Get-Date) -lt $until) {
+    Start-Sleep -Seconds 30
+    $n = Get-RuntimeManifest
+    if ($n) { $m = $n }
+    if ($m -and $m.commit -eq $commit) { return $m }
+    Write-Host "." -NoNewline
+  }
+  Write-Host ""
+  return $m
+}
 
 function Fail([string]$msg) { Say $msg Red; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; [Environment]::Exit(1) }
 # 예상하지 못한 오류도 창이 바로 닫히지 않게 문구를 보여 주고 기다린다
@@ -62,12 +87,23 @@ if ($linked) {
   # 보통은 이어진 새 버전이라 그대로 앞으로 감는다. 저장소 기록을 새로 정리한 뒤라 이어지지 않으면
   # 받은 새 버전으로 바꿔 끼운다(.env · 설치 결과.txt · runtime · backups 는 git 이 다루지 않아 그대로, 데이터는 C:\BaggulrangData)
   # (PowerShell 5.1 은 git 의 오류 출력을 오류로 바꿔 멈추므로 cmd 로 돌리고 결과 번호만 본다)
+  $latest = "$(cmd /c "git rev-parse origin/master 2>nul")".Trim()
+  if ($latest -notmatch '^[0-9a-f]{40}$') { Fail "받은 새 코드를 알아보지 못했습니다. 인터넷 연결을 확인하세요." }
+  # 코드도 실행 폴더도 이미 최신이면 바꿀 것이 없다(서버를 멈추지 않는다). 바로가기 주소만 지금 것으로 맞춘다
+  if (-not $Force -and $latest -eq (Get-CodeCommit) -and $latest -eq (Get-RuntimeCommit)) {
+    try { Write-DesktopShortcuts } catch { }
+    Say "이미 최신 버전입니다($($latest.Substring(0, 7))). 바꾼 것이 없습니다." Green
+    Say "5초 뒤 이 창은 저절로 닫힙니다." Gray
+    Start-Sleep -Seconds 5
+    [Environment]::Exit(0)
+  }
   cmd /c "git merge -q --ff-only origin/master >nul 2>&1"
   if ($LASTEXITCODE -ne 0) {
     Say "  저장소 기록이 새로 정리되어 새 버전으로 바꿔 끼웁니다(데이터·설정은 그대로)." Yellow
     git checkout -q -f -B master origin/master
     if ($LASTEXITCODE -ne 0) { Fail "새 코드로 바꾸지 못했습니다." }
   }
+  Say "  새 코드: $($latest.Substring(0, 7))" Green
 } else {
   # ZIP 을 임시 폴더에 풀고, 그 안의 프로젝트 폴더(scripts\install.ps1 과 package.json 이 있는 곳)를 이 폴더에 덮어쓴다
   $tmp = Join-Path $env:TEMP ("baggulrang-update-" + (Get-Date -Format "yyyyMMddHHmmss"))
@@ -85,8 +121,12 @@ if ($linked) {
   }
 }
 
-Say "▶ 새 버전 만들기(서버는 켜 둔 채)" Cyan
-try { Build-Runtime } catch { Fail "$($_.Exception.Message)`n지금 쓰던 버전은 그대로 켜져 있습니다." }
+Say "▶ 새 버전 받기(서버는 켜 둔 채)" Cyan
+$commit = Get-CodeCommit
+try {
+  $manifest = if ($linked -and $commit) { Wait-RuntimeManifest $commit } else { $null }
+  Get-Runtime $commit $manifest
+} catch { Fail "$($_.Exception.Message)`n지금 쓰던 버전은 그대로 켜져 있습니다." }
 
 Say "▶ 바꿔 끼우기(잠깐 멈춤)" Cyan
 Stop-AppServer
