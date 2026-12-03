@@ -182,7 +182,7 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
  <h2>설치: 두 번 더블클릭하고, 창 몇 개만 누르면 됩니다</h2>
  <p class="lead">처음에는 Node.js를 내려받고 앱을 만드느라 10~20분쯤 걸립니다. 재부팅은 없습니다. 중간에 멈춰도 <b>설치.cmd</b>를 다시 누르면 된 단계는 건너뜁니다.</p>
  <ol class="steps">
-  <li><div><h3>ZIP을 넉넉한 드라이브에 풉니다</h3><p>예: <code>D:\baggulrang</code>. 시간표 자료(DB·백업)는 이 폴더가 아니라 <code>C:\TimetableData</code>에 따로 둡니다(OneDrive 같은 동기화 폴더 밖). 폴더를 연 채로 다음으로.</p></div>
+  <li><div><h3>ZIP을 아무 곳에나 풉니다</h3><p>다운로드 폴더도 됩니다. 설치하면 프로그램은 <code>C:\baggulrang</code>으로 복사되어 설치되고, 받은 폴더는 그 뒤 지워도 됩니다. 시간표 자료(DB·백업)는 이 폴더가 아니라 <code>C:\TimetableData</code>에 따로 둡니다(OneDrive 같은 동기화 폴더 밖). 폴더를 연 채로 다음으로.</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>D:\baggulrang</span></div><div class="body mono" style="font-size:13px;line-height:2">▢ docs&nbsp;&nbsp;▢ scripts&nbsp;&nbsp;▢ src<br><b style="background:var(--sigsoft);padding:2px 6px">점검.cmd</b>&nbsp;&nbsp;<b style="background:var(--sigsoft);padding:2px 6px">설치.cmd</b><br>▤ package.json&nbsp;&nbsp;▤ README.md</div></div></li>
   <li><div><h3>점검.cmd 더블클릭</h3><p>이 PC에서 돌아갈 수 있는지만 봅니다. 아무것도 설치하지 않습니다. 빨간 줄이 있으면 그 안내대로 고친 뒤 다시 점검하세요.</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>점검</span></div><div class="body term">Windows 11 (빌드 26200) : <span class="ok">통과</span><br>메모리 16GB : <span class="ok">통과</span><br>남은 공간 (D:) 120GB : <span class="ok">통과</span><br>인터넷 : <span class="ok">통과</span></div></div></li>
@@ -300,7 +300,7 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
 <script>
 {
 const stops=[
- {n:"점검",s:"점검.cmd",tag:"설치 전",t:"이 PC에서 돌아갈 수 있나",b:"ZIP을 공간이 넉넉한 드라이브에 풀고 점검.cmd를 더블클릭합니다. Windows·메모리·공간·인터넷을 보고 아무것도 설치하지 않습니다.",time:"1분",a:"#install"},
+ {n:"점검",s:"점검.cmd",tag:"설치 전",t:"이 PC에서 돌아갈 수 있나",b:"ZIP을 아무 곳에나 풀고 점검.cmd를 더블클릭합니다. Windows·메모리·공간·인터넷을 보고 아무것도 설치하지 않습니다.",time:"1분",a:"#install"},
  {n:"설치",s:"설치.cmd",tag:"설치",t:"더블클릭하고 '예'",b:"Node.js·Git 설치, 앱 만들기, 서버 등록까지 자동입니다. 재부팅은 없습니다. 예전 Docker 판 자료가 있으면 옮길지 묻습니다.",time:"10~20분",a:"#install"},
  {n:"관리자",s:"아이디 정하기",tag:"설치",t:"관리자 아이디·비밀번호",b:"설치 끝 무렵 묻습니다. 직접 하는 건 이것뿐입니다. 마지막 화면의 주소를 선생님께 안내합니다.",time:"1분",a:"#install"},
  {n:"학교",s:"학교 설정",tag:"처음 준비",t:"학교 이름·학기·교시",b:"관리 › 학교 설정에서 학기 시작·끝, 요일별 교시 수, 교시 시간을 적습니다.",time:"5분",a:"#setup"},

@@ -8,7 +8,7 @@ Docker 없이 Node.js 로 실행하고, DB는 파일 하나(SQLite)입니다.
 
 ## 가장 쉬운 방법: 더블클릭 설치
 
-1. **프로젝트 폴더를 학교 PC로 옮깁니다.** [GitHub 저장소](https://github.com/justkevin2570-hash/baggulrang) 화면 › Code › **Download ZIP**(누구나 받을 수 있고 로그인 필요 없음)으로 받거나, USB로 복사합니다. 예: `C:\baggulrang`
+1. **프로젝트 폴더를 학교 PC로 옮깁니다.** [GitHub 저장소](https://github.com/justkevin2570-hash/baggulrang) 화면 › Code › **Download ZIP**(누구나 받을 수 있고 로그인 필요 없음)으로 받거나, USB로 복사합니다. 어디에 풀어도 됩니다: `설치.cmd`가 프로그램을 **`C:\baggulrang`** 으로 복사해 설치합니다(이미 설치된 PC는 그 폴더를 그대로 씀). 그 뒤 받은 폴더는 지워도 됩니다.
 2. **`점검.cmd` 더블클릭** → 이 PC에서 돌아갈 수 있는지(Windows 버전·메모리·공간·인터넷) 봅니다. 아무것도 설치하지 않습니다.
 3. **`설치.cmd` 더블클릭** → 관리자 권한 확인 창에서 '예'. 나머지는 알아서 합니다.
    - Node.js(LTS)·Git 설치(재부팅 없음, Docker 필요 없음)
@@ -37,7 +37,7 @@ Docker(PostgreSQL)로 쓰던 PC는 **'바꿀랑 업데이트'가 아니라 `설�
 
 1. 새 버전 받기
    - GitHub 연결 PC: '바꿀랑 업데이트'를 한 번 누르면 백업과 새 코드 받기까지 하고 "앱을 다시 띄우지 못했습니다"로 끝납니다. **정상입니다**(예전 앱은 그대로 켜져 있음).
-   - ZIP으로 쓰는 PC: 새 버전 ZIP을 새 폴더에 풀어 둡니다.
+   - ZIP으로 쓰는 PC: 새 버전 ZIP을 아무 곳에나 풀어 둡니다(`설치.cmd`가 `C:\baggulrang`으로 복사해 설치하고, 예전 폴더의 `.env`도 가져갑니다).
 2. 프로젝트 폴더의 **`설치.cmd`** 를 실행합니다. 앱을 만든 뒤 "예전 Docker 판 데이터를 옮길까요?"에 **예**.
    - 예전 앱을 멈추고, PostgreSQL 백업(`C:\TimetableData\backups\before-sqlite-….sql`)을 하나 남긴 뒤 표마다 옮기고 **행 수를 대조해** 보여 줍니다. 하나라도 다르면 옮기지 않고 예전 앱을 다시 켭니다.
    - 옮기고 나면 예전 컨테이너는 멈춰 두고 **지우지 않습니다**(PC를 켜도 다시 뜨지 않게만). 며칠 써 보고 문제가 없으면 Docker Desktop을 지워도 됩니다.

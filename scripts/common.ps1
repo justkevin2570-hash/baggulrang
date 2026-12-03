@@ -15,6 +15,8 @@ $ServerTask = "timetable server"
 $BackupTask = "timetable backup"
 $Port = 3000
 $Url = "http://localhost:$Port"
+# 프로그램을 두는 기본 자리. 받은 ZIP 을 어디에 풀든 설치.cmd 가 여기로 복사해 설치한다(이미 설치된 PC 는 그 폴더 그대로)
+$DefaultRoot = "C:\baggulrang"
 # 바꿀랑 프로그램 폴더가 맞는지(엉뚱한 폴더를 덮어쓰거나 지우지 않게): scripts\install.ps1 과 이름이 timetable-app 인 package.json
 function Test-AppFolder([string]$dir) {
   if (-not $dir -or -not (Test-Path -LiteralPath $dir -PathType Container)) { return $false }
@@ -40,6 +42,13 @@ function Get-TaskFolder([string]$name) {
     }
   }
   return $null
+}
+
+# 이 PC 에 이미 설치된 프로그램 폴더(서버 작업, 없으면 자동 백업 작업이 가리키는 곳). 없으면 $null
+function Get-InstalledFolder {
+  $d = Get-TaskFolder $ServerTask
+  if (-not $d) { $d = Get-TaskFolder $BackupTask }
+  return $d
 }
 
 function Say([string]$msg, [string]$color = "White") { Write-Host $msg -ForegroundColor $color }
