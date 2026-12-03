@@ -755,7 +755,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         <h1 className="h1">{data.role === "admin" ? "바꾸기" : "교체"}</h1>
         <ol aria-label="하는 순서" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted print:hidden">
           {["바꿀 수업 누르기", "옮길 칸 누르기(초록·노랑)", `아래에서 확인하고 ${isAdmin ? "확정" : "교체 신청"}`].map((t, i) => (
-            <li key={t} aria-current={step === i + 1 ? "step" : undefined} className={`rounded-full px-2.5 py-0.5 ${step === i + 1 ? "bg-ink font-medium text-white" : `border border-line ${step > i + 1 ? "line-through" : ""}`}`}>
+            <li key={t} aria-current={step === i + 1 ? "step" : undefined} className={`rounded-full px-2.5 py-0.5 ${step === i + 1 ? "bg-ink font-medium text-white" : "border border-line"}`}>
               <span className="mono">{i + 1}</span> {t}
             </li>
           ))}
