@@ -226,7 +226,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         <ol className="box overflow-hidden">
           {Array.from({ length: Math.max(m.engineSettings.periodsPerDay[w.dates.indexOf(day)] ?? 0, ...occs.filter((o) => o.date === day).map((o) => o.period)) }, (_, i) => i + 1).map((p) => {
             const c = cell(day, p);
-            const block = view === "teacher" ? blockAt(m.teacherBlocks, id, day, p) : undefined;
+            const block = view === "teacher" ? blockAt(m.allBlocks, id, day, p) : undefined;
             return (
               <li key={p} title={c.traceTip} className={`flex border-b border-line last:border-b-0 ${c.abs ? "bg-pink-50" : c.traceOnly ? "bg-red-100" : block && c.empty ? "hatch-block" : ""}`}>
                 <div className={`flex w-12 shrink-0 flex-col justify-center px-2 py-1 ${day === today && nowPeriod === p ? "bg-ink text-white" : "bg-paper"}`}>
@@ -274,7 +274,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                   if (p > (m.engineSettings.periodsPerDay[di] ?? 0) && !occs.some((o) => o.date === d && o.period === p)) return <td key={d} className="border border-line bg-faint" />;
                   const c = cell(d, p);
                   // 교체 불가 시간(겸임 등): 빈 칸이면 빗금 + 가운데 사유
-                  const block = view === "teacher" ? blockAt(m.teacherBlocks, id, d, p) : undefined;
+                  const block = view === "teacher" ? blockAt(m.allBlocks, id, d, p) : undefined;
                   return (
                     <td
                       key={d}
@@ -395,7 +395,7 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
                     // 복무는 그 선생님 수업이 있던 칸에만(공강 시간에는 적지 않음)
                     const hadLesson = here.length > 0 || d.occs.some((o) => o.origTeacherId === r.id && o.origDate === date && o.origPeriod === p);
                     const abs = view === "teacher" && hadLesson ? absenceAt(d.absences, r.id, date, p) : undefined;
-                    const block = view === "teacher" ? blockAt(m.teacherBlocks, r.id, date, p) : undefined;
+                    const block = view === "teacher" ? blockAt(m.allBlocks, r.id, date, p) : undefined;
                     const evs = eventsForCell(d.events, date, p, view === "teacher" ? [...new Set(here.flatMap((o) => o.classIds))] : [r.id], (c) => m.classById.get(c)?.grade);
                     return (
                       // 행사 띠는 칸 맨 위에 붙이고(줄 높이가 커져도 가운데로 내려오지 않게), 수업은 그 아래 가운데

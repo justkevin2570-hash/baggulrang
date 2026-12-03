@@ -65,7 +65,8 @@ export default async function SwapPage({ searchParams }: { searchParams: Promise
     pending: open.map((r) => ({ id: r.id, ops: r.ops, teacherId: r.teacherId, summary: r.summary })),
     absences: visibleAbsences(days.absences, user, m.settings.showAbsenceType),
     events: days.events,
-    teacherBlocks: m.teacherBlocks,
+    // 매주 것 + 보이는 날의 '이 날만' 것
+    teacherBlocks: [...m.teacherBlocks, ...m.dayBlocks.filter((b) => b.date && dates.includes(b.date))],
     // 없는 교시: 관리자는 언제나, 선생님은 관리 설정에서 허용했을 때만 옮길 수 있다
     settings: user.role === "admin" ? { ...m.engineSettings, allowExtraSlots: true } : m.engineSettings,
     now: currentNow(m.periods),

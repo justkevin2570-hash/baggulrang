@@ -5,19 +5,20 @@ import type { BaseLesson, Occurrence, Op } from "./types";
 
 /*
  * 교체 불가 시간. 막지는 않고, 그 시간에 걸리는 교체를 하면 경고한다(신청이면 관리자도 본다).
- *  - 선생님별: 매주 같은 요일·교시(겸임 등)
+ *  - 선생님별: 매주 같은 요일·교시(겸임 등), 또는 그 날 하루만(date 가 있는 것)
  *  - 행사: 학사 행사에 '교체 불가 시간'을 켜면 그 날짜·교시·대상 반의 수업
  */
 
-export type TeacherBlock = { teacherId: number; weekday: number; period: number; label: string | null };
+/** date 가 있으면 그 날 하루만(weekday 는 그 날의 요일), 없으면 매주 */
+export type TeacherBlock = { teacherId: number; weekday: number; period: number; label: string | null; date?: string | null };
 
 const DAYS = ["월", "화", "수", "목", "금"];
 
-/** 그 선생님의 그 날짜·교시 교체 불가 시간(요일 바꾸기를 따른다) */
+/** 그 선생님의 그 날짜·교시 교체 불가 시간: 매주 것이 먼저(요일 바꾸기를 따른다), 없으면 그 날만 것 */
 export function blockAt(blocks: TeacherBlock[] | undefined, teacherId: number | null, date: string, period: number): TeacherBlock | undefined {
   if (!blocks?.length || teacherId == null) return undefined;
   const wd = lessonWeekday(date);
-  return blocks.find((b) => b.teacherId === teacherId && b.weekday === wd && b.period === period);
+  return blocks.find((b) => !b.date && b.teacherId === teacherId && b.weekday === wd && b.period === period) ?? blocks.find((b) => b.date === date && b.teacherId === teacherId && b.period === period);
 }
 
 /** 그 날짜·교시에 그 반들을 교체 불가로 묶는 행사 */
@@ -50,7 +51,7 @@ export function blockWarnings(before: Occurrence[], ops: Op[], lessons: Map<numb
     const was = beforeByKey.get(o.key);
     const sameSpot = was && was.teacherId === o.teacherId && was.date === o.date && was.period === o.period;
     const b = sameSpot ? undefined : blockAt(ctx.blocks, o.teacherId, o.date, o.period);
-    if (b) add(`${ctx.teacherName(b.teacherId)} 선생님은 ${DAYS[b.weekday - 1]} ${b.period}교시가 교체 불가 시간${b.label ? `(${b.label})` : ""}입니다(${formatDateShort(o.date)}).`);
+    if (b) add(b.date ? `${ctx.teacherName(b.teacherId)} 선생님은 ${formatDateShort(b.date)} ${b.period}교시가 교체 불가 시간${b.label ? `(${b.label})` : ""}입니다(이 날만).` : `${ctx.teacherName(b.teacherId)} 선생님은 ${DAYS[b.weekday - 1]} ${b.period}교시가 교체 불가 시간${b.label ? `(${b.label})` : ""}입니다(${formatDateShort(o.date)}).`);
   }
   for (const op of ops) {
     const was = before.find((x) => x.lessonId === op.lessonId && x.origDate === op.date);

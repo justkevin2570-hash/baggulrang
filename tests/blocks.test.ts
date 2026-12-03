@@ -74,6 +74,19 @@ describe("교체 불가 시간 경고", () => {
     expect(blockWarnings(before, [{ lessonId: 3, date: TUE, subjectId: 99 }], byId, ctx)).toEqual([]);
   });
 
+  it("이 날만 교체 불가: 그 날에만 걸리고, 다른 주 같은 요일은 상관없다", () => {
+    const day: TeacherBlock[] = [{ teacherId: 13, weekday: 1, period: 1, label: "연수", date: MON }];
+    expect(blockAt(day, 13, MON, 1)?.label).toBe("연수");
+    expect(blockAt(day, 13, "2026-12-07", 1)).toBeUndefined();
+    expect(blockAt(day, 13, MON, 2)).toBeUndefined();
+    // 요일 바꾸기와 상관없이 그 날짜
+    setDayPlans({ [MON]: 3 });
+    expect(blockAt(day, 13, MON, 1)).toBeTruthy();
+    setDayPlans({});
+    const w = blockWarnings(before, [{ lessonId: 1, date: MON, teacherId: 13 }], byId, { ...ctx, blocks: day });
+    expect(w).toEqual([expect.stringContaining("T13 선생님은 11/30(월) 1교시가 교체 불가 시간(연수)입니다(이 날만)")]);
+  });
+
   it("교체 불가 행사 시간의 수업을 옮기거나, 그 시간으로 옮겨 넣으면 경고", () => {
     const c = { ...ctx, blocks: [], events: [exam] };
     expect(blockWarnings(before, [{ lessonId: 2, date: MON, targetPeriod: 4 }], byId, c)).toEqual([expect.stringContaining("'기말고사' 교체 불가 시간")]);

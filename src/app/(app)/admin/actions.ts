@@ -909,6 +909,18 @@ export async function saveTeacherBlocks(f: FormData): Promise<FormResult> {
   return guard(() => saveTeacherBlocksRun(f));
 }
 
+/** '이 날만' 교체 불가 하나 풀기(교체 화면 오른쪽 클릭으로 정한 것) */
+export async function deleteDayBlock(f: FormData): Promise<FormResult> {
+  return guard(async () => {
+    await requireAdmin();
+    const id = num(f, "id");
+    if (!id) fail("/admin/blocks", "지울 것을 찾을 수 없습니다.");
+    await db.delete(schema.teacherDayBlocks).where(eq(schema.teacherDayBlocks.id, id));
+    revalidatePath("/", "layout");
+    return done("이 날만 교체 불가를 풀었습니다.", "/admin/blocks");
+  });
+}
+
 async function saveTeacherBlocksRun(f: FormData): Promise<FormResult> {
   await requireAdmin();
   const back = "/admin/blocks";

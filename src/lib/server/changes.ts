@@ -119,7 +119,7 @@ export async function checkChange(
 
 /** 교체 불가 시간 경고(선생님별 교체 불가 시간·교체 불가 행사). 막지는 않는다 */
 export function blockWarningsOf(m: Master, events: SchoolEvent[], before: Occurrence[], ops: Op[]): string[] {
-  return blockWarnings(before, ops, new Map(m.lessons.map((l) => [l.id, l])), { blocks: m.teacherBlocks, events, gradeOf: (c) => m.classById.get(c)?.grade, teacherName: (id) => m.names.teacher(id) });
+  return blockWarnings(before, ops, new Map(m.lessons.map((l) => [l.id, l])), { blocks: m.allBlocks, events, gradeOf: (c) => m.classById.get(c)?.grade, teacherName: (id) => m.names.teacher(id) });
 }
 
 export type CommitResult = { ok: true; bundleId: number; summary: string } | { ok: false; errors: string[] };

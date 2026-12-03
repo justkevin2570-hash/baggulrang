@@ -2,14 +2,14 @@ import "server-only";
 import { cache } from "react";
 import { and, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { nowTimeKST, setDayPlans, todayKST } from "@/lib/timetable/dates";
+import { lessonWeekday, nowTimeKST, setDayPlans, todayKST } from "@/lib/timetable/dates";
 import type { TeacherBlock } from "@/lib/timetable/blocks";
 import { occKey, type Absence, type BaseLesson, type EngineSettings, type Names, type Override } from "@/lib/timetable/types";
 
 export type Master = Awaited<ReturnType<typeof loadMaster>>;
 
 async function loadMaster() {
-  const [teachers, classes, subjects, rooms, periods, settingsRows, lessonRows, lcRows, planRows, blockRows] = await Promise.all([
+  const [teachers, classes, subjects, rooms, periods, settingsRows, lessonRows, lcRows, planRows, blockRows, dayBlockRows] = await Promise.all([
     db.select().from(schema.teachers).orderBy(schema.teachers.department, schema.teachers.name),
     db.select().from(schema.classes).orderBy(schema.classes.grade, schema.classes.number),
     db.select().from(schema.subjects).orderBy(schema.subjects.name),
@@ -20,6 +20,7 @@ async function loadMaster() {
     db.select().from(schema.lessonClasses),
     db.select({ date: schema.dayPlans.date, weekday: schema.dayPlans.weekday }).from(schema.dayPlans),
     db.select({ teacherId: schema.teacherBlocks.teacherId, weekday: schema.teacherBlocks.weekday, period: schema.teacherBlocks.period, label: schema.teacherBlocks.label }).from(schema.teacherBlocks),
+    db.select({ teacherId: schema.teacherDayBlocks.teacherId, date: schema.teacherDayBlocks.date, period: schema.teacherDayBlocks.period, label: schema.teacherDayBlocks.label }).from(schema.teacherDayBlocks),
   ]);
   // 요일 바꾸기: 시간표 계산(lessonWeekday)이 이 목록을 쓴다
   const dayPlans = Object.fromEntries(planRows.map((r) => [r.date, r.weekday])) as Record<string, number>;
@@ -68,10 +69,12 @@ async function loadMaster() {
    * 지금 돌아가는 기본 시간표(오늘 있는 수업): 내려받기·시수에 쓴다. lessons 에는 끝난 수업·앞으로 시작할 수업도 들어 있다.
    * 오늘 수업이 하나도 없으면(학기 시작 전에 '○월 ○일부터'로 가져온 경우 등) 가장 새 시간표를 쓴다.
    */
+  /** 교체 불가 시간(그 날만). teacherBlocks 는 매주 것만, allBlocks 는 둘 다(경고·빗금에 쓴다) */
+  const dayBlocks: TeacherBlock[] = dayBlockRows.map((r) => ({ ...r, weekday: lessonWeekday(r.date) }));
   const today = todayKST();
   const onToday = lessons.filter((l) => (!l.validFrom || l.validFrom <= today) && (!l.validTo || l.validTo >= today));
   const currentLessons = onToday.length ? onToday : lessons.filter((l) => l.validTo == null);
-  return { teachers, classes, subjects, rooms, periods, settings, lessons, currentLessons, teacherById, departments, classById, subjectById, roomById, names, engineSettings, dayPlans, teacherBlocks: blockRows as TeacherBlock[] };
+  return { teachers, classes, subjects, rooms, periods, settings, lessons, currentLessons, teacherById, departments, classById, subjectById, roomById, names, engineSettings, dayPlans, teacherBlocks: blockRows as TeacherBlock[], dayBlocks, allBlocks: [...(blockRows as TeacherBlock[]), ...dayBlocks] };
 }
 
 /** 요청 1회 안에서만 캐시 */

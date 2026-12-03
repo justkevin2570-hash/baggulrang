@@ -239,7 +239,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** borrowed: 선생님 시간표 빈칸에서 연 메뉴(그 시간 고른 학급의 수업을 과목/교사 수정) */
   const [menu, setMenu] = useState<{ x: number; y: number; occs: Occurrence[]; slot?: { d: string; p: number }; evs?: SchoolEvent[]; borrowed?: boolean; view?: "teacher" | "class" } | null>(null);
   /** 관리자: 교체 불가 지정 창(사유 적기) */
-  const [blockDlg, setBlockDlg] = useState<{ teacherId: number; weekday: number; period: number; label: string; busy: boolean; error: string | null } | null>(null);
+  const [blockDlg, setBlockDlg] = useState<{ teacherId: number; weekday: number; period: number; date: string | null; label: string; busy: boolean; error: string | null } | null>(null);
   /** 관리자 '이 칸 삭제' 확인 창: 지울 수업·행사(체크 해제하면 남긴다) */
   const [delDlg, setDelDlg] = useState<{ d: string; p: number; occs: Occurrence[]; evs: SchoolEvent[]; offOccs: string[]; offEvs: number[]; note: string; notify: boolean; busy: boolean; error: string | null } | null>(null);
   /** 행사 처리 창 */
@@ -584,10 +584,10 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     setMenu(null);
     setEventDlg({ input, editId });
   }
-  /** 관리자: 교체 불가 지정·풀기(매주 그 요일·교시) */
-  async function toggleBlock(tid: number, weekday: number, period: number, label: string | null, on: boolean) {
+  /** 관리자: 교체 불가 지정·풀기(매주 그 요일·교시, date 가 있으면 그 날만) */
+  async function toggleBlock(tid: number, weekday: number, period: number, label: string | null, on: boolean, date: string | null = null) {
     setMenu(null);
-    const res = await setBlockAction({ teacherId: tid, weekday, period, label, on });
+    const res = await setBlockAction({ teacherId: tid, weekday, period, label, on, date });
     if (!res.ok) {
       if (blockDlg) setBlockDlg({ ...blockDlg, busy: false, error: res.error });
       else setNotice(res.error);
@@ -797,30 +797,42 @@ export default function SwapBoard({ data }: { data: BoardData }) {
               )}
             </div>
           ))}
-          {/* 관리자: 선생님 시간표 칸을 교체 불가로(매주 그 요일·교시) */}
+          {/* 관리자: 선생님 시간표 칸을 교체 불가로(매주 그 요일·교시, 또는 그 날만) */}
           {isAdmin && menu.view === "teacher" && menu.slot && teacherId > 0 && (() => {
-            const wd = lessonWeekday(menu.slot.d);
+            const d = menu.slot.d;
+            const wd = lessonWeekday(d);
             const p = menu.slot.p;
-            const had = data.teacherBlocks.find((b) => b.teacherId === teacherId && b.weekday === wd && b.period === p);
+            const weekly = data.teacherBlocks.find((b) => !b.date && b.teacherId === teacherId && b.weekday === wd && b.period === p);
+            const daily = data.teacherBlocks.find((b) => b.date === d && b.teacherId === teacherId && b.period === p);
             const when = `매주 ${"월화수목금"[wd - 1]} ${p}교시`;
+            const day = `${formatDateShort(d)} ${p}교시`;
+            // 사유는 그 선생님이 이미 쓰는 것을 먼저 채운다(예: 겸임)
+            const open = (date: string | null) => {
+              setMenu(null);
+              setBlockDlg({ teacherId, weekday: wd, period: p, date, label: (date ? "" : data.teacherBlocks.find((b) => !b.date && b.teacherId === teacherId && b.label)?.label) ?? "", busy: false, error: null });
+            };
+            const item = "block min-h-10 w-full px-3 text-left hover:bg-slate-100";
             return (
               <div className={menu.occs.length ? "border-t border-line" : ""}>
-                {had ? (
-                  <button type="button" className="block min-h-10 w-full px-3 text-left hover:bg-slate-100" onClick={() => toggleBlock(teacherId, wd, p, null, false)}>
-                    교체 불가 풀기 <span className="text-xs text-muted">({when}{had.label ? ` · ${had.label}` : ""})</span>
+                {weekly ? (
+                  <button type="button" className={item} onClick={() => toggleBlock(teacherId, wd, p, null, false)}>
+                    교체 불가 풀기 <span className="text-xs text-muted">({when}{weekly.label ? ` · ${weekly.label}` : ""})</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className="block min-h-10 w-full px-3 text-left hover:bg-slate-100"
-                    onClick={() => {
-                      setMenu(null);
-                      // 사유는 그 선생님이 이미 쓰는 것을 먼저 채운다(예: 겸임)
-                      setBlockDlg({ teacherId, weekday: wd, period: p, label: data.teacherBlocks.find((b) => b.teacherId === teacherId && b.label)?.label ?? "", busy: false, error: null });
-                    }}
-                  >
+                  <button type="button" className={item} onClick={() => open(null)}>
                     이 시간 교체 불가로 <span className="text-xs text-muted">({when})</span>
                   </button>
+                )}
+                {daily ? (
+                  <button type="button" className={item} onClick={() => toggleBlock(teacherId, wd, p, null, false, d)}>
+                    교체 불가 풀기 <span className="text-xs text-muted">(이 날만 · {day}{daily.label ? ` · ${daily.label}` : ""})</span>
+                  </button>
+                ) : (
+                  !weekly && (
+                    <button type="button" className={item} onClick={() => open(d)}>
+                      이 시간 교체 불가(이 날만) <span className="text-xs text-muted">({day})</span>
+                    </button>
+                  )
                 )}
               </div>
             );
@@ -869,17 +881,17 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             onSubmit={(e) => {
               e.preventDefault();
               setBlockDlg({ ...blockDlg, busy: true, error: null });
-              void toggleBlock(blockDlg.teacherId, blockDlg.weekday, blockDlg.period, blockDlg.label.trim() || null, true);
+              void toggleBlock(blockDlg.teacherId, blockDlg.weekday, blockDlg.period, blockDlg.label.trim() || null, true, blockDlg.date);
             }}
           >
-            <div className="h2">교체 불가 시간으로</div>
+            <div className="h2">{blockDlg.date ? "교체 불가 시간으로(이 날만)" : "교체 불가 시간으로"}</div>
             <p className="text-sm">
-              <b>{names.teacher(blockDlg.teacherId)}</b> 선생님 · 매주 {"월화수목금"[blockDlg.weekday - 1]}요일 {blockDlg.period}교시
+              <b>{names.teacher(blockDlg.teacherId)}</b> 선생님 · {blockDlg.date ? `${formatDateShort(blockDlg.date)} ${blockDlg.period}교시 하루만` : `매주 ${"월화수목금"[blockDlg.weekday - 1]}요일 ${blockDlg.period}교시`}
             </p>
-            <p className="text-xs text-muted">막지는 않습니다. 그 시간으로 수업을 옮기거나 대강·자습을 맡기면 경고가 나오고, 선생님 신청이면 관리자에게 &lsquo;주의&rsquo;로 보입니다. 여러 시간을 한꺼번에 정하려면 관리 › 교체 불가 시간을 쓰세요.</p>
+            <p className="text-xs text-muted">막지는 않습니다. 그 시간으로 수업을 옮기거나 대강·자습을 맡기면 경고가 나오고, 선생님 신청이면 관리자에게 &lsquo;주의&rsquo;로 보입니다. {blockDlg.date ? "다른 날에는 걸리지 않습니다." : "여러 시간을 한꺼번에 정하려면 관리 › 교체 불가 시간을 쓰세요."}</p>
             <div>
               <label className="label" htmlFor="blk-label">사유 (선택)</label>
-              <input id="blk-label" autoFocus className="input w-full" maxLength={30} placeholder="겸임" value={blockDlg.label} onChange={(e) => setBlockDlg({ ...blockDlg, label: e.target.value })} />
+              <input id="blk-label" autoFocus className="input w-full" maxLength={30} placeholder={blockDlg.date ? "연수" : "겸임"} value={blockDlg.label} onChange={(e) => setBlockDlg({ ...blockDlg, label: e.target.value })} />
             </div>
             {blockDlg.error && <p role="alert" className="text-sm font-semibold text-[#b42318]">{blockDlg.error}</p>}
             <div className="flex justify-end gap-2">

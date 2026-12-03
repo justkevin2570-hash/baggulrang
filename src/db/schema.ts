@@ -196,6 +196,23 @@ export const teacherBlocks = sqliteTable(
   (t) => [uniqueIndex("teacher_blocks_slot").on(t.teacherId, t.weekday, t.period)],
 );
 
+/** 선생님별 교체 불가 시간(그 날 하루만). 매주 반복(teacher_blocks)과 같이 경고만 한다 */
+export const teacherDayBlocks = sqliteTable(
+  "teacher_day_blocks",
+  {
+    id: id("id"),
+    teacherId: integer("teacher_id")
+      .notNull()
+      .references(() => teachers.id, { onDelete: "cascade" }),
+    /** YYYY-MM-DD */
+    date: text("date").notNull(),
+    period: integer("period").notNull(),
+    /** 사유(예: 연수) */
+    label: varchar("label", { length: 30 }),
+  },
+  (t) => [uniqueIndex("teacher_day_blocks_slot").on(t.teacherId, t.date, t.period)],
+);
+
 /** 복무 한 건 = 하루 단위. 여러 날짜 복무는 같은 batchId로 여러 행을 만든다. */
 export const absences = sqliteTable(
   "absences",

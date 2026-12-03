@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { isDateStr } from "@/lib/timetable/dates";
+import { formatDateShort, isDateStr } from "@/lib/timetable/dates";
 import { requireAdmin, requireUser, safeBack } from "@/lib/server/auth";
 import { commitChange, removeLessons } from "@/lib/server/changes";
 import { checkEventSlot, skipEventSlot } from "@/lib/server/events";
@@ -136,16 +136,30 @@ const BlockSchema = z.object({
   period: z.number().int().min(1).max(12),
   label: z.string().trim().max(30).nullable(),
   on: z.boolean(),
+  /** 있으면 그 날 하루만, 없으면 매주 */
+  date: date.nullish(),
 });
 
-/** 관리자: 교체 화면 오른쪽 클릭으로 그 선생님의 그 요일·교시를 교체 불가로 정하거나 푼다(매주) */
+/** 관리자: 교체 화면 오른쪽 클릭으로 그 선생님의 그 요일·교시를 교체 불가로 정하거나 푼다(매주, 또는 그 날만) */
 export async function setBlockAction(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   await requireAdmin();
   const parsed = BlockSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "입력이 올바르지 않습니다." };
-  const { teacherId, weekday, period, label, on } = parsed.data;
+  const { teacherId, weekday, period, label, on, date: day } = parsed.data;
   const [t] = await db.select({ name: schema.teachers.name }).from(schema.teachers).where(eq(schema.teachers.id, teacherId));
   if (!t) return { ok: false, error: "선생님을 찾을 수 없습니다." };
+  if (day) {
+    const where = and(eq(schema.teacherDayBlocks.teacherId, teacherId), eq(schema.teacherDayBlocks.date, day), eq(schema.teacherDayBlocks.period, period));
+    const slot = `${formatDateShort(day)} ${period}교시(이 날만)`;
+    if (on) {
+      await db
+        .insert(schema.teacherDayBlocks)
+        .values({ teacherId, date: day, period, label: label || null })
+        .onConflictDoUpdate({ target: [schema.teacherDayBlocks.teacherId, schema.teacherDayBlocks.date, schema.teacherDayBlocks.period], set: { label: label || null } });
+    } else await db.delete(schema.teacherDayBlocks).where(where);
+    revalidatePath("/", "layout");
+    return { ok: true, message: on ? `${t.name} 선생님 ${slot}를 교체 불가 시간${label ? `(${label})` : ""}으로 정했습니다. 바꿀 수는 있지만 경고가 나옵니다.` : `${t.name} 선생님 ${slot} 교체 불가를 풀었습니다.` };
+  }
   const where = and(eq(schema.teacherBlocks.teacherId, teacherId), eq(schema.teacherBlocks.weekday, weekday), eq(schema.teacherBlocks.period, period));
   const slot = `매주 ${"월화수목금"[weekday - 1]}요일 ${period}교시`;
   if (on) {
