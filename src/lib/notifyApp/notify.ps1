@@ -10,6 +10,9 @@ $ErrorActionPreference = 'Stop'
 $Version = 3
 # 설치된 자리(이 파일이 있는 폴더): C:\Baggulrang\알림\(계정 이름), 또는 쓸 수 없는 PC 는 %APPDATA%\BaggulrangNotify
 $Dir = $PSScriptRoot
+# 작업 폴더를 설치한 자리로: 내려받아 푼 폴더에서 실행되면 그 폴더가 '사용 중'으로 잡혀 지울 수 없다
+[Environment]::CurrentDirectory = $Dir
+Set-Location -LiteralPath $Dir
 $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $Dir 'config.json') | ConvertFrom-Json
 $Server = ([string]$cfg.server).TrimEnd('/')
 $StartPage = if ($cfg.home) { [string]$cfg.home } else { '/requests' }

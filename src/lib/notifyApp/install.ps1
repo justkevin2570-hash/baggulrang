@@ -55,11 +55,13 @@ try {
   $lnk.TargetPath = $ps
   $lnk.Arguments = $argLine
   $lnk.WindowStyle = 7
+  $lnk.WorkingDirectory = $Dir
   $lnk.Description = '바꿀랑 교체 알림(작업 표시줄 트레이)'
   if (Test-Path "$Dir\tray-on.ico") { $lnk.IconLocation = "$Dir\tray-on.ico,0" }
   $lnk.Save()
 
-  Start-Process -FilePath $ps -ArgumentList $argLine -WindowStyle Hidden
+  # 작업 폴더를 설치한 자리로 둔다(내려받아 푼 폴더가 '사용 중'으로 잡혀 지워지지 않는 일이 없게)
+  Start-Process -FilePath $ps -ArgumentList $argLine -WindowStyle Hidden -WorkingDirectory $Dir
   [System.Windows.Forms.MessageBox]::Show("설치했습니다.`n`n작업 표시줄 오른쪽(시계 옆)에 코랄색 바꿀랑 아이콘(화살표 세 개가 도는 모양)이 생깁니다. 안 보이면 ^ 단추를 눌러 보세요.`n새 교체 신청·승인 소식이 오면 화면 오른쪽 아래에 알림 상자가 뜹니다(누를 때까지 남습니다).`n`n다음부터는 컴퓨터를 켜면 저절로 실행됩니다. 지금 내려받은 파일은 지워도 됩니다.`n`n설치한 곳: $Dir", $Title, 'OK', 'Information') | Out-Null
 } catch {
   [System.Windows.Forms.MessageBox]::Show("설치하지 못했습니다.`n`n$($_.Exception.Message)", $Title, 'OK', 'Warning') | Out-Null
