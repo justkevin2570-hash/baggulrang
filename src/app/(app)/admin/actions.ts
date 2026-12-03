@@ -18,6 +18,7 @@ import { setPublicName, syncPublicNames } from "@/lib/server/publicNames";
 import { getMaster } from "@/lib/server/data";
 import { blockLessonClash, replaceTeacherBlocks } from "@/lib/server/teacherBlocks";
 import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sameLoginId } from "@/lib/server/auth";
+import { phoneRefusal } from "@/lib/server/device";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -796,6 +797,9 @@ async function deleteAdminAccountRun(f: FormData): Promise<FormResult> {
 
 /* 복무(출장·연가 등): 관리자가 직접 적거나 지운다. 수업이 없는 시간·종일 복무도 적을 수 있다 */
 export async function addAbsence(f: FormData): Promise<FormResult> {
+  // 복무는 PC에서만(휴대폰에서는 보기만)
+  const refused = await phoneRefusal("복무 적기");
+  if (refused) return refused;
   return guard(() => addAbsenceRun(f));
 }
 
@@ -842,6 +846,9 @@ async function addAbsenceRun(f: FormData): Promise<FormResult> {
 }
 
 export async function deleteAbsence(f: FormData): Promise<FormResult> {
+  // 복무는 PC에서만(휴대폰에서는 보기만)
+  const refused = await phoneRefusal("복무 지우기");
+  if (refused) return refused;
   return guard(() => deleteAbsenceRun(f));
 }
 
@@ -858,6 +865,9 @@ async function deleteAbsenceRun(f: FormData): Promise<FormResult> {
  * 교체(신청·확정)로 생긴 기록은 그 교체 시간에 맞춰 적힌 것이라 종류·사유만 고친다.
  */
 export async function updateAbsence(f: FormData): Promise<FormResult> {
+  // 복무는 PC에서만(휴대폰에서는 보기만)
+  const refused = await phoneRefusal("복무 고치기");
+  if (refused) return refused;
   return guard(() => updateAbsenceRun(f));
 }
 

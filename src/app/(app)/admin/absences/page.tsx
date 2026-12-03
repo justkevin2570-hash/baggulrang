@@ -11,11 +11,14 @@ import { addAbsence, deleteAbsence, updateAbsence } from "../actions";
 import Periods from "./Periods";
 import Link from "next/link";
 import { loadDays } from "@/lib/server/views";
+import { isPhone } from "@/lib/server/device";
+import { PC_ONLY_SHORT } from "@/lib/device";
 
 export const metadata = { title: "복무" };
 
 /** 복무(출장·연가 등) 목록: 관리자가 직접 적고, 잘못 적힌 것을 고치거나 지운다 */
 export default async function AbsencesAdmin({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; all?: string; note?: string; batch?: string; edit?: string }> }) {
+  const phone = await isPhone();
   await requireAdmin();
   const sp = await searchParams;
   const m = await getMaster();
@@ -93,7 +96,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
         </section>
       )}
 
-      <ActionForm action={addAbsence} reset className="card flex flex-wrap items-end gap-3">
+      <ActionForm action={addAbsence} blocked={phone ? `복무 적기·고치기·지우기는 ${PC_ONLY_SHORT}` : undefined} reset className="card flex flex-wrap items-end gap-3">
         <div className="h2 w-full">복무 적기</div>
         <label>
           <span className="label">선생님</span>
@@ -164,7 +167,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
                 a.id === editId ? (
                   <tr key={a.id} className="bg-paper">
                     <td colSpan={7}>
-                      <ActionForm action={updateAbsence} className="flex flex-wrap items-end gap-3 py-1">
+                      <ActionForm action={updateAbsence} blocked={phone ? PC_ONLY_SHORT : undefined} className="flex flex-wrap items-end gap-3 py-1">
                         <input type="hidden" name="id" value={a.id} />
                         <div className="w-full text-sm font-semibold">
                           {m.names.teacher(a.teacherId)} 선생님 복무 고치기
@@ -217,7 +220,7 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
                     <Link href={listHref(`edit=${a.id}`)} className="btn text-xs">
                       고치기
                     </Link>
-                    <ActionForm action={deleteAbsence}>
+                    <ActionForm action={deleteAbsence} blocked={phone ? PC_ONLY_SHORT : undefined}>
                       <input type="hidden" name="id" value={a.id} />
                       <SubmitButton
                         className="btn text-xs"

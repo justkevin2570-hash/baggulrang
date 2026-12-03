@@ -15,11 +15,13 @@ import { setAdmin } from "./actions";
 import { outsideStatus } from "@/lib/server/outsideView";
 import { decide, publish } from "../requests/actions";
 import { isPhone } from "@/lib/server/device";
+import { PC_ONLY_SHORT } from "@/lib/device";
 
 export const metadata = { title: "오늘" };
 
 /** 관리자 › 오늘: 매일 할 일(신청·대강·복무)과 확인할 것 */
 export default async function AdminToday({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; done?: string }> }) {
+  const phone = await isPhone();
   const me = await requireAdmin();
   const sp = await searchParams;
   const m = await getMaster();
@@ -82,7 +84,7 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
 
   const quick = [
     // 수업 교체는 PC에서만
-    ...((await isPhone()) ? [] : [{ href: "/swap", label: "교체하기", Icon: IconArrowsExchange, primary: true }]),
+    ...(phone ? [] : [{ href: "/swap", label: "교체하기", Icon: IconArrowsExchange, primary: true }]),
     { href: "/events", label: "행사 넣기", Icon: IconCalendarEvent },
     { href: `/changes?date=${today}`, label: "오늘 바뀐 수업", Icon: IconListDetails },
   ];
@@ -127,7 +129,7 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
                     주의 보고 정하기
                   </Link>
                 ) : (
-                  <ActionForm action={decide} className="flex gap-2">
+                  <ActionForm action={decide} blocked={phone ? PC_ONLY_SHORT : undefined} className="flex gap-2">
                     <input type="hidden" name="id" value={r.id} />
                     <input type="hidden" name="back" value="/admin" />
                     <SubmitButton name="do" value="reject" className="btn-danger min-h-10" confirm="이 신청을 돌려보낼까요? 신청한 선생님께 소식이 갑니다.">
@@ -151,7 +153,7 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
           <div className="flex flex-wrap items-center gap-3 border-b border-line bg-signal-soft px-4 py-3">
             <span className="min-w-8 rounded-sm bg-red-100 px-2 text-center text-sm font-semibold text-red-700">{unpublished.length}</span>
             <div className="min-w-0 flex-1 basis-60 text-[15px]">승인했지만 아직 시간표에 반영하지 않은 교체</div>
-            <ActionForm action={publish}>
+            <ActionForm action={publish} blocked={phone ? PC_ONLY_SHORT : undefined}>
               <input type="hidden" name="back" value="/admin" />
               <SubmitButton className="btn-primary min-h-10" confirm={`승인한 교체 ${unpublished.length}건을 시간표에 반영하고 관련 선생님께 알릴까요?`}>
                 지금 반영하고 알리기

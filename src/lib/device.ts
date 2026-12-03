@@ -14,3 +14,5 @@ export function isPhoneUA(ua: string | null | undefined): boolean {
 export const PHONE_MEDIA = "(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px)";
 
 export const PC_ONLY_MESSAGE = "수업 교체는 PC에서만 할 수 있습니다.";
+/** 신청 처리·복무처럼 시간표를 바꾸는 다른 일(휴대폰에서 양식 대신 보여 줌) */
+export const PC_ONLY_SHORT = "PC에서만 할 수 있습니다.";

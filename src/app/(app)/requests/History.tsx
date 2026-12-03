@@ -7,11 +7,14 @@ import SubmitButton from "@/components/SubmitButton";
 import { defaultHistoryRange } from "@/lib/server/history";
 import { formatStamp, todayKST } from "@/lib/timetable/dates";
 import { cancelChange } from "./actions";
+import { isPhone } from "@/lib/server/device";
+import { PC_ONLY_SHORT } from "@/lib/device";
 
 const when = formatStamp;
 
 /** 바뀐 기록: 시간표에 반영된 모든 변경(관리자가 바로 확정한 것 포함) */
 export default async function History({ head, isAdmin, q, page, base = "/requests?tab=history" }: { head: React.ReactNode; isAdmin: boolean; q: string; page: number; /** 이 목록 주소(관리자는 /records) */ base?: string }) {
+  const phone = await isPhone();
   const [basePath, baseQuery] = base.split("?");
   const baseParams = Object.fromEntries(new URLSearchParams(baseQuery ?? ""));
   const PER = 50;
@@ -205,7 +208,7 @@ export default async function History({ head, isAdmin, q, page, base = "/request
                 </div>
                 {isAdmin && (replaced || partly) && <p className="shrink-0 text-xs text-muted md:max-w-40 md:text-right">나중에 다시 바꾼 교체를 먼저 취소해야 취소할 수 있습니다</p>}
                 {canCancel && (
-                  <ActionForm action={cancelChange} className="flex shrink-0 flex-col items-end gap-1.5">
+                  <ActionForm action={cancelChange} blocked={phone ? PC_ONLY_SHORT : undefined} className="flex shrink-0 flex-col items-end gap-1.5">
                     <input type="hidden" name="id" value={b.id} />
                     <input type="hidden" name="notifyField" value="1" />
                     <SubmitButton

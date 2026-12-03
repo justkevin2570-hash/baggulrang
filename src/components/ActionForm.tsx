@@ -14,16 +14,24 @@ export const useFormPending = () => useContext(FormPending);
  * 결과를 아래쪽 알림으로 보여 주고, 바뀐 자료는 그 자리에서 새로 그린다(스크롤 그대로).
  * - 안 되면 적던 값은 그대로 둔다
  * - reset: 잘 됐을 때 칸을 비운다(새로 추가하는 양식)
+ * - blocked: 양식 대신 그 까닭만 보여 준다
  */
 export default function ActionForm({
   action,
   reset,
+  blocked,
   children,
   ...rest
-}: Omit<React.FormHTMLAttributes<HTMLFormElement>, "action" | "onSubmit"> & { action: (f: FormData) => Promise<FormResult | void>; reset?: boolean }) {
+}: Omit<React.FormHTMLAttributes<HTMLFormElement>, "action" | "onSubmit"> & {
+  action: (f: FormData) => Promise<FormResult | void>;
+  reset?: boolean;
+  /** 이 까닭이 있으면 양식 대신 그 글만 보여 준다(예: 휴대폰에서는 PC에서만 하는 일) */
+  blocked?: string;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
+  if (blocked) return <p className="text-sm text-muted">{blocked}</p>;
   return (
     <form
       {...rest}
