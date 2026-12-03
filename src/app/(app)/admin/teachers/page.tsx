@@ -96,7 +96,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
         <div className="h2 w-full">교사 추가</div>
         <div><label className="label">이름</label><input name="name" className="input" required /></div>
         <div><label className="label">교과</label><input name="department" className="input" list="depts" /></div>
-        <div><label className="label">아이디</label><input name="loginId" className="input" autoCapitalize="none" /></div>
+        <div><label className="label">아이디</label><input name="loginId" className="input" autoCapitalize="none" placeholder="비우면 이름" /></div>
         <div><label className="label">처음 비밀번호(8자 이상)</label><input name="password" className="input" type="password" minLength={8} /></div>
         <input type="hidden" name="active" value="on" />
         <SubmitButton>추가</SubmitButton>
@@ -207,7 +207,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                   <td className="text-center">{hours.get(t.id) ?? 0}</td>
                   <td><input form={formId} type="checkbox" name="active" defaultChecked={t.active} aria-label="재직" /></td>
                   <td>
-                    <input form={formId} name="loginId" defaultValue={u?.loginId ?? ""} className="input w-20 px-2" placeholder="없음" autoCapitalize="none" aria-label="아이디" />
+                    <input form={formId} name="loginId" defaultValue={u?.loginId ?? t.name} className="input w-20 px-2" placeholder="없음" autoCapitalize="none" aria-label="아이디" />
                     {u && isLocked(u.loginId) && <Unlock userId={u.id} loginId={u.loginId} />}
                     {u && u.id !== me.id && (
                       <ActionForm action={deleteTeacherAccount}>
@@ -318,7 +318,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
           <SubmitButton className="btn">관리자 계정 추가</SubmitButton>
         </ActionForm>
       </section>
-      <p className="text-xs text-muted">아이디는 대소문자를 가리지 않습니다. &apos;삭제 불가&apos;에 마우스를 올리면(휴대폰은 길게 누르면) 까닭이 나옵니다. 재직을 해제한 선생님은 로그인할 수 없습니다. 비활성(재직 해제) 교사는 대강 후보에서 빠집니다. 지우기는 맡은 수업과 교체·신청·복무 기록이 없는 교사만 됩니다. 행사 처리 권한을 받은 교사는 행사(체육대회·시험 등)를 등록·수정·취소할 수 있고, 수업 교체 확정은 여전히 관리자만 합니다.</p>
+      <p className="text-xs text-muted">아이디는 대소문자를 가리지 않습니다. 계정이 없는 선생님은 아이디 칸에 이름이 미리 들어 있어, 비밀번호만 넣고 저장하면 이름으로 계정이 만들어집니다. &apos;삭제 불가&apos;에 마우스를 올리면(휴대폰은 길게 누르면) 까닭이 나옵니다. 재직을 해제한 선생님은 로그인할 수 없습니다. 비활성(재직 해제) 교사는 대강 후보에서 빠집니다. 지우기는 맡은 수업과 교체·신청·복무 기록이 없는 교사만 됩니다. 행사 처리 권한을 받은 교사는 행사(체육대회·시험 등)를 등록·수정·취소할 수 있고, 수업 교체 확정은 여전히 관리자만 합니다.</p>
     </div>
   );
 }

@@ -181,10 +181,16 @@ async function writeTeacher(t: TeacherInput, meId: number): Promise<string> {
   };
   const values = { name: t.name.trim().slice(0, 50), department: t.department.replace(/\s+/g, "").slice(0, 50) || null, active: t.active };
   if (!values.name) stop("이름을 입력하세요.");
-  const loginId = t.loginId.trim().slice(0, 50);
   const password = t.password.trim();
-  if (password && password.length < 8) stop(`${values.name}: 비밀번호는 8자 이상으로 정하세요. (선생님은 처음 로그인할 때 본인 비밀번호로 바꿉니다.)`);
   const [existing] = t.id ? await db.select().from(schema.users).where(eq(schema.users.teacherId, t.id)) : [];
+  // 아이디를 비우고 비밀번호만 넣으면 이름을 아이디로. 표에 미리 채운 이름(계정 없는 선생님)은 비밀번호를 넣을 때만 계정이 된다
+  let loginId = t.loginId.trim().slice(0, 50);
+  if (!existing && !loginId && password) loginId = values.name;
+  if (!existing && !password && loginId) {
+    const [before] = t.id ? await db.select({ name: schema.teachers.name }).from(schema.teachers).where(eq(schema.teachers.id, t.id)) : [];
+    if (loginId === values.name || loginId === before?.name) loginId = "";
+  }
+  if (password && password.length < 8) stop(`${values.name}: 비밀번호는 8자 이상으로 정하세요. (선생님은 처음 로그인할 때 본인 비밀번호로 바꿉니다.)`);
   // 본인 줄의 재직을 끄면 바로 로그아웃되고 다시 들어올 수 없게 된다(관리자가 혼자면 풀 방법이 없음)
   if (existing && existing.id === meId && !values.active) stop("지금 로그인한 본인 계정은 재직을 해제할 수 없습니다. 다른 관리자 계정으로 해 주세요.");
   if (loginId) {
@@ -696,12 +702,12 @@ export async function createAccounts(): Promise<BulkState> {
   const targets = teachers.filter((t) => t.active && !has.has(t.id)).sort((a, b) => (a.sortOrder ?? 1e9) - (b.sortOrder ?? 1e9) || a.name.localeCompare(b.name, "ko"));
   if (!targets.length) return { error: "계정이 없는 재직 선생님이 없습니다." };
   const made: NonNullable<BulkState["made"]> = [];
-  let n = 1;
   for (const t of targets) {
-    let loginId = "";
-    do loginId = `t${String(n++).padStart(2, "0")}`;
-    while (taken.has(loginId));
-    taken.add(loginId);
+    // 아이디는 선생님 이름. 같은 이름이 이미 있으면 이름2, 이름3 …
+    const base = t.name.trim().slice(0, 45) || "교사";
+    let loginId = base;
+    for (let n = 2; taken.has(loginId.toLowerCase()); n++) loginId = `${base}${n}`;
+    taken.add(loginId.toLowerCase());
     made.push({ name: t.name, loginId, password: tempPassword() });
   }
   const rows = await Promise.all(made.map(async (r, i) => ({ loginId: r.loginId, name: r.name, passwordHash: await hashPassword(r.password), role: "teacher" as const, teacherId: targets[i].id, mustChangePassword: true })));

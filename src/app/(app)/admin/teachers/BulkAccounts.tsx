@@ -14,7 +14,7 @@ export default function BulkAccounts({ missing }: { missing: number }) {
       {!state.made && (
         <form action={action} className="flex flex-wrap items-center gap-3 text-sm">
           <p className="min-w-0 flex-1 basis-72">
-            로그인 계정이 없는 재직 선생님 <b>{missing}명</b>에게 아이디(t01, t02 …)와 임시 비밀번호를 만들어 줍니다. 선생님은 처음 로그인할 때 본인 비밀번호로 바꿉니다.
+            로그인 계정이 없는 재직 선생님 <b>{missing}명</b>에게 선생님 이름으로 된 아이디(같은 이름이 있으면 뒤에 2, 3 …)와 임시 비밀번호를 만들어 줍니다. 선생님은 처음 로그인할 때 본인 비밀번호로 바꿉니다.
           </p>
           <SubmitButton confirm={`계정 ${missing}개를 만들까요? 임시 비밀번호 목록은 다음 화면에서 한 번만 보입니다.`}>계정 {missing}개 만들기</SubmitButton>
         </form>
