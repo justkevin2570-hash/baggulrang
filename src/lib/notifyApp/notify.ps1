@@ -104,7 +104,7 @@ function Open-Page([string]$path) {
   try { Start-Process ($Server + $path) } catch { Write-Log "열기 실패: $($_.Exception.Message)" }
 }
 
-# ── 알림 상자: 화면 오른쪽 아래(작업 표시줄 위). 상자를 누르거나(열기) × 를 누르기 전까지 남는다 ──
+# ── 알림 상자: 화면 오른쪽 아래(작업 표시줄 위). 상자나 단추(시간표에서 보기 등)를 눌러 열 때까지 남는다 ──
 $script:box = $null
 $script:boxCount = 0
 $DpiScale = 1.0
@@ -144,7 +144,6 @@ $Fonts = @{
   cellB = New-BoxFont 9.5 ([System.Drawing.FontStyle]::Bold)
   small = New-BoxFont 9
   text = New-BoxFont 10
-  x = New-BoxFont 15
   btn = New-BoxFont 9.5
 }
 function Col([string]$hex) { [System.Drawing.ColorTranslator]::FromHtml($hex) }
@@ -307,16 +306,6 @@ function New-Box {
   $f.add_Paint({ param($s, $e) try { Draw-Box $e.Graphics $s } catch { Write-Log "그리기 실패: $($_.Exception.Message)" } })
   $f.add_Click({ Open-FromBox })
 
-  # × (닫기만)
-  $script:boxX = New-Object System.Windows.Forms.Label
-  $script:boxX.Text = '×'
-  $script:boxX.TextAlign = 'MiddleCenter'
-  $script:boxX.Font = $Fonts.x
-  $script:boxX.ForeColor = Col '#8a8a84'
-  $script:boxX.BackColor = [System.Drawing.Color]::White
-  $script:boxX.add_Click({ Close-Box })
-  $f.Controls.Add($script:boxX)
-
   $btn = { param([bool]$dark)
     $b = New-Object System.Windows.Forms.Button
     $b.FlatStyle = 'Flat'
@@ -337,7 +326,6 @@ function Set-BoxLayout {
   $f = $script:box
   $L = Get-BoxLayout
   $f.ClientSize = New-Object System.Drawing.Size($L.w, $L.h)
-  $script:boxX.SetBounds(($L.w - (Px 40)), (Px 6), (Px 32), (Px 32))
   $u = [string]$script:lastUrl
   $script:boxOpen.Text = if ($script:boxCount -gt 1) { '모두 보기' } elseif ($u.StartsWith('/timetable')) { '시간표에서 보기' } elseif ($u.StartsWith('/requests')) { '신청 내역 보기' } else { '열기' }
   $ow = [Math]::Max((Px 76), ((Measure-W $script:boxOpen.Text $Fonts.btn) + (Px 28)))

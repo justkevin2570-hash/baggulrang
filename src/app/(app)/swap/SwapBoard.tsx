@@ -1093,7 +1093,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           하나 되돌리기
         </button>
         <button type="button" className="btn min-h-11" onClick={clearAll} disabled={!draftOps.length} title="바꾸는 내용을 모두 지우고 원래 시간표로 돌아갑니다">
-          교체 취소
+          전체 취소
         </button>
         {sourceOcc && (
           <p className="self-center text-[13px] text-muted" aria-live="polite">
@@ -1263,7 +1263,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
               하나 되돌리기
             </button>
             <button type="button" className="btn" onClick={clearAll} disabled={!draftOps.length} title="바꾸는 내용을 모두 지우고 원래 시간표로 돌아갑니다">
-              교체 취소
+              전체 취소
             </button>
           </div>
           {draftOps.length === 0 ? (
