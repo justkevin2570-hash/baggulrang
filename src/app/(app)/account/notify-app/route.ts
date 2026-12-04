@@ -7,6 +7,7 @@ import { zip } from "@/lib/import/xlsxWrite";
 /**
  * PC 알림 프로그램 내려받기(zip): 설치 파일 + 이 선생님 전용 연결 코드(config.json).
  * 내려받을 때마다 새 코드를 만든다(이전에 내려받은 프로그램은 끊김).
+ * 내 계정 화면의 단추(POST)로만 만든다: 주소를 열기만 하거나 다른 사이트의 링크를 눌러서는 코드가 바뀌지 않는다(10차 점검 AE12).
  */
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,17 @@ function withBom(text: string): Uint8Array {
   return out;
 }
 
+/** 주소를 그냥 열면 내 계정 화면으로(코드는 만들지 않는다) */
 export async function GET(req: Request) {
+  await requireUser();
+  return Response.redirect(new URL("/account#notify", req.url), 303);
+}
+
+export async function POST(req: Request) {
   const user = await requireUser();
+  // 다른 사이트에서 보낸 요청은 받지 않는다(로그인 쿠키는 SameSite=Lax 라 원래 실리지 않지만 한 번 더)
+  const origin = req.headers.get("origin");
+  if (origin && origin !== "null" && new URL(origin).host !== req.headers.get("host")) return new Response("다른 사이트에서 온 요청입니다.", { status: 403 });
   // 이 화면을 연 주소 그대로(학교 안에서 교무실 PC에 접속한 주소)
   const host = req.headers.get("host") ?? "localhost:3000";
   const proto = req.headers.get("x-forwarded-proto") === "https" ? "https" : "http";

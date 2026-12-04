@@ -25,7 +25,7 @@ export default function PasswordForm({ forced = false }: { forced?: boolean }) {
       )}
       {state.saved && !forced && (
         <div role="status" className="box p-3 text-sm font-semibold">
-          비밀번호를 바꿨습니다. 다른 PC·휴대폰에서는 새 비밀번호로 다시 로그인하세요.
+          비밀번호를 바꿨습니다. 다른 PC·휴대폰에서는 새 비밀번호로 다시 로그인하세요. PC 알림 프로그램을 쓰셨다면 연결이 끊겼으니 내 계정에서 다시 내려받아 주세요.
         </div>
       )}
       <div>

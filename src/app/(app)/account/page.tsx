@@ -1,4 +1,5 @@
 import { IconBellRinging, IconDownload } from "@tabler/icons-react";
+import NotifyDownload from "@/components/NotifyDownload";
 import { requireUser } from "@/lib/server/auth";
 import { notifyTokenStatus } from "@/lib/server/notifyApp";
 import { formatStamp } from "@/lib/timetable/dates";
@@ -27,7 +28,7 @@ export default async function AccountPage() {
       </div>
 
       {/* PC 알림: 작업 표시줄 트레이 프로그램(브라우저를 닫아 두어도 알림 상자) */}
-      <section aria-labelledby="notify-h" className="card space-y-3">
+      <section id="notify" aria-labelledby="notify-h" className="card space-y-3">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-orange-50 text-orange-700">
             <IconBellRinging size={22} stroke={1.75} aria-hidden />
@@ -50,10 +51,7 @@ export default async function AccountPage() {
           <li>시계 옆에 코랄색 바꿀랑 아이콘(화살표 세 개가 도는 모양)이 생기면 끝입니다. 다음부터는 컴퓨터를 켜면 저절로 실행됩니다.</li>
         </ol>
         <div className="flex flex-wrap items-center gap-3">
-          <a href="/account/notify-app" className="btn-primary" download>
-            <IconDownload size={18} stroke={1.75} aria-hidden />
-            {notify ? "다시 내려받기" : "알림 프로그램 내려받기"}
-          </a>
+          <NotifyDownload again={!!notify} />
           {notify && (
             <form action={revokeNotifyAction}>
               <SubmitButton className="btn" confirm="PC 알림 연결을 끊을까요? 설치한 PC의 알림 프로그램은 더 이상 소식을 받지 못합니다.">

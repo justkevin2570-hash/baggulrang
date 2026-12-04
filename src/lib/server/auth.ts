@@ -320,5 +320,7 @@ export async function changeOwnPassword(userId: number, current: string, next: s
   if (wasKnown) await rememberDevice({ id: userId, passwordHash });
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   await db.delete(schema.sessions).where(token ? and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, hash(token))) : eq(schema.sessions.userId, userId));
+  // PC 알림 프로그램 연결 코드도 끊는다: 그 사이 남이 만들어 간 코드로 소식을 계속 보지 못하게(관리자 재설정과 같게, 10차 점검 AE12)
+  await db.delete(schema.notifyTokens).where(eq(schema.notifyTokens.userId, userId));
   return null;
 }
