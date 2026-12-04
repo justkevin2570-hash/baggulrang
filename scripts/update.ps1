@@ -24,7 +24,7 @@ Restart-AsAdmin $PSCommandPath $forward
 Set-Location $Root
 $linked = Test-Path (Join-Path $Root ".git")
 
-# GitHub 이 이 커밋의 실행 폴더를 다 만들 때까지 기다린다(방금 올라온 버전일 때만, 최대 15분). runtime.json(맞지 않으면 마지막으로 읽은 것)을 돌려준다
+# GitHub 이 이 커밋의 실행 폴더를 다 만들 때까지 기다린다(runtime.json 을 못 읽었을 때 방금 올라온 버전이면, 최대 15분. 보통은 확인된 커밋으로 가므로 바로 돌려준다). runtime.json(맞지 않으면 마지막으로 읽은 것)을 돌려준다
 function Wait-RuntimeManifest([string]$commit) {
   $m = Get-RuntimeManifest
   if ($m -and $m.commit -eq $commit) { return $m }
@@ -114,6 +114,24 @@ if ($linked) {
   # (PowerShell 5.1 은 git 의 오류 출력을 오류로 바꿔 멈추므로 cmd 로 돌리고 결과 번호만 본다)
   $latest = "$(cmd /c "git rev-parse origin/master 2>nul")".Trim()
   if ($latest -notmatch '^[0-9a-f]{40}$') { Fail "받은 새 코드를 알아보지 못했습니다. 인터넷 연결을 확인하세요." }
+  # GitHub 이 만들어 켜지는 것까지 확인한 버전(runtime.json 의 커밋)까지만 간다(10차 점검 AE13).
+  # 방금 올라와 아직 확인 중이거나 만들기가 실패한 버전은 건너뛰고, 다음 업데이트 때 확인된 뒤 받는다.
+  # runtime.json 을 못 읽거나, 그 커밋이 받은 기록에 없거나, 지금 코드가 이미 그보다 새것이면 예전처럼 한다
+  $checked = Get-RuntimeManifest
+  if ($checked -and "$($checked.commit)" -match '^[0-9a-f]{40}$' -and $checked.commit -ne $latest) {
+    cmd /c "git merge-base --is-ancestor $($checked.commit) origin/master >nul 2>&1"
+    if ($LASTEXITCODE -eq 0) {
+      $head = "$(cmd /c "git rev-parse HEAD 2>nul")".Trim()
+      cmd /c "git merge-base --is-ancestor $($checked.commit) $head >nul 2>&1"
+      $headNewer = ($LASTEXITCODE -eq 0 -and $head -ne $checked.commit)
+      if (-not $headNewer) {
+        Say "  가장 새 버전($($latest.Substring(0, 7)))은 GitHub 이 아직 확인하지 않아, 확인된 버전($($checked.commit.Substring(0, 7)))으로 업데이트합니다." Yellow
+        $latest = "$($checked.commit)"
+      } elseif ($head -match '^[0-9a-f]{40}$') {
+        $latest = $head
+      }
+    }
+  }
   # 코드도 실행 폴더도 이미 최신이면 바꿀 것이 없다(서버를 멈추지 않는다). 바로가기 주소만 지금 것으로 맞춘다
   if (-not $Force -and $latest -eq (Get-CodeCommit) -and $latest -eq (Get-RuntimeCommit)) {
     try { Write-DesktopShortcuts } catch { }
@@ -122,10 +140,10 @@ if ($linked) {
     Start-Sleep -Seconds 5
     [Environment]::Exit(0)
   }
-  cmd /c "git merge -q --ff-only origin/master >nul 2>&1"
+  cmd /c "git merge -q --ff-only $latest >nul 2>&1"
   if ($LASTEXITCODE -ne 0) {
     Say "  저장소 기록이 새로 정리되어 새 버전으로 바꿔 끼웁니다(데이터·설정은 그대로)." Yellow
-    git checkout -q -f -B master origin/master
+    git checkout -q -f -B master $latest
     if ($LASTEXITCODE -ne 0) { Fail "새 코드로 바꾸지 못했습니다." }
   }
   Say "  새 코드: $($latest.Substring(0, 7))" Green

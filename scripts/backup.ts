@@ -17,15 +17,19 @@ async function main() {
   if (!out) throw new Error("사용법: node scripts/backup.cjs <백업 파일 경로>");
   if (!fs.existsSync(file)) throw new Error(`DB 파일이 없습니다: ${file}`);
   const target = path.resolve(out);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  if (fs.existsSync(target)) fs.rmSync(target);
+  const dir = path.dirname(target);
+  fs.mkdirSync(dir, { recursive: true });
+  // 임시 이름(.partial)에 만들고 검사를 통과하면 정식 이름으로 바꾼다: 도중에 PC 가 꺼져도 반쪽 파일이
+  // 백업 이름으로 남아 '가장 최근 백업'으로 뽑히거나 정리 때 좋은 백업을 밀어내지 않게(10차 점검 AE13)
+  for (const n of fs.readdirSync(dir)) if (n.endsWith(".partial")) fs.rmSync(path.join(dir, n), { force: true });
+  const partial = `${target}.partial`;
 
   const client = createClient({ url: "file:" + file.split("\\").join("/") });
   try {
     await client.execute("PRAGMA busy_timeout = 30000");
-    await client.execute({ sql: "VACUUM INTO ?", args: [target] });
+    await client.execute({ sql: "VACUUM INTO ?", args: [partial] });
     // 만든 백업이 온전한지 한 번 열어 본다
-    const check = createClient({ url: "file:" + target.split("\\").join("/") });
+    const check = createClient({ url: "file:" + partial.split("\\").join("/") });
     try {
       const r = await check.execute("PRAGMA quick_check");
       if (String(Object.values(r.rows[0])[0]) !== "ok") throw new Error("백업 파일 검사에 실패했습니다.");
@@ -33,6 +37,7 @@ async function main() {
     } finally {
       check.close();
     }
+    fs.renameSync(partial, target);
     try {
       await client.execute({ sql: "update settings set last_backup_at = ? where id = 1", args: [Date.now()] });
     } catch {
@@ -40,11 +45,11 @@ async function main() {
     }
   } finally {
     client.close();
+    fs.rmSync(partial, { force: true });
   }
   console.log(`백업했습니다: ${target} (${Math.round(fs.statSync(target).size / 1024)}KB)`);
 
   if (process.argv.includes("--prune")) {
-    const dir = path.dirname(target);
     const gone = backupsToDelete(fs.readdirSync(dir)).filter((n) => path.join(dir, n) !== target);
     for (const n of gone) fs.rmSync(path.join(dir, n), { force: true });
     if (gone.length) console.log(`오래된 백업 ${gone.length}개를 정리했습니다(최근 2일 모두 · 30일은 하루 하나 · 그 전은 달마다 하나 남김).`);

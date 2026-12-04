@@ -7,7 +7,7 @@
  *   server.js, node_modules(필요한 것만), .next      ← .next/standalone
  *   .next/static, public                             ← 화면 파일
  *   drizzle/                                         ← DB 마이그레이션
- *   scripts/migrate.cjs · setup.cjs · backup.cjs     ← DB 스크립트(파일 하나씩으로 묶음)
+ *   scripts/migrate.cjs · setup.cjs · backup.cjs · checkdb.cjs     ← DB 스크립트(파일 하나씩으로 묶음)
  *   node_modules/@libsql/<이 PC 종류>                 ← SQLite 프로그램(Next 가 자동으로 챙기지 못함)
  */
 import fs from "node:fs";
@@ -42,7 +42,7 @@ if (!natives.length) {
 for (const d of natives) fs.cpSync(path.join(libsqlDir, d), path.join(out, "node_modules", "@libsql", d), { recursive: true });
 
 await build({
-  entryPoints: ["scripts/migrate.ts", "scripts/setup.ts", "scripts/backup.ts"].map((f) => path.join(root, f)),
+  entryPoints: ["scripts/migrate.ts", "scripts/setup.ts", "scripts/backup.ts", "scripts/checkdb.ts"].map((f) => path.join(root, f)),
   bundle: true,
   platform: "node",
   format: "cjs",

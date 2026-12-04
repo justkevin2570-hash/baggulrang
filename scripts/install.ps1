@@ -184,16 +184,14 @@ if (-not (Test-Path $DbFile) -and (Get-KnownDbFile)) {
   Say "  이 PC 에서 쓰던 자료 파일(DB)이 없습니다: $DbFile" Red
   Say "  (지난번에는 $(Get-KnownDbFile) 를 썼습니다. 자료 폴더 이름이나 드라이브가 바뀌었다면 이 창을 닫고 먼저 제자리로 돌려 두세요)" Yellow
   # 되살릴 후보: 자료 폴더의 가장 최근 백업, 그리고 꽂혀 있는 USB 의 '바꿀랑 백업' 폴더
-  $cands = @()
-  $local = Get-LatestBackup
-  if ($local) { $cands += $local }
+  # 망가진 백업(도중에 끊긴 것 등)은 검사해서 건너뛰고 가장 최근의 온전한 것을 고른다(AE13)
+  $cands = @(Get-ChildItem $BackupDir -Filter "*.db" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)-' })
   foreach ($d in [IO.DriveInfo]::GetDrives()) {
     if (-not $d.IsReady) { continue }
     $f = Join-Path $d.RootDirectory.FullName "바꿀랑 백업"
-    $u = Get-ChildItem $f -Filter "baggulrang-*.db" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if ($u) { $cands += $u }
+    $cands += @(Get-ChildItem $f -Filter "baggulrang-*.db" -ErrorAction SilentlyContinue)
   }
-  $pick = $cands | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  $pick = Find-GoodBackup @($cands | Sort-Object LastWriteTime -Descending)
   if ($pick) {
     Say "  가장 최근 백업: $($pick.FullName)  ($($pick.LastWriteTime))"
     $a = Read-Host "  이 백업으로 되살릴까요? (예 = 되살리기 / 새로 = 빈 시간표로 새로 시작 / 그 밖 = 멈춤)"

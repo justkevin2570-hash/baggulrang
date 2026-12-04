@@ -1016,6 +1016,7 @@
 - 새 설치 PC 는 data-location.txt 가 다음 재시작 때까지 안 적힘(`run-server.ps1:56-60`) → migrate 뒤에도 기록.
 - PC 시계가 튀면 최신 백업 고르기·정리가 엉뚱하게(min(가장 새 백업, 지금) 기준으로).
 - 서버가 곧바로 꺼지기를 반복하면 진짜 오류가 .1 로 밀려 안 보임(`common.ps1:262-267`).
+- ✅ 고침(2026-12-04, 첫째·셋째 줄): 백업은 `.partial` 에 만들고 quick_check·settings 읽기를 통과해야 정식 이름으로 바꿈(지난번에 남은 `.partial` 은 치움). 되살리기(restore.ps1)·새 설치의 데이터 가져오기(install.ps1)는 `runtime\scripts\checkdb.cjs`(integrity_check·settings)로 새것부터 검사해 망가진 백업을 건너뜀(직접 고른 파일이 망가졌으면 멈춤). 업데이트는 runtime.json 에 적힌 커밋(GitHub 이 만들어 켜지는 것까지 확인한 버전)까지만 앞으로 감고, 아직 확인 안 된 새 커밋은 다음 업데이트로 미룸(15분 기다림도 보통 사라짐). 나머지 줄(되돌리기·지킴이·Mutex 등)은 하지 않음. PowerShell 부분은 Windows 에서 돌려 보지 못함. 시험: `tests/backupIntegrity.test.ts`.
 
 ## AE14. 그 밖 (낮음)
 - 가져오기가 교시 수를 검사 없이 줄임(`plan.ts:213`): 그 교시로 옮긴 교체가 남아 설정과 배치가 어긋남.

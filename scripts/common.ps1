@@ -452,7 +452,25 @@ function Set-KnownDbFile([string]$path) {
 }
 # 가장 최근 백업 파일(자료 폴더 backups, 없으면 $null)
 function Get-LatestBackup {
-  Get-ChildItem $BackupDir -Filter "*.db" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)-' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  Find-GoodBackup @(Get-ChildItem $BackupDir -Filter "*.db" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)-' } | Sort-Object LastWriteTime -Descending)
+}
+
+# 백업 파일들(새것부터) 가운데 온전한 첫 파일(검사: runtime\scripts\checkdb.cjs). 망가진 것은 까닭을 보여 주고 건너뛴다(10차 점검 AE13)
+# 검사 프로그램이 없는 예전 실행 폴더면 예전처럼 첫 파일. 하나도 온전하지 않으면 $null
+function Find-GoodBackup([object[]]$files) {
+  # 이 함수 안에서만: node 가 stderr 로 무엇을 찍어도 멈추지 않게
+  $ErrorActionPreference = "Continue"
+  $files = @($files | Where-Object { $_ })
+  if (-not $files.Count) { return $null }
+  $node = Find-Node
+  $check = Join-Path $RuntimeDir "scripts\checkdb.cjs"
+  if (-not $node -or -not (Test-Path $check)) { return $files[0] }
+  $out = & $node $check @($files | ForEach-Object { $_.FullName }) 2>$null
+  foreach ($line in @($out)) {
+    if ("$line" -match '^bad (\d+)$') { Say "  망가진 백업이라 건너뜁니다: $($files[[int]$Matches[1]].FullName)" Yellow }
+    elseif ("$line" -match '^good (\d+)$') { return $files[[int]$Matches[1]] }
+  }
+  return $null
 }
 
 # 서버 스크립트(runtime\scripts\*.cjs)를 DB 위치를 알려 주고 실행. 종료 코드를 돌려준다

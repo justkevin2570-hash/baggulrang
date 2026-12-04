@@ -1,4 +1,4 @@
-import { IconBellRinging, IconDownload } from "@tabler/icons-react";
+import { IconBellRinging } from "@tabler/icons-react";
 import NotifyDownload from "@/components/NotifyDownload";
 import { requireUser } from "@/lib/server/auth";
 import { notifyTokenStatus } from "@/lib/server/notifyApp";

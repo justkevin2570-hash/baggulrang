@@ -14,9 +14,9 @@ trap { Close-Failed "되살리는 중 문제가 생겼습니다: $($_.Exception.
 Restart-AsAdmin $PSCommandPath $(if ($File) { @("`"$File`"") } else { @() })
 
 if (-not $File) {
-  # 정하지 않으면 가장 최근 백업
-  $latest = Get-ChildItem $BackupDir -Filter "*.db" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)-' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if (-not $latest) { Close-Failed "$BackupDir 에 백업 파일이 없습니다." }
+  # 정하지 않으면 가장 최근의 온전한 백업(망가진 것은 건너뜀)
+  $latest = Get-LatestBackup
+  if (-not $latest) { Close-Failed "$BackupDir 에 온전한 백업 파일이 없습니다." }
   $File = $latest.FullName
 }
 if (-not (Test-Path $File)) { Close-Failed "파일을 찾을 수 없습니다: $File" }
@@ -30,6 +30,8 @@ if ($File -like "*.sql") {
 $head = New-Object byte[] 16
 $fs = [IO.File]::OpenRead($File); try { $null = $fs.Read($head, 0, 16) } finally { $fs.Close() }
 if ([Text.Encoding]::ASCII.GetString($head, 0, 15) -ne "SQLite format 3") { Close-Failed "시간표 백업 파일이 아닙니다: $File" }
+# 되살리기 전에 백업 파일이 온전한지 검사한다(도중에 끊긴 백업 등, AE13)
+if (-not (Find-GoodBackup @(Get-Item $File))) { Close-Failed "이 백업 파일은 망가져 있어 되살릴 수 없습니다: $File`n그 앞의 백업 파일을 골라 다시 실행하세요." }
 
 $info = Get-Item $File
 Say "이 백업으로 되살립니다: $($info.Name)  ($($info.LastWriteTime))"
