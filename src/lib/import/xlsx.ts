@@ -69,15 +69,66 @@ function decodeXml(s: string): string {
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
-/** <t> 글자를 모두 이어 붙인다(서식이 섞인 글자 <r><t> 포함, 윗주 <rPh> 제외). */
-function textOf(xml: string): string {
-  const noPhonetic = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "");
-  return [...noPhonetic.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXml(m[1])).join("");
+/**
+ * XML 에서 <tag …>…</tag> · <tag …/> 를 차례로 꺼낸다. 앞에서 한 번만 훑는다(정규식 되짚기 없음).
+ * 닫히지 않은 태그를 만나면 거기서 멈춘다(조작한 파일로 서버가 멈추지 않게, 10차 점검 AE8).
+ */
+function* elements(xml: string, tag: string): Generator<{ head: string; body: string | null }> {
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  let i = 0;
+  for (;;) {
+    const s = xml.indexOf(open, i);
+    if (s < 0) return;
+    const c = xml[s + open.length];
+    if (c !== ">" && c !== "/" && c !== " " && c !== "\t" && c !== "\n" && c !== "\r") {
+      i = s + open.length;
+      continue;
+    }
+    const gt = xml.indexOf(">", s);
+    if (gt < 0) return;
+    const head = xml.slice(s, gt + 1);
+    if (xml[gt - 1] === "/") {
+      yield { head, body: null };
+      i = gt + 1;
+      continue;
+    }
+    const e = xml.indexOf(close, gt + 1);
+    if (e < 0) return;
+    yield { head, body: xml.slice(gt + 1, e) };
+    i = e + close.length;
+  }
 }
 
+/** <t> 글자를 모두 이어 붙인다(서식이 섞인 글자 <r><t> 포함, 윗주 <rPh> 제외). */
+function textOf(xml: string): string {
+  let noPhonetic = "";
+  for (let i = 0; ; ) {
+    const s = xml.indexOf("<rPh", i);
+    if (s < 0) {
+      noPhonetic += xml.slice(i);
+      break;
+    }
+    noPhonetic += xml.slice(i, s);
+    const e = xml.indexOf("</rPh>", s);
+    if (e < 0) break;
+    i = e + 6;
+  }
+  let out = "";
+  for (const t of elements(noPhonetic, "t")) out += decodeXml(t.body ?? "");
+  return out;
+}
+
+/** 시간표 양식으로 볼 수 있는 크기(넘으면 다른 파일로 본다) */
+export const MAX_ROWS = 10000;
+export const MAX_COLS = 200;
+const TOO_BIG = `시간표 양식이 아닌 것 같습니다(줄 ${MAX_ROWS.toLocaleString()}개·칸 ${MAX_COLS}개까지 읽습니다). 앱에서 받은 시간표 양식에 적어 올려 주세요.`;
+
 function colIndex(ref: string): number {
+  const letters = ref.match(/^[A-Z]{1,3}/)?.[0];
+  if (!letters) return NaN;
   let n = 0;
-  for (const ch of ref.replace(/\d+$/, "")) n = n * 26 + (ch.charCodeAt(0) - 64);
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;
 }
 
@@ -103,40 +154,43 @@ export function readXlsx(buf: Uint8Array): Sheet[] {
   const workbook = read("xl/workbook.xml");
   if (!workbook) throw new XlsxError("엑셀 통합 문서를 찾을 수 없습니다.");
   const rels = new Map<string, string>();
-  for (const m of (read("xl/_rels/workbook.xml.rels") ?? "").matchAll(/<Relationship\b[^>]*>/g)) {
-    const id = attr(m[0], "Id");
-    const target = attr(m[0], "Target");
+  for (const m of elements(read("xl/_rels/workbook.xml.rels") ?? "", "Relationship")) {
+    const id = attr(m.head, "Id");
+    const target = attr(m.head, "Target");
     if (id && target) rels.set(id, resolvePath(target));
   }
-  const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]));
+  const shared = [...elements(read("xl/sharedStrings.xml") ?? "", "si")].map((m) => textOf(m.body ?? ""));
 
   const sheets: Sheet[] = [];
-  for (const m of workbook.matchAll(/<sheet\b[^>]*>/g)) {
-    const name = decodeXml(attr(m[0], "name") ?? "");
-    const path = rels.get(attr(m[0], "r:id") ?? "");
+  for (const m of elements(workbook, "sheet")) {
+    const name = decodeXml(attr(m.head, "name") ?? "");
+    const path = rels.get(attr(m.head, "r:id") ?? "");
     const xml = path ? read(path) : undefined;
     if (!xml) continue;
 
     const rows: string[][] = [];
-    for (const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-      const r = Number(attr(rm[0], "r")) - 1;
+    for (const rm of elements(xml, "row")) {
+      const rAttr = attr(rm.head, "r");
+      const r = rAttr != null ? Number(rAttr) - 1 : rows.length;
+      if (!Number.isInteger(r) || r < 0 || r >= MAX_ROWS) throw new XlsxError(TOO_BIG);
       const row: string[] = [];
       let nextCol = 0;
-      for (const cm of (rm[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-        const ref = attr(cm[0], "r");
+      for (const cm of elements(rm.body ?? "", "c")) {
+        const ref = attr(cm.head, "r");
         const col = ref ? colIndex(ref) : nextCol;
+        if (!Number.isInteger(col) || col < 0 || col >= MAX_COLS) throw new XlsxError(TOO_BIG);
         nextCol = col + 1;
-        const type = attr(cm[0], "t");
-        const body = cm[2] ?? "";
+        const type = attr(cm.head, "t");
+        const body = cm.body ?? "";
         let value = "";
         if (type === "inlineStr") value = textOf(body);
         else {
-          const v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1];
+          const v = elements(body, "v").next().value?.body;
           if (v != null) value = type === "s" ? (shared[Number(v)] ?? "") : decodeXml(v);
         }
         row[col] = value;
       }
-      rows[Number.isFinite(r) && r >= 0 ? r : rows.length] = Array.from(row, (v) => v ?? "");
+      rows[r] = Array.from(row, (v) => v ?? "");
     }
     sheets.push({ name, rows: Array.from(rows, (r) => r ?? []) });
   }
