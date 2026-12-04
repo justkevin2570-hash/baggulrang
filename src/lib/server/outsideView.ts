@@ -213,12 +213,21 @@ export async function enableOutsideView(orgRaw: string, tokenRaw: string): Promi
   if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) throw new GitHubError("열쇠 모양이 아닙니다. github_pat_ 로 시작하는 글자 전체를 붙여 넣어 주세요.");
   if (readConfig()) throw new GitHubError("이미 켜져 있습니다. 먼저 끄거나 열쇠만 바꿔 주세요.");
 
-  const orgRes = await gh(token, "GET", `/orgs/${enc(org)}`);
+  // 어느 단계에서 막혔는지 알려 준다(조직을 못 찾음 / 저장소를 못 만듦). 승인 대기는 그 문구 그대로
+  const step = <T,>(p: Promise<T>, message: string) =>
+    p.catch((e) => {
+      if (e instanceof GitHubError && (e.status === 403 || e.status === 404) && !/승인/.test(e.message)) throw new GitHubError(`${message} [${e.status}]`, e.status);
+      throw e;
+    });
+  const orgRes = await step(
+    gh(token, "GET", `/orgs/${enc(org)}`),
+    `조직 '${org}'을(를) 찾지 못했습니다. 조직 이름 칸에는 조직 주소 github.com/○○○ 의 ○○○를 적어 주세요(열쇠 이름이 아님). 열쇠의 Resource owner 가 그 조직인지도 확인해 주세요.`,
+  );
   const login: string = orgRes.json.login ?? org;
   const tokenExpiresAt = expiryOf(orgRes.headers) ?? null;
 
   const repo = `baggulrang-view-${crypto.randomBytes(3).toString("hex")}`;
-  const created = await gh(token, "POST", `/orgs/${enc(login)}/repos`, {
+  const created = await step(gh(token, "POST", `/orgs/${enc(login)}/repos`, {
     name: repo,
     description: "바꿀랑 시간표(학교 밖 보기). 바꿀랑이 자동으로 올립니다.",
     private: false,
@@ -226,7 +235,7 @@ export async function enableOutsideView(orgRaw: string, tokenRaw: string): Promi
     has_issues: false,
     has_projects: false,
     has_wiki: false,
-  });
+  }), `이 열쇠로 조직 '${login}'에 저장소를 만들 수 없습니다. 열쇠의 Resource owner 가 '${login}'인지, Administration·Contents·Pages 가 모두 Read and write 인지 확인해 주세요.`);
   const branch: string = created.json.default_branch ?? "main";
   const base = { org: login, repo, branch, token };
   const snap = await buildSnapshotNow();

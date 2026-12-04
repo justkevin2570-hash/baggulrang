@@ -35,18 +35,19 @@
 바꿀랑이 그 조직에만 시간표를 올릴 수 있게 하는 열쇠입니다.
 
 1. 학교 밖 보기 화면에서 `열쇠 만들기`를 누릅니다
-   (또는 <https://github.com/settings/personal-access-tokens/new>).
-2. 아래처럼 적습니다.
+   (또는 <https://github.com/settings/personal-access-tokens/new>). 화면의 **설정 방법**을 누르면 아래 내용이 나옵니다.
+2. 위에서부터 이렇게 적습니다.
 
    | 칸 | 값 |
    |---|---|
-   | Token name | 바꿀랑 학교 밖 보기 |
-   | **Resource owner** | **2번에서 만든 조직** (본인 계정이 아님) |
-   | Expiration | 가장 길게(최대 1년). 만료 2주 전부터 관리 › 오늘에 알림이 뜹니다 |
-   | Repository access | All repositories |
-   | Permissions › Repository permissions | **Administration**: Read and write<br>**Contents**: Read and write<br>**Pages**: Read and write<br>(Metadata: Read-only 는 저절로 켜짐) |
+   | **Resource owner** | **2번에서 만든 조직** (내 계정이 아님). **가장 먼저 고릅니다.** 그래야 기간에 1년이 나옵니다(내 계정을 고르면 기간이 짧게만 나오고, 켤 때 404 오류가 납니다) |
+   | Token name | `baggulrang-outside-view` (영어로. 한글 이름이면 만들어지지 않을 수 있음) |
+   | Expiration | **366 days**(1년). 만료 2주 전부터 관리 › 오늘에 알림이 뜹니다 |
+   | Repository access | **All repositories** |
+   | Permissions | **+ Add permissions** → **Administration · Contents · Pages** 체크 → 셋 다 **Read and write** 로 바꿈. Metadata(Read-only)는 저절로 들어감. Organization·Account 권한은 필요 없음("does not have any organization permissions"라고 나와도 정상) |
 
-3. `Generate token` 을 누르면 `github_pat_` 로 시작하는 긴 글자가 나옵니다. **이 화면을 벗어나면 다시 볼 수 없으니** 바로 복사합니다.
+3. `Generate token` → 확인 창에서 한 번 더 `Generate token` 을 누르면 `github_pat_` 로 시작하는 긴 글자가 나옵니다. **이 화면을 벗어나면 다시 볼 수 없으니** 바로 복사합니다.
+   - 눌러도 아무 변화가 없으면 확인 창을 닫고 양식에 빨간 오류가 있는지 봅니다(이름은 영어로, 기간은 1년 이하로).
 4. 조직 설정에 따라 "승인 대기(pending)"가 될 수 있습니다. 그러면 조직 페이지 › Settings › Personal access tokens › **Pending requests** 에서 승인합니다(조직 주인이 본인이므로 바로 승인할 수 있습니다).
 
 > 왜 이 권한이 필요한가요?
@@ -83,7 +84,8 @@
 |---|---|
 | 열쇠가 맞지 않거나 만료되었습니다 | 3번대로 새 열쇠를 만들어 `열쇠 바꾸기`에 붙여 넣습니다 |
 | 조직이 아직 이 열쇠를 승인하지 않았습니다 | 3-4번(Pending requests 승인) |
-| 열쇠에 필요한 권한이 없습니다 | 열쇠의 Resource owner 가 조직인지, 권한 세 가지가 Read and write 인지 확인하고 새로 만듭니다 |
+| 조직 '○○○'을(를) 찾지 못했습니다 | 조직 이름 칸에 조직 주소 `github.com/○○○` 의 ○○○ 를 적었는지(열쇠 이름 `baggulrang-outside-view` 가 아님), 열쇠의 Resource owner 가 그 조직인지 확인합니다. 조직 이름은 <https://github.com/settings/organizations> 에서 볼 수 있습니다 |
+| 이 열쇠로 조직 '○○○'에 저장소를 만들 수 없습니다 / 열쇠에 필요한 권한이 없습니다 | 열쇠의 Resource owner 가 조직인지, 권한 세 가지가 Read and write 인지 확인하고 새로 만듭니다 |
 | GitHub 에 연결하지 못했습니다 | 학교 PC 인터넷 연결 확인. 학교 방화벽이 github.com·api.github.com 을 막는지 정보부에 문의 |
 | 주소가 404 | 켠 직후라면 1~2분 기다립니다. 계속되면 조직 › 저장소 › Settings › Pages 에서 Branch 가 `main` / `(root)` 인지 확인 |
 | 시간표가 옛날 것 | 학교 PC와 바꿀랑이 켜져 있는지, 관리 › 학교 설정 › 학교 밖 보기의 "마지막으로 올린 때"를 확인하고 `지금 올리기` |

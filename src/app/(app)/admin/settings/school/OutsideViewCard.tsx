@@ -2,6 +2,7 @@ import ActionForm from "@/components/ActionForm";
 import CopyLink from "@/components/CopyLink";
 import SubmitButton from "@/components/SubmitButton";
 import { outsideStatus } from "@/lib/server/outsideView";
+import TokenGuide from "./TokenGuide";
 import { disableOutside, enableOutside, replaceOutsideToken, uploadOutsideNow } from "./outsideActions";
 
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
@@ -64,6 +65,7 @@ export default function OutsideViewCard() {
               </a>
               에서 처음과 같이 만들어(Resource owner: <b className="mono text-ink">{st.org}</b>) 붙여 넣으세요.
             </p>
+            <TokenGuide org={st.org} />
             <ActionForm action={replaceOutsideToken} reset className="mt-2 flex flex-wrap items-center gap-2">
               <input name="token" type="password" autoComplete="off" required placeholder="github_pat_…" className="input min-w-[260px] flex-1" aria-label="새 열쇠" />
               <SubmitButton className="btn">열쇠 바꾸기</SubmitButton>
@@ -98,22 +100,12 @@ export default function OutsideViewCard() {
             <a className="btn" href={TOKEN_URL} target="_blank" rel="noreferrer">
               열쇠 만들기
             </a>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted">
-              <li>Token name: 바꿀랑 학교 밖 보기 · Expiration: 1년(366일)까지</li>
-              <li>
-                <b className="text-ink">Resource owner: 2번에서 만든 조직</b>(본인 계정이 아님)
-              </li>
-              <li>Repository access: All repositories</li>
-              <li>
-                Permissions › Repository: <b className="text-ink">Administration, Contents, Pages</b> 를 모두 Read and write
-              </li>
-              <li>Generate token 을 누르고 나온 글자(github_pat_…)를 복사합니다. 조직이 승인을 요구하면 조직 설정 › Personal access tokens 에서 승인합니다.</li>
-            </ul>
+            <TokenGuide />
           </li>
           <li>
             <b>붙여 넣고 켜기</b>: 이 PC가 열쇠를 확인하고 저장소를 만들어 시간표를 올린 뒤 주소를 알려 줍니다. 열쇠는 이 PC에만 저장되고 화면·백업에는 나오지 않습니다.
             <ActionForm action={enableOutside} className="mt-2 flex flex-wrap items-center gap-2">
-              <input name="org" required placeholder="조직 이름(영문)" className="input w-[200px]" aria-label="조직 이름" autoComplete="off" />
+              <input name="org" required placeholder="조직 이름(주소의 영문 아이디)" className="input w-[250px]" aria-label="조직 이름" autoComplete="off" />
               <input name="token" type="password" required placeholder="github_pat_…" className="input min-w-[240px] flex-1" aria-label="열쇠" autoComplete="off" />
               <SubmitButton className="btn-primary">켜기</SubmitButton>
             </ActionForm>
