@@ -57,6 +57,8 @@ export type SnapshotInput = {
   classes: { id: number; grade: number; number: number }[];
   lessons: { id: number; displayClassId: number | null; groupName: string | null; weekday: number; period: number; subjectId: number }[];
   subjectName: (id: number) => string;
+  /** 화면에 적을 과목 이름(짧은 이름이 있으면 그것). 없으면 subjectName */
+  subjectLabel?: (id: number) => string;
   roomName: (id: number) => string | undefined;
   occs: Occurrence[];
   ghosts: Occurrence[];
@@ -79,14 +81,16 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
 
   /** 반 표시: 세트수업은 그 선생님이 들어가는 반 하나(없으면 세트 이름) */
   const lessonClasses = (o: Occurrence) => teacherClassLabel(o, lessonById.get(o.lessonId)?.displayClassId, classLabel);
+  /** 화면에 적는 과목 이름: 짧은 이름이 있으면 그것(휴대폰 화면이 좁아서) */
+  const label = (id: number) => inp.subjectLabel?.(id) || inp.subjectName(id);
   /** 과목 이름: 자습은 '자습', '코티칭'은 같은 시간 실제 과목 */
   const subject = (o: Occurrence) => {
     if (o.status === "self_study") return "자습";
     const name = inp.subjectName(o.subjectId);
-    if (name !== "코티칭" || !o.groupName) return name;
+    if (name !== "코티칭" || !o.groupName) return label(o.subjectId);
     const l = lessonById.get(o.lessonId);
     const partner = l && inp.lessons.find((x) => x.groupName === o.groupName && x.weekday === l.weekday && x.period === l.period && inp.subjectName(x.subjectId) !== "코티칭");
-    return partner ? inp.subjectName(partner.subjectId) : name;
+    return label(partner ? partner.subjectId : o.subjectId);
   };
   const tagOf = (o: Occurrence) => (o.status === "normal" && o.edited && !o.moved && !o.substituted ? "변경" : "");
   const evs = (d: string, p: number, classIds: number[]): [string, boolean][] | undefined => {

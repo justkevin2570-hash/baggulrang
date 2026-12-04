@@ -170,6 +170,14 @@ describe("학교 밖 보기 사본", () => {
     expect(JSON.stringify(s)).not.toContain("과학실1");
   });
 
+  it("과목은 짧은 이름이 있으면 그것으로 적는다", () => {
+    const s = buildPublicSnapshot(input({ subjectName: (id) => (id === 1 ? "국어" : "통합과학1"), subjectLabel: (id) => (id === 2 ? "통과" : "") }));
+    const k = (label: string) => s.teachers.find((t) => t.label === label)!.k;
+    expect(s.cells[k("국어1")]["2026-12-01|1"].chips[0][1]).toBe("국어");
+    expect(s.cells[s.classes[0].k]["2026-12-01|3"].chips[0][1]).toBe("통과");
+    expect(JSON.stringify(s)).not.toContain("통합과학1");
+  });
+
   it("행사는 이름만(실명은 지움), 메모는 넣지 않는다", () => {
     const s = buildPublicSnapshot(input());
     expect(s.cells[s.classes[0].k]["2026-12-01|1"].ev).toEqual([["○○ 선생님 공개수업", false]]);

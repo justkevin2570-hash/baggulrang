@@ -101,6 +101,7 @@ export async function buildSnapshotNow(now = new Date()): Promise<PublicSnapshot
     classes: m.classes.map((c) => ({ id: c.id, grade: c.grade, number: c.number })),
     lessons: m.lessons.map((l) => ({ id: l.id, displayClassId: l.displayClassId, groupName: l.groupName, weekday: l.weekday, period: l.period, subjectId: l.subjectId })),
     subjectName: (id) => m.subjectById.get(id)?.name ?? "",
+    subjectLabel: (id) => m.subjectById.get(id)?.shortName?.trim() ?? "",
     roomName: (id) => m.roomById.get(id)?.name,
     occs: w.occs,
     ghosts: w.ghosts,
