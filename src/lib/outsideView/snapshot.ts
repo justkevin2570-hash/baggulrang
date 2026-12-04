@@ -77,7 +77,6 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
   const alias = new Map(inp.teachers.map((t) => [t.id, (t.publicName ?? "").trim()]));
   const who = (id: number | null) => (id == null ? "" : (alias.get(id) ?? ""));
   const lessonById = new Map(inp.lessons.map((l) => [l.id, l]));
-  const room = (o: Occurrence) => (o.roomId ? (inp.roomName(o.roomId) ?? "") : "");
   const join = (...parts: string[]) => parts.filter(Boolean).join(" · ");
 
   /** 반 표시: 세트수업은 그 선생님이 들어가는 반 하나(없으면 세트 이름) */
@@ -116,7 +115,7 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
       const ev = evs(d, p, [...new Set(here.flatMap((o) => o.classIds))]);
       const trace = !here.length && gone.some((g) => g.date === d && g.period === p);
       if (!here.length && !ev && !trace) continue;
-      // 선생님 보기에는 장소를 적지 않는다(반만)
+      // 장소는 적지 않는다(반만)
       const chips: PublicChip[] = here.map((o) => {
         const chip: PublicChip = [tone(o), subject(o), lessonClasses(o) + (o.substituted && o.origTeacherId !== t.id && who(o.origTeacherId) ? ` · ${who(o.origTeacherId)} 대신` : ""), tagOf(o)];
         if (isFixedSet(o) && o.groupName) chip.push(setLetter(o.groupName));
@@ -149,7 +148,8 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
           for (const o of g.items) {
             const teacher =
               o.status === "self_study" ? who(o.teacherId) : o.substituted ? join(who(o.teacherId) + (who(o.origTeacherId) ? ` (원래 ${who(o.origTeacherId)})` : "")) : who(o.teacherId);
-            chips.push([tone(o), subject(o), join(teacher, room(o)), tagOf(o)]);
+            // 장소는 적지 않는다(선생님 보기와 같게)
+            chips.push([tone(o), subject(o), teacher, tagOf(o)]);
           }
         }
       }
