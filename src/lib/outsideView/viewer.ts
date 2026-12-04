@@ -47,7 +47,6 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   .chip .t { font-size:11px; font-weight:700; margin-left:3px; }
   .chip .u { font-size:11.5px; opacity:.8; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tone-cancel { color:#6b6b64; text-decoration:line-through; }
-  .sb { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:var(--signal); color:#fff; font-size:10px; font-weight:800; margin-right:3px; vertical-align:1px; text-decoration:none; }
   .pin { border:1px solid var(--edge); background:#fff; border-radius:8px; width:38px; height:34px; padding:0; font-size:20px; line-height:1; color:#9a9a93; cursor:pointer; }
   .pin[aria-pressed="true"] { color:#e2a400; border-color:#e2b100; background:#fffbea; }
   .pin:disabled { visibility:hidden; }
@@ -205,13 +204,12 @@ export const VIEWER_HTML = String.raw`<!doctype html>
           if (tone !== "normal" || ch[3] === "변경") td.classList.add("chg");
           var box = el("div", "chip tone-" + tone);
           var top = el("div"), name = el("span", "s");
-          if (ch[4]) { var b = el("span", "sb", ch[4]); b.title = "세트 수업"; name.appendChild(b); }
           name.appendChild(document.createTextNode(ch[1]));
           top.appendChild(name);
           if (tag) top.appendChild(el("span", "t", tag));
           box.appendChild(top);
           if (ch[2]) box.appendChild(el("div", "u", ch[2]));
-          box.title = [ch[4] ? "세트 수업" : "", ch[1], ch[2], tag].filter(Boolean).join(" · ");
+          box.title = [ch[1], ch[2], tag].filter(Boolean).join(" · ");
           td.appendChild(box);
         });
         row.appendChild(td);

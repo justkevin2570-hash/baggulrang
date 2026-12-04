@@ -145,7 +145,7 @@ describe("학교 밖 보기 사본", () => {
     expect(s.cells[t1]["2026-12-01|2"]).toEqual({ chips: [], trace: true });
   });
 
-  it("세트 수업: 선생님 보기는 들어가는 반 하나와 세트 글자, 표시 반이 없으면 세트 이름. 학급 보기는 'A세트'", () => {
+  it("세트 수업: 선생님 보기는 들어가는 반 하나(세트 글자 없음), 표시 반이 없으면 세트 이름. 학급 보기는 'A세트'", () => {
     const set = (lessonId: number, teacherId: number, subjectId: number) =>
       occ({ lessonId, date: "2026-12-02", period: 1, teacherId, subjectId, classIds: [1, 2], groupName: "1학년 A세트", roomId: 1 });
     const s = buildPublicSnapshot(
@@ -163,8 +163,8 @@ describe("학교 밖 보기 사본", () => {
       }),
     );
     const k = (label: string) => s.teachers.find((t) => t.label === label)!.k;
-    expect(s.cells[k("국어1")]["2026-12-02|1"].chips[0]).toEqual(["normal", "국어", "1-2", "", "A"]);
-    expect(s.cells[k("국어2")]["2026-12-02|1"].chips[0]).toEqual(["normal", "수학", "1학년 A세트", "", "A"]);
+    expect(s.cells[k("국어1")]["2026-12-02|1"].chips[0]).toEqual(["normal", "국어", "1-2", ""]);
+    expect(s.cells[k("국어2")]["2026-12-02|1"].chips[0]).toEqual(["normal", "수학", "1학년 A세트", ""]);
     expect(s.cells[s.classes[0].k]["2026-12-02|1"].chips).toEqual([["normal", "A세트", "국어·수학", ""]]);
     // 장소는 선생님·학급 어디에도 적지 않는다
     expect(JSON.stringify(s)).not.toContain("과학실1");

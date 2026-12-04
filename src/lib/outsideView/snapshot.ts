@@ -8,18 +8,17 @@
  *  - 마지막에 모든 글자에서 선생님 실명을 한 번 더 지운다(행사 이름 등에 실명이 들어간 경우).
  */
 import { eventsForCell, type SchoolEvent } from "@/lib/timetable/events";
-import { groupBySet, isFixedSet, setLetter, shortSetName, teacherClassLabel } from "@/lib/timetable/sets";
+import { groupBySet, isFixedSet, shortSetName, teacherClassLabel } from "@/lib/timetable/sets";
 import type { Occurrence } from "@/lib/timetable/types";
 import { toneOf } from "@/lib/tone";
 
 export const SNAPSHOT_TITLE = "바꿀랑 시간표";
 
 /**
- * 칸 하나의 수업: [색, 과목(첫 줄), 둘째 줄, 꼬리표, 세트 글자]
+ * 칸 하나의 수업: [색, 과목(첫 줄), 둘째 줄, 꼬리표]
  *  - 색이 normal 이 아니거나 꼬리표가 '변경'이면 바뀐 수업(보기 화면은 칸을 아이보리로 칠함)
- *  - 세트 글자: 선생님 보기의 세트수업 표시(Ⓐ). 없으면 빠짐
  */
-export type PublicChip = [tone: string, title: string, sub: string, tag: string, set?: string];
+export type PublicChip = [tone: string, title: string, sub: string, tag: string];
 export type PublicCell = {
   /** 행사 띠: [이름, 수업 하지 않음] */
   ev?: [string, boolean][];
@@ -115,11 +114,7 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
       const trace = !here.length && gone.some((g) => g.date === d && g.period === p);
       if (!here.length && !ev && !trace) continue;
       // 반만 적는다(장소·"○○ 대신"은 적지 않음. 바뀐 수업은 칸 색으로 알림)
-      const chips: PublicChip[] = here.map((o) => {
-        const chip: PublicChip = [tone(o), subject(o), lessonClasses(o), tagOf(o)];
-        if (isFixedSet(o) && o.groupName) chip.push(setLetter(o.groupName));
-        return chip;
-      });
+      const chips: PublicChip[] = here.map((o) => [tone(o), subject(o), lessonClasses(o), tagOf(o)]);
       out[`${d}|${p}`] = { ...(ev ? { ev } : {}), chips, ...(trace ? { trace } : {}) };
     }
     cells[t.k] = out;
