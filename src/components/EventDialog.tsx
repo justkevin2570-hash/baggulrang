@@ -5,7 +5,9 @@ import { eventPeriodsLabel, type EventInput, type EventScope } from "@/lib/timet
 import { previewEventAction, saveEventAction } from "@/app/(app)/events/actions";
 
 type Cls = { id: number; grade: number; number: number };
-type Preview = { days: number; lessons: number; teachers: number; classes: number; pending: number; moved: number };
+type Preview = { days: number; lessons: number; teachers: number; classes: number; pending: number; moved: number; kept: number };
+/** 걸리는 수업이 이만큼이면 등록 전에 한 번 더 묻는다(10차 점검 AE4) */
+const BIG_EVENT_LESSONS = 100;
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const withDay = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}(${WD[new Date(`${d}T00:00:00Z`).getUTCDay()]})` : "");
@@ -85,7 +87,9 @@ export default function EventDialog({
 
   function submit() {
     if (v.cancelsLessons && preview?.moved && !window.confirm(`이미 확정된 교체로 이 시간에 옮겨 온 수업 ${preview.moved}개도 하지 않게 됩니다. 필요하면 등록한 뒤 기록 메뉴에서 그 교체를 취소하세요. 등록할까요?`)) return;
-    if (v.cancelsLessons && preview?.pending && !window.confirm(`이 시간에 걸린 진행 중 교체 신청 ${preview.pending}건이 무효가 됩니다. 등록할까요?`)) return;
+    if (v.cancelsLessons && preview && preview.lessons >= BIG_EVENT_LESSONS && !window.confirm(`수업 ${preview.lessons}개(선생님 ${preview.teachers}명)를 하지 않게 됩니다. 걸린 선생님들께 소식이 갑니다. 정말 등록할까요?`)) return;
+    const voided = (preview?.pending ?? 0) - (preview?.kept ?? 0);
+    if (v.cancelsLessons && voided > 0 && !window.confirm(`이 시간에 걸린 진행 중 교체 신청 ${voided}건이 무효가 됩니다. 등록할까요?`)) return;
     setError(null);
     startSave(async () => {
       const res = await saveEventAction(v, editId ?? null);
@@ -263,7 +267,10 @@ export default function EventDialog({
               · 학교 가는 날 {preview.days}일 · 걸리는 수업 <b>{preview.lessons}개</b> (선생님 {preview.teachers}명)
               {preview.pending > 0 &&
                 (v.cancelsLessons ? (
-                  <span className="block text-xs font-semibold text-[#b42318]">· 이 시간에 걸린 진행 중 교체 신청 {preview.pending}건은 등록하면 무효가 되고, 신청하신 선생님께 알림이 갑니다.</span>
+                  <span className="block text-xs font-semibold text-[#b42318]">
+                    {preview.pending > preview.kept && <>· 이 시간에 걸린 진행 중 교체 신청 {preview.pending - preview.kept}건은 등록하면 무효가 되고, 신청하신 선생님께 알림이 갑니다.</>}
+                    {preview.kept > 0 && <span className="block text-amber-800">· 관리자가 승인한 신청 {preview.kept}건은 그대로 두고, 관리자께 확인을 부탁하는 알림이 갑니다.</span>}
+                  </span>
                 ) : (
                   <span className="block text-xs text-amber-800">· 이 시간에 걸린 진행 중 교체 신청 {preview.pending}건이 있습니다. 수업과 함께 적기라 신청은 그대로 둡니다.</span>
                 ))}

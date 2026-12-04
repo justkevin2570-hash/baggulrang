@@ -15,16 +15,18 @@ export async function saveEventAction(raw: unknown, id: number | null): Promise<
   if (!res.ok) return res;
   revalidatePath("/", "layout");
   const name = String((raw as { name?: string })?.name ?? "").trim();
-  const extra = res.expired ? ` 그 시간에 걸린 교체 신청 ${res.expired}건은 무효로 하고 신청하신 선생님께 알렸습니다.` : "";
+  const extra =
+    (res.expired ? ` 그 시간에 걸린 교체 신청 ${res.expired}건은 무효로 하고 신청하신 선생님께 알렸습니다.` : "") +
+    (res.kept ? ` 관리자가 승인한 신청 ${res.kept}건은 그대로 두고 관리자께 알렸습니다.` : "");
   return { ok: true, message: `${id ? `행사 ${quoteEul(name)} 고쳤습니다.` : `행사 ${quoteEul(name)} 등록했습니다.`}${extra}` };
 }
 
 /** 행사 처리 창 아래 미리보기(걸리는 수업 수 등) */
 export async function previewEventAction(raw: unknown): Promise<{ ok: true; preview: EventPreview } | { ok: false; error: string }> {
-  await requireEventManager();
+  const user = await requireEventManager();
   const parsed = parseEventInput(raw);
   if (!parsed.ok) return parsed;
-  return { ok: true, preview: await previewEvent(parsed.input) };
+  return { ok: true, preview: await previewEvent(parsed.input, user) };
 }
 
 /** 교체 화면 오른쪽 클릭 '행사 취소' */

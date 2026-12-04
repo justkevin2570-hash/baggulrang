@@ -57,9 +57,9 @@ export function describeChange(m: Master, before: Occurrence[], ops: Op[]): stri
 }
 
 /** 진행 중(승인 대기·승인됨) 교체 신청. exceptId 신청은 뺀다. */
-export async function loadOpenRequests(exceptId?: number): Promise<(OpenRequest & { teacherId: number; summary: string; requestedBy: number })[]> {
+export async function loadOpenRequests(exceptId?: number): Promise<(OpenRequest & { teacherId: number; summary: string; requestedBy: number; status: string })[]> {
   const rows = await db
-    .select({ id: schema.changeRequests.id, ops: schema.changeRequests.ops, teacherId: schema.changeRequests.teacherId, summary: schema.changeRequests.summary, requestedBy: schema.changeRequests.requestedBy })
+    .select({ id: schema.changeRequests.id, ops: schema.changeRequests.ops, teacherId: schema.changeRequests.teacherId, summary: schema.changeRequests.summary, requestedBy: schema.changeRequests.requestedBy, status: schema.changeRequests.status })
     .from(schema.changeRequests)
     .where(inArray(schema.changeRequests.status, ["pending", "approved"]));
   return rows.filter((r) => r.id !== exceptId);
