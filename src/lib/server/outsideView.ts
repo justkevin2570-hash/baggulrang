@@ -16,6 +16,7 @@ import { syncPublicNames } from "./publicNames";
 import { addDays, dayPlanOf, schoolDaysOfWeek, todayKST, weekStart } from "@/lib/timetable/dates";
 import { buildPublicSnapshot, type PublicSnapshot } from "@/lib/outsideView/snapshot";
 import { VIEWER_HTML } from "@/lib/outsideView/viewer";
+import { OUTSIDE_ICONS } from "@/lib/outsideView/icons";
 
 /* ───────── 설정 파일 ───────── */
 
@@ -112,7 +113,7 @@ export async function buildSnapshotNow(now = new Date()): Promise<PublicSnapshot
 
 /** 만든 때만 다른 사본은 같은 것으로 본다 */
 /** 올린 것이 같은지 보는 값: 시간표 자료와 보기 화면(index.html)을 함께. 업데이트로 화면만 바뀌어도 다시 올린다 */
-const hashOf = (s: PublicSnapshot) => crypto.createHash("sha256").update(JSON.stringify({ ...s, at: "" })).update(VIEWER_HTML).digest("hex");
+const hashOf = (s: PublicSnapshot) => crypto.createHash("sha256").update(JSON.stringify({ ...s, at: "" })).update(VIEWER_HTML).update(SITE_MANIFEST).update(JSON.stringify(OUTSIDE_ICONS)).digest("hex");
 
 /* ───────── GitHub ───────── */
 
@@ -181,18 +182,46 @@ function expiryOf(h: Headers): string | null | undefined {
 const enc = encodeURIComponent;
 
 /** 파일들을 이전 기록 없이 올린다(부모 없는 커밋으로 가지를 덮어씀) */
-async function pushFiles(c: Pick<OutsideConfig, "org" | "repo" | "branch" | "token">, files: Record<string, string>, message: string) {
+async function pushFiles(c: Pick<OutsideConfig, "org" | "repo" | "branch" | "token">, files: Record<string, SiteFile>, message: string) {
   const base = `/repos/${enc(c.org)}/${enc(c.repo)}`;
-  const tree = await gh(c.token, "POST", `${base}/git/trees`, {
-    tree: Object.entries(files).map(([p, content]) => ({ path: p, mode: "100644", type: "blob", content })),
-  });
+  const entries = [];
+  for (const [p, f] of Object.entries(files)) {
+    if (typeof f === "string") entries.push({ path: p, mode: "100644", type: "blob", content: f });
+    else {
+      // 그림 파일은 글자로 넣을 수 없어 먼저 blob 으로 올린다
+      const blob = await gh(c.token, "POST", `${base}/git/blobs`, { content: f.base64, encoding: "base64" });
+      entries.push({ path: p, mode: "100644", type: "blob", sha: blob.json.sha });
+    }
+  }
+  const tree = await gh(c.token, "POST", `${base}/git/trees`, { tree: entries });
   const commit = await gh(c.token, "POST", `${base}/git/commits`, { message, tree: tree.json.sha, parents: [] });
   await gh(c.token, "PATCH", `${base}/git/refs/heads/${enc(c.branch)}`, { sha: commit.json.sha, force: true });
   return commit;
 }
 
-function siteFiles(s: PublicSnapshot): Record<string, string> {
+/** 올릴 파일: 글자, 또는 그림(base64) */
+type SiteFile = string | { base64: string };
+
+/** 홈 화면에 추가할 때 쓰는 이름·아이콘(사이트 주소 아래 어디서든 열리게 모두 상대 주소) */
+const SITE_MANIFEST = JSON.stringify({
+  name: "바꿀랑 시간표",
+  short_name: "바꿀랑",
+  lang: "ko",
+  start_url: "./",
+  scope: "./",
+  display: "standalone",
+  background_color: "#f5f5f1",
+  theme_color: "#FF6F61",
+  icons: [
+    { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+    { src: "icon.svg", sizes: "any", type: "image/svg+xml" },
+  ],
+});
+
+function siteFiles(s: PublicSnapshot): Record<string, SiteFile> {
   return {
+    ...OUTSIDE_ICONS,
+    "manifest.webmanifest": SITE_MANIFEST,
     "index.html": VIEWER_HTML,
     "data.json": JSON.stringify(s),
     ".nojekyll": "\n",

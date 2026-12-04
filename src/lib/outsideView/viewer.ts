@@ -11,6 +11,10 @@ export const VIEWER_HTML = String.raw`<!doctype html>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>바꿀랑 시간표</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FF6F61">
 <style>
   :root { --ink:#111; --paper:#f5f5f1; --line:#e2e2dc; --edge:#cfcfc7; --muted:#55554f; --quiet:#d9d9d2; --signal:#ff6a3d; }
   * { box-sizing: border-box; }
