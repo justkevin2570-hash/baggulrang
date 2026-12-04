@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { IconBriefcase, IconCalendar, IconCalendarTime, IconCheck, IconFileSpreadsheet, IconLock, IconSchool, IconSettings, IconTable, IconUsers, type Icon } from "@tabler/icons-react";
 import { and, eq, isNotNull } from "drizzle-orm";
-import path from "node:path";
-import { db, schema, DB_FILE } from "@/db";
+import { db, schema } from "@/db";
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
+import BackupCard from "./BackupCard";
 
 export const metadata = { title: "관리" };
 
@@ -47,9 +47,6 @@ export default async function SettingsHub() {
     { done: active.length > 0 && noAccount === 0, label: "계정 나눠 주기", todo: noAccount ? `계정 ${noAccount}명 남음` : "선생님 넣기", href: "/admin/teachers" },
   ];
   const doneN = steps.filter((x) => x.done).length;
-
-  // 백업 폴더: scripts/backup.ps1 은 DB 가 든 자료 폴더 안 backups 에 쌓는다(학교 PC 면 C:\BaggulrangData\backups)
-  const backupDir = path.join(path.dirname(DB_FILE), "backups");
 
   const blocked = new Set(m.teacherBlocks.map((b) => b.teacherId)).size;
   const groups: { title: string; hint: string; cards: Card[] }[] = [
@@ -135,14 +132,7 @@ export default async function SettingsHub() {
         </section>
       ))}
 
-      <p className="border-t border-line pt-4 text-sm text-muted">
-        <b className="font-semibold text-ink">백업</b>은 교무실 서버 PC가 9시~17시 매시 정각과 업데이트 직전에 저절로 합니다(30일 보관). 백업 파일은 그 PC의{" "}
-        <span className="mono rounded bg-faint px-1.5 py-0.5 text-ink">{backupDir}</span> 폴더에 있습니다. 되살리기와 USB 복사는{" "}
-        <Link href="/help#backup" className="underline underline-offset-2">
-          도움말
-        </Link>
-        을 보세요.
-      </p>
+      <BackupCard />
     </div>
   );
 }

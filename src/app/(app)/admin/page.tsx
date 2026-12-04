@@ -4,7 +4,8 @@ import { IconAlertTriangle, IconArrowsExchange, IconCalendarEvent, IconCircleChe
 import { requireAdmin } from "@/lib/server/auth";
 import { getMaster, loadAbsences, untimedPeriods } from "@/lib/server/data";
 import { eq, and, inArray, isNotNull } from "drizzle-orm";
-import { db, schema } from "@/db";
+import { db, schema, DB_FILE } from "@/db";
+import { readUsbStatus } from "@/lib/usbBackup";
 import SubmitButton from "@/components/SubmitButton";
 import { Notice } from "@/components/AdminHead";
 import VacancyList from "@/components/VacancyList";
@@ -55,9 +56,14 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
         const day = k.toISOString().slice(0, 10);
         return day === today ? `오늘 ${hm}` : `${formatDateShort(day)} ${hm}`;
       })()}`
-    : "자동 백업 기록이 아직 없습니다(교무실 PC에서 9시~17시 매시 정각에 합니다)";
+    : "자동 백업 기록이 아직 없습니다(교무실 PC에서 9시~19시 매시 정각에 합니다)";
   if (backupDays != null && backupDays > 3)
     todo.push({ text: `마지막 백업이 ${Math.floor(backupDays)}일 전입니다. 교무실 PC가 꺼져 있었거나 백업이 실패하고 있습니다`, href: "/help#backup", label: "백업 방법 보기" });
+  // USB 백업: PC 디스크가 고장 나도 살릴 수 있게. 한 번도 없거나 7일 넘으면 알린다
+  const usb = readUsbStatus(DB_FILE);
+  const usbDays = usb ? (Date.now() - Date.parse(usb.at)) / 86_400_000 : null;
+  if (usbDays == null) todo.push({ text: "USB 백업을 아직 하지 않았습니다. 교무실 PC가 고장 나면 시간표 자료를 모두 잃을 수 있습니다", href: "/admin/settings#backup", label: "USB 백업" });
+  else if (usbDays > 7) todo.push({ text: `마지막 USB 백업이 ${Math.floor(usbDays)}일 전입니다. 교무실 서버 PC에 USB를 꽂아 주세요`, href: "/admin/settings#backup", label: "USB 백업" });
 
   // 학교 밖 보기: 올리기가 계속 실패하거나 열쇠가 곧 만료되면 알린다
   const outside = outsideStatus();

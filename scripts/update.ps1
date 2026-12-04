@@ -3,6 +3,7 @@
 #   방금 올라온 버전이면 GitHub 이 다 만들 때까지 기다리고(최대 15분), 그래도 없으면 이 PC 에서 직접 만든다(npm ci → next build, 몇 분).
 #   이미 최신이면 아무것도 바꾸지 않는다(그래도 다시 받으려면 -Force).
 # DB 구조 변경은 서버가 켜질 때 자동 적용된다. 새 버전이 열리지 않으면 옛 실행 폴더로 저절로 되돌린다.
+# 서버를 멈춘 뒤 어디서 실패하든(바꿔 끼우기·작업 등록 등) 실행 폴더를 맞춰 두고 서버를 다시 켠 뒤 끝낸다(꺼진 채 끝나지 않게).
 # 실행: 바탕화면 '바꿀랑 업데이트' 더블클릭(관리자 권한 창에서 '예'), 또는  powershell -ExecutionPolicy Bypass -File scripts\update.ps1
 # 새 코드를 받는 방법은 둘 중 하나(알아서 고른다):
 #   · GitHub 에 연결된 폴더(.git 있음) → git fetch 후 앞으로 감기(기록이 새로 정리됐으면 새 버전으로 바꿔 끼움)
@@ -42,9 +43,23 @@ function Wait-RuntimeManifest([string]$commit) {
   return $m
 }
 
-function Fail([string]$msg) { Say $msg Red; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; [Environment]::Exit(1) }
+# 서버를 멈췄는지(멈췄으면 실패해도 다시 켜고 끝낸다)
+$script:ServerStopped = $false
+function Fail([string]$msg) {
+  if ($script:ServerStopped) {
+    $script:ServerStopped = $false
+    Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
+    try {
+      if (Repair-Runtime) { Say "실행 폴더를 지난번 것으로 되살렸습니다." Yellow }
+      Start-AppServer
+      if (Wait-AppReady 120) { $msg += "`n서버는 다시 켰습니다(지금 쓰던 버전으로 쓸 수 있습니다)." }
+      else { Show-ServerLog; $msg += "`n서버를 다시 켰지만 아직 열리지 않습니다. PC 를 다시 켜 보고, 그래도 안 되면 위의 기록을 관리하는 분께 보여 주세요." }
+    } catch { $msg += "`n서버를 다시 켜지 못했습니다($($_.Exception.Message)). PC 를 다시 켜 주세요." }
+  }
+  Say $msg Red; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; [Environment]::Exit(1)
+}
 # 예상하지 못한 오류도 창이 바로 닫히지 않게 문구를 보여 주고 기다린다
-trap { Fail "업데이트 중 문제가 생겼습니다: $($_.Exception.Message)`n지금 쓰던 버전은 그대로이거나 옛 버전으로 되돌려져 있습니다." }
+trap { Fail "업데이트 중 문제가 생겼습니다: $($_.Exception.Message)" }
 
 # ZIP 방식이면 먼저 쓸 ZIP 을 찾고 확인을 받는다(백업 전에: 없으면 아무것도 하지 않는다)
 if (-not $linked) {
@@ -66,12 +81,22 @@ if (-not $linked) {
   if ($answer -ne "예") { Say "멈췄습니다. 아무것도 바뀌지 않았습니다."; Start-Sleep -Seconds 3; [Environment]::Exit(0) }
 }
 
-# 예전 Docker 판에서 처음 넘어오는 경우: 설치.cmd 가 데이터 옮기기까지 한다
+# 자료(DB) 파일이 없을 때: 쓰던 PC 에서 없어졌으면 되살리기를, 예전 Docker 판에서 처음 넘어오면 설치를 안내한다
 if (-not (Test-Path $DbFile)) {
-  Say "아직 새 방식(SQLite)으로 설치되지 않았습니다. 프로젝트 폴더의 '설치.cmd' 를 실행하세요(예전 Docker 판 데이터도 그때 옮깁니다)." Yellow
+  if (Get-KnownDbFile) {
+    Say "자료 파일(DB)이 없습니다: $DbFile" Red
+    Say "지난번에는 $(Get-KnownDbFile) 를 썼습니다. 자료 폴더가 옮겨졌거나 지워졌을 수 있습니다." Yellow
+    Say "프로젝트 폴더의 '설치.cmd' 를 실행하면 가장 최근 백업(또는 USB 의 '바꿀랑 백업' 폴더 파일)으로 되살릴 수 있습니다." Yellow
+  } else {
+    Say "아직 새 방식(SQLite)으로 설치되지 않았습니다. 프로젝트 폴더의 '설치.cmd' 를 실행하세요(예전 Docker 판 데이터도 그때 옮깁니다)." Yellow
+  }
   Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null
   [Environment]::Exit(1)
 }
+
+# 지난 업데이트가 바꿔 끼우다 멈춰 실행 폴더가 없으면 먼저 되살린다(백업에 실행 폴더가 필요하다)
+Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
+try { if (Repair-Runtime) { Say "실행 폴더가 없어 지난번 것으로 되살렸습니다." Yellow; Start-AppServer } } catch { Fail "실행 폴더를 되살리지 못했습니다: $($_.Exception.Message)`n설치.cmd 를 다시 실행하세요(자료는 그대로입니다)." }
 
 # 예전 이름(timetable)으로 설치된 PC 면 바꿀랑 이름으로 옮긴다(자료 폴더 · DB · 작업 스케줄러 · 방화벽 규칙)
 $null = Move-OldNames
@@ -129,24 +154,31 @@ try {
 } catch { Fail "$($_.Exception.Message)`n지금 쓰던 버전은 그대로 켜져 있습니다." }
 
 Say "▶ 바꿔 끼우기(잠깐 멈춤)" Cyan
+# 바꿔 끼우는 동안 서버 지킴이가 실행 폴더를 건드리지 않게 표시해 두고, 이제부터 실패하면 서버를 다시 켜고 끝낸다
+Set-Content -Path (Get-UpdateMark) -Value (Get-Date -Format "yyyy-MM-dd HH:mm:ss") -Encoding UTF8
+$script:ServerStopped = $true
 Stop-AppServer
-Switch-Runtime
+try { Switch-Runtime } catch { Fail "새 버전으로 바꿔 끼우지 못했습니다: $($_.Exception.Message)" }
 # 서버·백업 작업 등록을 지금 방식으로 맞춘다
-& (Join-Path $PSScriptRoot "server-task.ps1")
+try { & (Join-Path $PSScriptRoot "server-task.ps1") } catch { Say "서버 작업을 새로 등록하지 못했습니다(지금 등록된 것으로 켭니다): $($_.Exception.Message)" Yellow }
 try { & (Join-Path $PSScriptRoot "backup-task.ps1") } catch { Say "자동 백업 시간을 새로 등록하지 못했습니다(설치.cmd 를 다시 실행하면 등록됩니다)." Yellow }
 # HTTPS 를 켜 둔 PC 면 새 Caddyfile 을 검사해 적용하고 작업 등록을 맞춘다(검사에 실패하면 예전 설정 그대로)
 try { & (Join-Path $PSScriptRoot "https.ps1") -Refresh } catch { Say "HTTPS 설정을 새로 맞추지 못했습니다(예전 설정으로 계속 켜 둡니다): $($_.Exception.Message)" Yellow }
+Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
 Start-AppServer
 if (-not (Wait-AppReady 180)) {
   Show-ServerLog
   Say "새 버전이 열리지 않아 옛 버전으로 되돌립니다…" Yellow
   Stop-AppServer
-  if (Undo-SwitchRuntime) {
+  $undone = $false
+  try { $undone = Undo-SwitchRuntime } catch { Say $_.Exception.Message Yellow }
+  if ($undone) {
     Start-AppServer
-    if (Wait-AppReady 120) { Fail "옛 버전으로 되돌렸습니다(지금은 예전처럼 쓸 수 있습니다). 위의 기록을 관리하는 분께 보여 주세요." }
+    if (Wait-AppReady 120) { $script:ServerStopped = $false; Fail "옛 버전으로 되돌렸습니다(지금은 예전처럼 쓸 수 있습니다). 위의 기록을 관리하는 분께 보여 주세요." }
   }
   Fail "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요. 데이터는 백업($BackupDir)에 있습니다."
 }
+$script:ServerStopped = $false
 # 바탕화면 바로가기도 새 이름·아이콘으로(이름이 바뀐 버전에서 넘어올 때)
 try { Write-DesktopShortcuts } catch { Say "바탕화면 바로가기를 새로 만들지 못했습니다(앱은 정상입니다): $($_.Exception.Message)" Yellow }
 Say "업데이트했습니다. 브라우저에서 $Url 을 확인하세요." Green

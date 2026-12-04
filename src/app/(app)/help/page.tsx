@@ -135,7 +135,7 @@ export default async function HelpPage() {
               <Link href="/admin/absences" className="underline underline-offset-4">복무</Link>: 출장·연가 등을 직접 적거나 잘못 적힌 것을 지웁니다. 종일·여러 날도 됩니다. 그 시간에 수업이 있으면 시간표에 분홍 칸으로 표시되니 대강·교체를 넣어 주세요.
             </li>
             <li id="backup">
-              <b>백업·업데이트</b>: 교무실 PC가 9시~17시 매시 정각에 저절로 백업합니다(그 시간에 꺼져 있었으면 다음에 켤 때). 마지막 백업 시각은 &lsquo;오늘&rsquo; 화면 아래에 나오고, 사흘 넘게 없으면 알려 줍니다. 업데이트(바탕화면 &lsquo;바꿀랑 업데이트&rsquo;)할 때도 먼저 백업합니다. 백업 폴더 위치는 &lsquo;관리&rsquo; 화면 맨 아래에 나옵니다. 손으로 할 때는 서버 PC의 프로젝트 폴더에서 <span className="mono">scripts\backup.ps1</span>(백업), <span className="mono">scripts\update.ps1</span>(백업 뒤 새 버전으로 바꾸기), <span className="mono">scripts\restore.ps1</span>(백업으로 되살리기)을 실행합니다. 백업 파일은 USB 등 다른 곳에도 복사해 두세요.
+              <b>백업·업데이트</b>: 교무실 PC가 9시~19시 매시 정각에 저절로 백업합니다(그 시간에 꺼져 있었으면 다음에 켤 때). 최근 2일은 모두, 30일까지는 하루 하나, 그 전은 달마다 하나씩 남깁니다. 마지막 백업 시각은 &lsquo;오늘&rsquo; 화면 아래에 나오고, 사흘 넘게 없으면 알려 줍니다. 업데이트(바탕화면 &lsquo;바꿀랑 업데이트&rsquo;)할 때도 먼저 백업합니다. 백업 폴더 위치는 &lsquo;관리&rsquo; 화면 맨 아래에 나옵니다. 손으로 할 때는 서버 PC의 프로젝트 폴더에서 <span className="mono">scripts\backup.ps1</span>(백업), <span className="mono">scripts\update.ps1</span>(백업 뒤 새 버전으로 바꾸기), <span className="mono">scripts\restore.ps1</span>(백업으로 되살리기)을 실행합니다. <b>USB 백업</b>: &lsquo;관리&rsquo; 화면 맨 아래 &lsquo;USB 백업&rsquo;에서 교무실 PC에 꽂은 USB를 한 번 골라 두면, 그 USB가 꽂혀 있을 때마다 자동 백업이 그 날 백업을 USB의 &lsquo;바꿀랑 백업&rsquo; 폴더에 복사합니다(일주일 넘게 없으면 &lsquo;오늘&rsquo; 화면에 알림). PC가 고장 나면 새 PC에 설치하면서 USB를 꽂아 두면 설치가 그 백업으로 되살리기를 묻습니다.
             </li>
           </ul>
         </>

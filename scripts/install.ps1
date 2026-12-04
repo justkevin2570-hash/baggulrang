@@ -177,9 +177,48 @@ if (-not (Test-Path $envFile)) {
 Step "4. 앱 받기(GitHub 이 만들어 둔 것을 받습니다. 받지 못하면 이 PC 에서 직접 만들어 5~10분)"
 try { Get-Runtime (Get-CodeCommit) } catch { Stop-Install $_.Exception.Message }
 
+# ── 5. 자료 파일이 없어졌을 때(쓰던 PC): 빈 시간표로 새로 시작하지 않고 백업에서 되살린다 ──
+$restoredFrom = $null
+if (-not (Test-Path $DbFile) -and (Get-KnownDbFile)) {
+  Step "5. 자료 파일 되살리기"
+  Say "  이 PC 에서 쓰던 자료 파일(DB)이 없습니다: $DbFile" Red
+  Say "  (지난번에는 $(Get-KnownDbFile) 를 썼습니다. 자료 폴더 이름이나 드라이브가 바뀌었다면 이 창을 닫고 먼저 제자리로 돌려 두세요)" Yellow
+  # 되살릴 후보: 자료 폴더의 가장 최근 백업, 그리고 꽂혀 있는 USB 의 '바꿀랑 백업' 폴더
+  $cands = @()
+  $local = Get-LatestBackup
+  if ($local) { $cands += $local }
+  foreach ($d in [IO.DriveInfo]::GetDrives()) {
+    if (-not $d.IsReady) { continue }
+    $f = Join-Path $d.RootDirectory.FullName "바꿀랑 백업"
+    $u = Get-ChildItem $f -Filter "baggulrang-*.db" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($u) { $cands += $u }
+  }
+  $pick = $cands | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($pick) {
+    Say "  가장 최근 백업: $($pick.FullName)  ($($pick.LastWriteTime))"
+    $a = Read-Host "  이 백업으로 되살릴까요? (예 = 되살리기 / 새로 = 빈 시간표로 새로 시작 / 그 밖 = 멈춤)"
+  } else {
+    Say "  백업 파일을 찾지 못했습니다($BackupDir, USB 의 '바꿀랑 백업' 폴더)." Yellow
+    $a = Read-Host "  빈 시간표로 새로 시작할까요? (새로 = 새로 시작 / 그 밖 = 멈춤. USB 를 꽂고 다시 실행해도 됩니다)"
+  }
+  if ($pick -and $a -eq "예") {
+    Stop-AppServer
+    Remove-Item "$DbFile-wal", "$DbFile-shm" -ErrorAction SilentlyContinue
+    Copy-Item -LiteralPath $pick.FullName "$DbFile.tmp" -Force
+    Move-Item "$DbFile.tmp" $DbFile -Force
+    $restoredFrom = $pick.FullName
+    Say "  되살렸습니다: $($pick.Name)" Green
+  } elseif ($a -eq "새로") {
+    Set-KnownDbFile ""
+    Say "  빈 시간표로 새로 시작합니다." Yellow
+  } else {
+    Stop-Install "멈췄습니다. 아무것도 바뀌지 않았습니다. 자료 폴더를 확인하거나 USB 를 꽂은 뒤 설치.cmd 를 다시 실행하세요."
+  }
+}
+
 # ── 5. 예전 Docker 판 데이터 ──
 $docker = $null
-if (-not (Test-Path $DbFile)) { $docker = Find-DockerApp }
+if (-not (Test-Path $DbFile) -and -not (Get-KnownDbFile)) { $docker = Find-DockerApp }
 if ($docker -and $docker.NotRunning) {
   Step "5. 예전 Docker 판 데이터"
   Say "  Docker 가 깔려 있지만 켜지지 않아 예전 데이터가 있는지 볼 수 없습니다." Yellow
@@ -199,7 +238,11 @@ if ($docker) {
 # ── 6. 서버 등록·켜기 ──
 Step "6. 서버 켜기(PC 를 켜면 저절로 켜지게)"
 Stop-AppServer
-Switch-Runtime
+try { Switch-Runtime } catch {
+  # 실행 폴더를 지난번 것으로 맞추고 서버를 다시 켠 뒤 멈춘다(꺼진 채 끝나지 않게)
+  try { $null = Repair-Runtime; Start-AppServer } catch { }
+  Stop-Install "새로 만든 앱으로 바꿔 끼우지 못했습니다: $($_.Exception.Message)`n열어 둔 탐색기 창을 닫고 설치.cmd 를 다시 실행하세요."
+}
 & (Join-Path $PSScriptRoot "server-task.ps1")
 Start-AppServer
 Say "  앱이 준비되기를 기다리는 중…"
@@ -235,7 +278,7 @@ powercfg /change standby-timeout-ac 0 | Out-Null
 powercfg /change hibernate-timeout-ac 0 | Out-Null
 Say "  절전: 꺼지지 않게(화면만 꺼짐)" Green
 & (Join-Path $PSScriptRoot "backup-task.ps1")
-Say "  자동 백업을 등록했습니다: 매일 9시~17시 매시 정각(그 시간에 PC 가 꺼져 있었으면 다음에 켤 때) → $BackupDir" Green
+Say "  자동 백업을 등록했습니다: 매일 9시~19시 매시 정각(그 시간에 PC 가 꺼져 있었으면 다음에 켤 때) → $BackupDir" Green
 
 # ── 9. 업데이트 받을 준비(git) ──
 Step "9. 업데이트 받을 준비"
@@ -280,7 +323,9 @@ if ($ips) {
 }
 $lines += "※ PC 를 켜면 앱이 저절로 켜집니다(Windows 로그인 없이도). 꺼지지 않게만 해 두세요."
 $lines += "※ 데이터: $DataDir"
-$lines += "※ 백업: $BackupDir  (9~17시 매시·업데이트 직전에 저절로, 30일 보관. USB 등에도 가끔 복사해 두세요)"
+$lines += "※ 백업: $BackupDir  (9~19시 매시·업데이트 직전에 저절로. 최근 2일 모두 · 30일은 하루 하나 · 그 전은 달마다 하나)"
+$lines += "※ USB 백업: 관리 화면 맨 아래 'USB 백업'에서 USB 를 한 번 골라 두면, 그 USB 가 꽂혀 있을 때마다 저절로 복사합니다(일주일에 한 번은 꽂아 두세요)."
+if ($restoredFrom) { $lines += "※ 자료 파일을 이 백업으로 되살렸습니다: $restoredFrom" }
 $lines += "※ 처음 할 일: 관리자로 로그인 → 설정 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
 $lines += "※ 프로그램 폴더: $Root"
 if ($From -and (Test-Path -LiteralPath $From)) { $lines += "※ 받은 폴더($From)와 내려받은 ZIP 은 이제 지워도 됩니다." }

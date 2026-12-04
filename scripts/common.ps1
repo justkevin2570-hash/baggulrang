@@ -378,23 +378,81 @@ function Get-Runtime([string]$commit, $manifest = $null) {
   Build-Runtime
 }
 
-# runtime.new 를 runtime 으로 바꿔 끼운다(서버는 멈춘 상태에서). 옛 것은 runtime.old 로 남긴다
+# 폴더 지우기·이름 바꾸기를 몇 번 다시 해 본다(백신이 방금 푼 파일을 검사 중이거나, 탐색기가 폴더를 열어 두었거나, node 가 파일을 아직 놓지 않았을 때)
+function Invoke-Retry([scriptblock]$action, [string]$what, [int]$tries = 10) {
+  for ($i = 1; $i -le $tries; $i++) {
+    try { & $action; return } catch {
+      if ($i -eq $tries) { throw "$what 못했습니다(다른 프로그램이 그 폴더를 쓰고 있을 수 있습니다. 열어 둔 탐색기 창을 닫아 보세요): $($_.Exception.Message)" }
+      Start-Sleep -Seconds 3
+    }
+  }
+}
+
+# runtime.new 를 runtime 으로 바꿔 끼운다(서버는 멈춘 상태에서). 옛 것은 runtime.old 로 남긴다.
+# 중간에 실패하면 runtime 을 원래대로 돌려 두고 오류를 낸다(실행 폴더가 사라진 채로 끝나지 않게)
 function Switch-Runtime {
   $new = Join-Path $Root "runtime.new"
   $old = Join-Path $Root "runtime.old"
   if (-not (Test-Path (Join-Path $new "server.js"))) { throw "새 실행 폴더(runtime.new)가 없습니다." }
-  if (Test-Path $old) { Remove-Item -Recurse -Force $old }
-  if (Test-Path $RuntimeDir) { Rename-Item $RuntimeDir "runtime.old" }
-  Rename-Item $new "runtime"
+  if (Test-Path $old) { Invoke-Retry { Remove-Item -Recurse -Force $old -ErrorAction Stop } "지난 실행 폴더(runtime.old)를 지우지" }
+  if (Test-Path $RuntimeDir) { Invoke-Retry { Rename-Item $RuntimeDir "runtime.old" -ErrorAction Stop } "실행 폴더(runtime) 이름을 바꾸지" }
+  try {
+    Invoke-Retry { Rename-Item $new "runtime" -ErrorAction Stop } "새 실행 폴더를 끼우지"
+  } catch {
+    # 옛 것을 제자리로(되돌리기도 실패하면 Repair-Runtime 이 다음에 맞춘다)
+    if (-not (Test-Path $RuntimeDir) -and (Test-Path $old)) { try { Invoke-Retry { Rename-Item $old "runtime" -ErrorAction Stop } "실행 폴더를 되돌리지" 5 } catch { } }
+    throw
+  }
 }
 
 # 업데이트가 실패했을 때 옛 실행 폴더로 되돌린다
 function Undo-SwitchRuntime {
   $old = Join-Path $Root "runtime.old"
   if (-not (Test-Path (Join-Path $old "server.js"))) { return $false }
-  if (Test-Path $RuntimeDir) { Remove-Item -Recurse -Force $RuntimeDir }
-  Rename-Item $old "runtime"
+  if (Test-Path $RuntimeDir) { Invoke-Retry { Remove-Item -Recurse -Force $RuntimeDir -ErrorAction Stop } "새 실행 폴더를 지우지" }
+  Invoke-Retry { Rename-Item $old "runtime" -ErrorAction Stop } "옛 실행 폴더를 되돌리지"
   return $true
+}
+
+# 실행 폴더(runtime)가 없거나 망가졌으면 runtime.old(지난번에 쓰던 것) 또는 runtime.new(받아 둔 새 것)로 되살린다. 되살렸으면 $true
+# 업데이트가 바꿔 끼우는 도중이면(업데이트 표시 파일이 30분 안) 건드리지 않는다
+function Repair-Runtime {
+  if (Test-Path (Join-Path $RuntimeDir "server.js")) { return $false }
+  if (Test-UpdateRunning) { return $false }
+  foreach ($n in @("runtime.old", "runtime.new")) {
+    $c = Join-Path $Root $n
+    if (Test-Path (Join-Path $c "server.js")) {
+      if (Test-Path $RuntimeDir) { Invoke-Retry { Remove-Item -Recurse -Force $RuntimeDir -ErrorAction Stop } "망가진 실행 폴더를 지우지" 5 }
+      Invoke-Retry { Rename-Item $c "runtime" -ErrorAction Stop } "실행 폴더를 되살리지" 5
+      return $true
+    }
+  }
+  return $false
+}
+
+# 업데이트가 서버를 멈추고 바꿔 끼우는 동안 남기는 표시 파일(서버 지킴이가 그사이 실행 폴더를 건드리지 않게)
+function Get-UpdateMark { Join-Path $DataDir "updating.txt" }
+function Test-UpdateRunning {
+  $f = Get-UpdateMark
+  return (Test-Path $f) -and ((Get-Item $f).LastWriteTime -gt (Get-Date).AddMinutes(-30))
+}
+
+# ── 자료(DB) 파일 위치 기록 ──
+# 서버 지킴이가 DB 를 볼 때마다 프로그램 폴더의 data-location.txt 에 그 경로를 적어 둔다.
+# 적어 둔 것이 있는데 DB 가 없으면(자료 폴더 이름·드라이브가 바뀜, 백신 격리 등) 빈 시간표로 새로 켜지 않는다.
+function Get-DataMarkFile { Join-Path $Root "data-location.txt" }
+function Get-KnownDbFile {
+  $f = Get-DataMarkFile
+  if (-not (Test-Path $f)) { return "" }
+  return "$(Get-Content $f -Raw -Encoding UTF8)".Trim()
+}
+function Set-KnownDbFile([string]$path) {
+  if ($path) { [IO.File]::WriteAllText((Get-DataMarkFile), $path, (New-Object Text.UTF8Encoding($false))) }
+  else { Remove-Item (Get-DataMarkFile) -ErrorAction SilentlyContinue }
+}
+# 가장 최근 백업 파일(자료 폴더 backups, 없으면 $null)
+function Get-LatestBackup {
+  Get-ChildItem $BackupDir -Filter "*.db" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)-' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 
 # 서버 스크립트(runtime\scripts\*.cjs)를 DB 위치를 알려 주고 실행. 종료 코드를 돌려준다

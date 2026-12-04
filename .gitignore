@@ -59,3 +59,6 @@ next-env.d.ts
 
 # 이 PC 에 깐 바꿀랑 알림(PC 알림 프로그램, 계정마다 알림\계정 이름)
 /알림/
+
+# 서버 지킴이가 적는 자료(DB) 파일 위치(scripts/run-server.ps1)
+/data-location.txt

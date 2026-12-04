@@ -23,7 +23,7 @@
    - 먼저 이 PC에서 돌아가는지(Windows · 메모리 · 공간 · 인터넷) **점검**합니다. 안 되는 것이 있으면 이유를 보여 주고 아무것도 바꾸지 않은 채 멈춥니다.
    - 통과하면 설치할 곳을 보여 주고 **설치할지 묻습니다.** `예`를 입력하면 설치합니다(다른 것을 입력하면 점검만 하고 끝). 처음에는 5~10분 걸립니다.
    - Node.js · Git 설치, 앱 만들기, 서버 등록(PC를 켜면 Windows 로그인 없이도 앱이 켜짐)까지 알아서 합니다. 재부팅은 필요 없습니다.
-   - 방화벽 열기, 절전 끄기, 자동 백업(9시~17시 매시 정각)도 함께 해 둡니다.
+   - 방화벽 열기, 절전 끄기, 자동 백업(9시~19시 매시 정각)도 함께 해 둡니다.
 3. 중간에 **관리자 아이디와 비밀번호**를 물으면 정해서 적습니다. 직접 하는 일은 이것뿐입니다.
 4. 끝나면 **선생님들께 안내할 주소**(예: `http://192.168.0.10:3000`)가 나옵니다. 같은 내용이 폴더의 `설치 결과.txt`에도 저장됩니다.
 
@@ -168,14 +168,14 @@ http://localhost:3000 접속. 데모 계정:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\update.ps1          # 백업 → 새 코드 → 새 실행 폴더(GitHub 이 만든 것, 안 되면 직접) → 바꿔 끼우기. -Force: 최신이어도 다시
-powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만(C:\BaggulrangData\backups 에 .db, 30일 지난 것은 지움)
+powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만(C:\BaggulrangData\backups 에 .db, 오래된 것은 세대별 정리, USB 백업 폴더가 있으면 복사)
 powershell -ExecutionPolicy Bypass -File scripts\restore.ps1         # 가장 최근 백업으로 되살리기(파일을 정하려면 뒤에 경로)
 powershell -ExecutionPolicy Bypass -File scripts\restart-server.ps1  # 서버 다시 켜기
 powershell -ExecutionPolicy Bypass -File scripts\https.ps1           # HTTPS 켜기(Caddy). 끄기는 -Off
 powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1       # 지우기(= 제거.cmd). 자료 폴더는 물어보고, 기본은 남김
 ```
 
-- 백업은 `VACUUM INTO` 로 DB 를 통째로 복사한 파일 하나라 서버가 켜져 있어도 됩니다. 9~17시 매시 자동 백업(`baggulrang backup`, SYSTEM)은 설치·업데이트 때 등록합니다. USB·NAS 등 다른 곳에도 복사해 두세요.
+- 백업은 `VACUUM INTO` 로 DB 를 통째로 복사한 파일 하나라 서버가 켜져 있어도 됩니다. 9~19시 매시 자동 백업(`baggulrang backup`, SYSTEM)은 설치·업데이트 때 등록합니다. 오래된 백업은 가장 최근 백업 기준 세대별로 정리합니다(`src/lib/backupFiles.ts`). 관리 화면 **USB 백업**에서 USB 를 한 번 고르면 그 USB 의 `바꿀랑 백업` 폴더에 자동 백업 때마다 복사합니다(`src/lib/usbBackup.ts`, 7일 넘으면 알림). 자료 파일이 없어지면 서버는 빈 DB 로 켜지지 않고(프로그램 폴더 `data-location.txt`), 설치.cmd 가 백업으로 되살리기를 묻습니다.
 - 예전 Docker 판의 `.sql` 백업은 새 방식으로 되살릴 수 없습니다(옮기기는 설치.cmd 가 실제 PostgreSQL 에서 합니다).
 
 ## 폴더 구조
