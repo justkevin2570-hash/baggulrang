@@ -3,7 +3,7 @@ import { looksCreative } from "@/lib/timetable/creative";
 import { and, eq, gt, gte, inArray, isNotNull, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { appendNote } from "@/db/sql";
-import { addDays, todayKST } from "@/lib/timetable/dates";
+import { addDays, todayKST, weekdayOf } from "@/lib/timetable/dates";
 import type { TeacherSheetParse } from "@/lib/import/teacherSheet";
 import { notifyUsers, usersOfTeachers } from "./notify";
 import { replaceTeacherBlocks } from "./teacherBlocks";
@@ -38,15 +38,19 @@ export async function loadExisting(): Promise<ExistingData> {
  * 없어질 수업에 걸린 앞으로의(from 부터) 교체와 진행 중 신청. 교체는 짝까지 함께 없어지므로 묶음 단위로 센다.
  * swaps: 없어질 교체 요약(미리보기에 보여 줌). 새 시간표와 겹쳐 함께 없어지는 교체는 반영할 때 정해진다.
  */
-export async function countLosses(deleteIds: number[], from?: string | null): Promise<{ overrides: number; requests: number; swaps: string[] }> {
-  if (deleteIds.length === 0) return { overrides: 0, requests: 0, swaps: [] };
+export async function countLosses(deleteIds: number[], from?: string | null, periodsPerDay?: number[]): Promise<{ overrides: number; requests: number; swaps: string[] }> {
   const today = from ?? todayKST();
+  // 교시 수가 줄어 없어지는 교시로 옮겨 둔 교체(AE14)
+  const cut = periodsPerDay ? await lostPeriodBundles(db, periodsPerDay, addDays(today, -1)) : [];
+  if (deleteIds.length === 0 && !cut.length) return { overrides: 0, requests: 0, swaps: [] };
   const O = schema.lessonOverrides;
-  const [o, r] = await Promise.all([
-    db.select({ bundleId: O.bundleId }).from(O).where(and(inArray(O.lessonId, deleteIds), eq(O.active, true), gte(O.date, today))),
-    db.select({ id: schema.changeRequests.id }).from(schema.changeRequests).where(and(inArray(schema.changeRequests.lessonId, deleteIds), inArray(schema.changeRequests.status, ["pending", "approved"]))),
-  ]);
-  const bundleIds = [...new Set(o.map((x) => x.bundleId))];
+  const [o, r] = deleteIds.length
+    ? await Promise.all([
+        db.select({ bundleId: O.bundleId }).from(O).where(and(inArray(O.lessonId, deleteIds), eq(O.active, true), gte(O.date, today))),
+        db.select({ id: schema.changeRequests.id }).from(schema.changeRequests).where(and(inArray(schema.changeRequests.lessonId, deleteIds), inArray(schema.changeRequests.status, ["pending", "approved"]))),
+      ])
+    : [[], []];
+  const bundleIds = [...new Set([...o.map((x) => x.bundleId), ...cut])];
   const swaps = bundleIds.length ? (await db.select({ summary: schema.changeBundles.summary }).from(schema.changeBundles).where(inArray(schema.changeBundles.id, bundleIds))).map((b) => b.summary) : [];
   return { overrides: bundleIds.length, requests: r.length, swaps };
 }
@@ -115,6 +119,25 @@ async function dropBundlesFrom(tx: Tx, bundleIds: number[], endAt: string, news:
 
 /** 겹침 검사용 이름(번호만): 가져오기 전후를 같은 글로 견준다 */
 const ID_NAMES: Names = { teacher: (id) => `#${id}`, subject: (id) => `#${id}`, classes: (ids) => ids.join(",") };
+
+/**
+ * 새 요일별 교시 수로는 없어지는 교시(예: 7교시 → 6교시의 7교시)로 옮겨 둔 교체의 묶음 id(시작일 = endAt 다음 날부터).
+ * 그대로 두면 설정에 없는 교시에 수업이 남아 화면에 나오지 않는다(10차 점검 AE14)
+ */
+async function lostPeriodBundles(q: Tx | typeof db, periodsPerDay: number[], endAt: string): Promise<number[]> {
+  const O = schema.lessonOverrides;
+  const rows = await q
+    .select({ bundleId: O.bundleId, date: O.date, targetDate: O.targetDate, targetPeriod: O.targetPeriod })
+    .from(O)
+    .where(and(eq(O.active, true), isNotNull(O.targetPeriod)));
+  const out = new Set<number>();
+  for (const r of rows) {
+    const date = r.targetDate ?? r.date;
+    const wd = weekdayOf(date);
+    if (date > endAt && wd >= 1 && wd <= 5 && r.targetPeriod! > (periodsPerDay[wd - 1] ?? 0)) out.add(r.bundleId);
+  }
+  return [...out];
+}
 
 /**
  * 시작일(endAt 다음 날) 뒤 교체가 걸린 날짜를 지금 DB 의 기본 시간표로 겹침 검사한다.
@@ -255,6 +278,9 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
       .filter((id): id is number => id != null);
     const startAt = addDays(endAt, 1);
     if (keptIds.length) await tx.update(schema.lessons).set({ validFrom: startAt }).where(and(inArray(schema.lessons.id, keptIds), gt(schema.lessons.validFrom, startAt)));
+
+    // 교시 수가 줄어 없어지는 교시로 옮겨 둔 교체는 짝까지 없앤다(AE14)
+    droppedSwaps.push(...(await dropBundlesFrom(tx, await lostPeriodBundles(tx, plan.periodsPerDay, endAt), endAt, news)));
 
     // 마지막 안전망: 새 기본 시간표와 남은 교체가 새로 겹치면 그 교체를 없앤다(가져오기는 막지 않는다).
     // 하나를 없애면 그 교체가 다시 바꿔 둔 자리가 풀려 또 겹칠 수 있어 몇 번 되풀이한다

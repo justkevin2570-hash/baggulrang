@@ -93,9 +93,9 @@ export const settings = sqliteTable("settings", {
   approvalLine: json("approval_line").$type<string[]>().notNull().default(["담당", "교무부장", "교감", "교장"]),
   /** 신청을 승인하면 바로 시간표에 반영(끄면 승인 뒤 '반영하고 알리기'를 따로 누른다) */
   autoApply: boolean("auto_apply").notNull().default(true),
-  /** 학생용 보기 주소의 열쇠(/board/열쇠). 비어 있으면 로그인 없이 볼 수 없다 */
+  /** 예전 '학생용 보기'(2026-12 없앰)의 주소 열쇠. 쓰지 않는다(열만 남김) */
   publicKey: varchar("public_key", { length: 40 }),
-  /** 학생용 보기에 선생님 이름 보이기(끄면 과목만) */
+  /** 예전 '학생용 보기'의 선생님 이름 보이기. 쓰지 않는다(열만 남김) */
   boardShowTeachers: boolean("board_show_teachers").notNull().default(true),
   /** 마지막으로 자동·수동 백업에 성공한 시각(scripts/backup.ps1 이 적는다). 오래되면 관리 첫 화면에 알린다 */
   lastBackupAt: timestamp("last_backup_at"),
@@ -416,7 +416,7 @@ export const notifications = sqliteTable(
     readAt: timestamp("read_at"),
     createdAt: timestamp("created_at").notNull().default(NOW_MS).$defaultFn(() => new Date()),
   },
-  (t) => [index("notifications_user").on(t.userId)],
+  (t) => [index("notifications_user").on(t.userId), index("notifications_created").on(t.createdAt)],
 );
 
 /**

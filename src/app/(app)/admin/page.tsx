@@ -18,6 +18,7 @@ import { decide, publish } from "../requests/actions";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_SHORT } from "@/lib/device";
 import { httpsOrigin } from "@/lib/httpsOnly";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "오늘" };
 
@@ -26,6 +27,8 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
   const phone = await isPhone();
   const me = await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   const s = m.settings;
   const today = todayKST();
@@ -113,8 +116,8 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
           ))}
         </div>
       </div>
-      <Notice error={sp.error} saved={!!sp.done}>
-        {sp.done}
+      <Notice error={fl.error} saved={!!fl.done}>
+        {fl.done}
       </Notice>
 
       <section aria-label="할 일" className="box">

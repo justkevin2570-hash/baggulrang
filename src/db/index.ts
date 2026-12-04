@@ -13,6 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createClient, type Client, type InStatement, type Transaction } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
+import { missingDbFile } from "../lib/missingDbFile";
 
 /** DB 파일 위치. 학교 PC 에서는 C:\BaggulrangData\baggulrang.db(OneDrive 같은 동기화 폴더 밖) */
 export const DB_FILE = path.resolve(process.env.DB_FILE || path.join(process.cwd(), "data", "timetable.db"));
@@ -30,6 +31,9 @@ const scope = new AsyncLocalStorage<Scope>();
 const BUILDING = process.env.NEXT_PHASE === "phase-production-build";
 
 function openClient(file: string) {
+  // 운영 서버는 DB 위치를 꼭 받아야 한다(AE14: 빈 DB 를 만들지 않게)
+  const missing = missingDbFile();
+  if (missing) throw new Error(missing);
   if (!BUILDING) fs.mkdirSync(path.dirname(file), { recursive: true });
   const client = createClient({ url: BUILDING ? ":memory:" : dbUrl(file), intMode: "number" });
   const run = client.execute.bind(client) as (stmt: InStatement) => ReturnType<Client["execute"]>;

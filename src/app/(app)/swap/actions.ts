@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { flashUrl } from "@/lib/server/flash";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
@@ -78,7 +79,7 @@ async function submitBoardNow(_prev: SubmitState, f: FormData): Promise<SubmitSt
   });
   if (!res.ok) return { error: res.errors.join("\n") };
   revalidatePath("/", "layout");
-  redirect(`/requests?done=${encodeURIComponent("신청했습니다. 관리자 승인을 기다립니다. 승인되어 시간표에 반영되면 여기에 소식이 옵니다.")}`);
+  redirect(flashUrl("/requests", { done: "신청했습니다. 관리자 승인을 기다립니다. 승인되어 시간표에 반영되면 여기에 소식이 옵니다." }));
 }
 
 /** '관련 선생님께 알리기' 체크 칸: 칸이 있는 양식(notifyField)에서만 읽고, 없으면 알린다 */

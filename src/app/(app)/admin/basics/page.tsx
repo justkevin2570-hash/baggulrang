@@ -4,6 +4,7 @@ import { getMaster } from "@/lib/server/data";
 import SubmitButton from "@/components/SubmitButton";
 import AdminHead, { Notice } from "@/components/AdminHead";
 import { addBasic, deleteBasic, renameBasic } from "../actions";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "학급 · 과목 · 특별실" };
 
@@ -38,11 +39,13 @@ function Item({ label, mark, kind, id, what, children }: { label: string; mark?:
 export default async function BasicsAdmin({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   return (
     <div className="space-y-4">
       <AdminHead title="학급 · 과목 · 특별실">이름을 누르면 고치거나 지울 수 있습니다. 이름을 고쳐도 시간표와 기록은 그대로 이어집니다.</AdminHead>
-      <Notice error={sp.error} saved={!!sp.saved} />
+      <Notice error={fl.error} saved={!!sp.saved} />
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card space-y-3">
           <div className="h2">

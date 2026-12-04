@@ -4,12 +4,15 @@ import { getMaster } from "@/lib/server/data";
 import { todayKST } from "@/lib/timetable/dates";
 import AdminHead, { Notice } from "@/components/AdminHead";
 import ImportForm from "./ImportForm";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "시간표 양식 가져오기" };
 
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   const today = todayKST();
   // 수업이 아직 없거나 학기 시작 전이면 '처음부터 통째로'가 기본
@@ -17,13 +20,13 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-4">
       <AdminHead title="시간표 양식 가져오기" />
-      {sp.done && (
+      {fl.done && (
         <div role="status" className="card text-sm">
-          <b>가져왔습니다.</b> {sp.done}. <Link href="/timetable?view=teacher&id=all" className="underline">시간표</Link>에서 확인하고, 새로 생긴 교사는{" "}
+          <b>가져왔습니다.</b> {fl.done}. <Link href="/timetable?view=teacher&id=all" className="underline">시간표</Link>에서 확인하고, 새로 생긴 교사는{" "}
           <Link href="/admin/teachers" className="underline">교사 · 계정</Link>에서 로그인 계정을 만들어 주세요(전체 교사 시간표 양식으로 올렸으면 교과도).
         </div>
       )}
-      <Notice error={sp.error} />
+      <Notice error={fl.error} />
 
       <div className="card space-y-3 text-sm">
         <div className="h2">양식 내려받기</div>

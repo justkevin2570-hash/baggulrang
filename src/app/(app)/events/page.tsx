@@ -12,6 +12,7 @@ import { EventButton } from "./EventButtons";
 import { cancelEventForm, dayPlanForm } from "./actions";
 import { listDayPlans } from "@/lib/server/dayPlans";
 import { weekdayName } from "@/lib/timetable/dates";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "행사" };
 
@@ -27,6 +28,8 @@ const when = (d: Date | null) => (d ? d.toLocaleDateString("ko-KR", { timeZone: 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ tab?: string; done?: string; error?: string }> }) {
   const user = await requireEventManager();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const tab: EventTab = sp.tab === "past" || sp.tab === "cancelled" ? sp.tab : "upcoming";
   const m = await getMaster();
   const rows = await listEvents(tab);
@@ -52,8 +55,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         <h1 className="h1">{user.role === "admin" ? "학사 일정" : "행사"}</h1>
         <p className="mt-1 text-sm text-muted">{user.role === "admin" ? "시간표에 함께 적을 행사와, 그날을 다른 요일 시간표로 운영하는 요일 바꾸기를 정합니다." : "체육대회·시험·수련회처럼 시간표에 함께 적을 행사를 등록하고 취소합니다."}</p>
       </div>
-      {sp.done && <div role="status" className="box p-4 text-[15px] font-semibold">{sp.done}</div>}
-      {sp.error && <div role="alert" className="box-warn p-4 text-sm whitespace-pre-line">{sp.error}</div>}
+      {fl.done && <div role="status" className="box p-4 text-[15px] font-semibold">{fl.done}</div>}
+      {fl.error && <div role="alert" className="box-warn p-4 text-sm whitespace-pre-line">{fl.error}</div>}
 
       {/* 행사: 요일 바꾸기와 같은 모양의 칸 */}
       <section aria-labelledby="events-h" className="card space-y-3">

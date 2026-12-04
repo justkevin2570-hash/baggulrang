@@ -74,7 +74,7 @@ export default async function SettingsHub() {
       cards: [
         { href: "/admin/teachers", title: "교사 · 계정", desc: `선생님 ${active.length}명 · 교과·담임·잠금 풀기 · 수업 넘기기`, Icon: IconUsers, tone: TONE.violet },
         { href: "/admin/basics", title: "학급 · 과목 · 특별실", desc: `학급 ${m.classes.length} · 과목 ${m.subjects.length} · 특별실 ${m.rooms.length}`, Icon: IconSchool, tone: TONE.rose },
-        { href: "/admin/settings/school", title: "학교 설정", desc: "학교 이름·교시 시간·결재란·학생용 보기", Icon: IconSettings, tone: TONE.stone },
+        { href: "/admin/settings/school", title: "학교 설정", desc: "학교 이름·교시 시간·결재란·학교 밖 보기", Icon: IconSettings, tone: TONE.stone },
       ],
     },
   ];

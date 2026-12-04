@@ -13,12 +13,15 @@ import { PUBLIC_NAME_MAX } from "@/lib/timetable/publicNames";
 import { syncPublicNames } from "@/lib/server/publicNames";
 import SaveAll from "./SaveAll";
 import RowSave from "./RowSave";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "교사 · 계정" };
 
 export default async function TeachersAdmin({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; deleted?: string; left?: string; done?: string; q?: string }> }) {
   const me = await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   // 학교 밖 보기 공개 이름(교과명·번호)을 지금 교과에 맞춘 뒤 읽는다
   await syncPublicNames();
   const m = await getMaster();
@@ -79,14 +82,14 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-4">
       <AdminHead title="교사 · 계정">여러 줄을 고친 뒤 표 아래 &apos;고친 줄 모두 저장&apos;을 누르거나, 줄마다 저장을 누릅니다. 비밀번호를 다시 정해 주면 그 선생님은 다음 로그인 때 본인 비밀번호로 바꿔야 합니다. 비밀번호를 여러 번 틀려 잠긴 계정은 아이디 아래에 &apos;잠금 풀기&apos;가 나옵니다.</AdminHead>
-      <Notice error={sp.error} saved={!!sp.saved} />
+      <Notice error={fl.error} saved={!!sp.saved} />
       {sp.deleted && <Notice saved>{sp.deleted} 선생님을 지웠습니다.</Notice>}
-      {sp.done && <Notice saved>{sp.done}</Notice>}
-      {(sp.left || goneWithLessons.length > 0) && (
+      {fl.done && <Notice saved>{fl.done}</Notice>}
+      {(fl.left || goneWithLessons.length > 0) && (
         <div role="alert" className="space-y-1 box-warn p-4 text-sm">
-          {sp.left && (
+          {fl.left && (
             <p>
-              <b>{sp.left}</b>
+              <b>{fl.left}</b>
             </p>
           )}
           {goneWithLessons.length > 0 && <p>

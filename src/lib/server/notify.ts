@@ -8,12 +8,24 @@ export async function notifyUsers(userIds: number[], n: { title: string; body: s
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return;
   await db.insert(schema.notifications).values(ids.map((userId) => ({ userId, title: n.title, body: n.body, url: n.url ?? null })));
-  // 읽은 지 오래된 소식은 지운다(쌓이지 않게)
-  await db.delete(schema.notifications).where(and(isNotNull(schema.notifications.readAt), lt(schema.notifications.createdAt, new Date(Date.now() - KEEP_DAYS * 86400_000))));
+  await pruneNotifications();
 }
 
 /** 읽은 소식을 남겨 두는 날 수 */
 const KEEP_DAYS = 120;
+/** 안 읽은 소식도 이 날 수가 지나면 지운다(10차 점검 AE14: 아무도 안 읽는 계정의 소식이 끝없이 쌓이지 않게) */
+const KEEP_UNREAD_DAYS = 180;
+const PRUNE_EVERY_MS = 60 * 60_000;
+const pruned = globalThis as unknown as { __notifyPrunedAt?: number };
+
+/** 오래된 소식 지우기. 한 시간에 한 번만(만든 때 색인으로 오래된 것만 본다) */
+export async function pruneNotifications(now = Date.now()) {
+  if (pruned.__notifyPrunedAt && now - pruned.__notifyPrunedAt < PRUNE_EVERY_MS) return;
+  pruned.__notifyPrunedAt = now;
+  const n = schema.notifications;
+  await db.delete(n).where(lt(n.createdAt, new Date(now - KEEP_UNREAD_DAYS * 86400_000)));
+  await db.delete(n).where(and(isNotNull(n.readAt), lt(n.createdAt, new Date(now - KEEP_DAYS * 86400_000))));
+}
 
 /** 신청에 수업이 든 다른 선생님들(상대 수업 선생님, 대강·자습 감독을 맡을 선생님)의 사용자 id. 신청한 사람은 뺀다 */
 export async function counterpartUsers(r: { teacherId: number; requestedBy: number; ops: Op[] }, lessonTeacher: Map<number, number>): Promise<number[]> {

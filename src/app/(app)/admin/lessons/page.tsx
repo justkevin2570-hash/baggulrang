@@ -8,6 +8,7 @@ import SubmitButton from "@/components/SubmitButton";
 import AdminHead, { Notice } from "@/components/AdminHead";
 import LessonsPicker from "./ClassSelect";
 import { deleteLesson, moveLessonSet, saveLesson } from "../actions";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "기본 시간표 편집" };
 
@@ -18,6 +19,8 @@ const byDept = <T extends { name: string; department: string | null }>(list: T[]
 export default async function LessonsAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   const today = todayKST();
   // 언제부터 바꿀지(그 날의 시간표를 보여 주고, 고치면 그 날부터 바뀐다). 지난 날짜는 오늘로
@@ -133,7 +136,7 @@ export default async function LessonsAdmin({ searchParams }: { searchParams: Pro
           )}
         </div>
       )}
-      <Notice error={sp.error} />
+      <Notice error={fl.error} />
       {teacherView && teacher && !teacher.active && (
         <p className="box-warn p-3 text-sm">
           {teacher.name} 선생님은 재직 해제 상태입니다. 남은 수업 {lessons.length}개를 눌러 다른 선생님으로 바꾸거나 지워 주세요.

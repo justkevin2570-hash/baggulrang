@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
 import { LOGIN_ID_MAX, LOGIN_PASSWORD_MAX, passwordRuleError } from "@/lib/passwordRules";
 import { adminUserIds, notifyUsers } from "./notify";
+import { serverSecret } from "./serverSecret";
 
 export const SESSION_COOKIE = "tt_session";
 const SESSION_DAYS = 30;
@@ -84,8 +85,12 @@ export function lockedLoginIds(): Set<string> {
 /** 아는 기기 쿠키: 이 브라우저에서 그 아이디로 로그인에 성공한 적이 있다는 표시(로그인 자체를 대신하지는 않는다) */
 const DEVICE_COOKIE = "tt_dev";
 const DEVICE_DAYS = 365;
-/** 서명 열쇠로 비밀번호 해시를 쓴다: 비밀번호가 바뀌면 예전 기기 표시는 저절로 무효가 된다 */
-const deviceSign = (user: { id: number; passwordHash: string }, nonce: string) => createHmac("sha256", user.passwordHash).update(`${user.id}.${nonce}`).digest("base64url");
+/**
+ * 서명 열쇠는 자료 폴더의 서버 비밀값(DB 에 없음: DB 만 가진 사람은 표시를 만들 수 없다. 10차 점검 AE14).
+ * 비밀번호 해시도 함께 넣어 비밀번호가 바뀌면 예전 기기 표시는 저절로 무효가 된다
+ */
+const deviceSign = (user: { id: number; passwordHash: string }, nonce: string) =>
+  createHmac("sha256", serverSecret()).update(`${user.id}.${nonce}.${user.passwordHash}`).digest("base64url");
 
 /** 아는 기기면 그 기기의 표식(nonce), 아니면 null */
 async function knownDevice(user: { id: number; passwordHash: string }): Promise<string | null> {

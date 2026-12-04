@@ -10,7 +10,7 @@ import { db, schema } from "@/db";
 import { addDays, dateRange, formatDateShort, isDateStr, isSchoolDay, todayKST, weekdayOf } from "@/lib/timetable/dates";
 import { ABSENCE_TYPES, type AbsenceType } from "@/db/schema";
 import { lessonOn } from "@/lib/timetable/effective";
-import { withChangeLock } from "@/lib/server/changeLock";
+import { ChangeBusyError, withChangeLock } from "@/lib/server/changeLock";
 import { parseBlockText } from "@/lib/timetable/blocks";
 import { guessEmptyDepartments } from "@/lib/timetable/departments";
 import { publicNameError } from "@/lib/timetable/publicNames";
@@ -20,6 +20,7 @@ import { blockLessonClash, replaceTeacherBlocks } from "@/lib/server/teacherBloc
 import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sameLoginId } from "@/lib/server/auth";
 import { LOGIN_ID_MAX, passwordRuleError } from "@/lib/passwordRules";
 import { phoneRefusal } from "@/lib/server/device";
+import { flashUrl } from "@/lib/server/flash";
 import { guardDb } from "@/lib/server/dbGuard";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -34,7 +35,7 @@ async function guard(run: () => Promise<FormResult>): Promise<FormResult> {
   try {
     return await run();
   } catch (e) {
-    if (e instanceof FormError) return { ok: false, error: e.message };
+    if (e instanceof FormError || e instanceof ChangeBusyError) return { ok: false, error: e.message };
     throw e;
   }
 }
@@ -57,7 +58,8 @@ class FormError extends Error {}
 async function saveSettingsImpl(f: FormData): Promise<FormResult> {
   await requireAdmin();
   return guard(async () => {
-    await writeSettings(f);
+    // 교시 수를 줄일 때 검사(그 교시의 수업·교체)와 저장 사이에 교체가 끼어들지 않게 변경 잠금 안에서(10차 점검 AE14)
+    await withChangeLock(() => writeSettings(f));
     revalidatePath("/", "layout");
     return done("학교 설정을 저장했습니다.");
   });
@@ -148,31 +150,6 @@ async function removePastTermRun(f: FormData): Promise<FormResult> {
   await db.update(schema.settings).set({ pastTerms: (s?.pastTerms ?? []).filter((t) => t.start !== start) }).where(eq(schema.settings.id, 1));
   revalidatePath("/", "layout");
   return done("지난 학기 기간을 지웠습니다.");
-}
-
-/* 학생용 보기: 로그인 없이 학급 시간표·바뀐 수업만 보는 주소(/board/열쇠)를 만들거나 없앤다 */
-async function setPublicBoardImpl(f: FormData): Promise<FormResult> {
-  return guard(() => setPublicBoardRun(f));
-}
-
-async function setPublicBoardRun(f: FormData): Promise<FormResult> {
-  await requireAdmin();
-  const publicKey = f.get("on") === "1" ? randomBytes(9).toString("base64url") : null;
-  await db.insert(schema.settings).values({ id: 1, publicKey }).onConflictDoUpdate({ target: schema.settings.id, set: { publicKey } });
-  revalidatePath("/", "layout");
-  return done(publicKey ? "학생용 보기를 켰습니다." : "학생용 보기를 껐습니다.");
-}
-
-/** 학생용 보기에 선생님 이름을 보일지(끄면 과목만) */
-async function setBoardTeachersImpl(f: FormData): Promise<FormResult> {
-  return guard(() => setBoardTeachersRun(f));
-}
-
-async function setBoardTeachersRun(f: FormData): Promise<FormResult> {
-  await requireAdmin();
-  await db.update(schema.settings).set({ boardShowTeachers: f.get("on") === "1" }).where(eq(schema.settings.id, 1));
-  revalidatePath("/", "layout");
-  return done();
 }
 
 /* 교사 */
@@ -273,7 +250,7 @@ async function saveTeacherRun(f: FormData): Promise<FormResult> {
   }
   revalidatePath("/", "layout");
   // 재직 해제했는데 남은 수업이 있으면 화면 위 안내 상자로 알린다(주소만 바꾸고 스크롤은 그대로)
-  if (left) return done("저장했습니다.", `/admin/teachers?left=${encodeURIComponent(left)}`);
+  if (left) return done("저장했습니다.", flashUrl("/admin/teachers", { left }));
   return done("저장했습니다.");
 }
 
@@ -849,7 +826,7 @@ async function addAbsenceRun(f: FormData): Promise<FormResult> {
     cover.length ? `다른 선생님 수업의 대강·자습 ${cover.length}건도 맡고 있습니다(${cover.slice(0, 5).map((o) => `${formatDateShort(o.date)} ${o.period}교시 ${m.names.classes(o.classIds)}`).join(", ")}${cover.length > 5 ? " …" : ""}). 다른 선생님으로 바꿔 주세요.` : null,
   ].filter(Boolean).join("\n");
   // 적은 복무와 확인할 점은 화면 위 상자로 보여 준다(주소만 바꾸고 스크롤은 그대로)
-  return done(`복무 ${days.length}일을 적었습니다.`, `${back}?saved=${days.length}&batch=${batchId}${note ? `&note=${encodeURIComponent(note)}` : ""}`);
+  return done(`복무 ${days.length}일을 적었습니다.`, flashUrl(`${back}?saved=${days.length}&batch=${batchId}`, { note }));
 }
 
 async function deleteAbsenceImpl(f: FormData): Promise<FormResult> {
@@ -958,7 +935,7 @@ async function saveTeacherBlocksRun(f: FormData): Promise<FormResult> {
   revalidatePath("/", "layout");
   const msg = parsed.slots.length ? `${t.name} 선생님 교체 불가 시간을 저장했습니다.` : `${t.name} 선생님 교체 불가 시간을 지웠습니다.`;
   // 기본 수업과 겹치면 화면 위 확인 상자로(주소만 바꾸고 스크롤은 그대로)
-  return done(msg, clash ? `${back}?note=${encodeURIComponent(clash)}` : `${back}`);
+  return done(msg, clash ? flashUrl(back, { note: clash }) : `${back}`);
 }
 
 function rowsFailed(error: string) {
@@ -968,8 +945,6 @@ function rowsFailed(error: string) {
 // DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
 export const saveSettings = guardDb(saveSettingsImpl);
 export const removePastTerm = guardDb(removePastTermImpl);
-export const setPublicBoard = guardDb(setPublicBoardImpl);
-export const setBoardTeachers = guardDb(setBoardTeachersImpl);
 export const saveTeacher = guardDb(saveTeacherImpl);
 export const saveTeacherRows = guardDb(saveTeacherRowsImpl, rowsFailed);
 export const deleteTeacherAccount = guardDb(deleteTeacherAccountImpl);

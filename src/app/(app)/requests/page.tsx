@@ -17,6 +17,7 @@ import RequestDetail from "@/components/RequestDetail";
 import { requestViews, type RequestView } from "@/lib/server/requestView";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_MESSAGE, PC_ONLY_SHORT } from "@/lib/device";
+import { readFlash } from "@/lib/server/flash";
 
 /** 탭 제목도 메뉴 이름과 같게: 관리자는 신청함, 교사는 신청 내역 */
 export async function generateMetadata() {
@@ -46,6 +47,8 @@ const DONE_STEP = 20;
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string; tab?: string; q?: string; page?: string; n?: string; dq?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   const isAdmin = user.role === "admin";
   const history = sp.tab === "history";
@@ -90,14 +93,14 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         </Link>
       </nav>
       )}
-      {sp.done && (
+      {fl.done && (
         <div role="status" className="box p-4 text-[15px] font-semibold">
-          {sp.done}
+          {fl.done}
         </div>
       )}
-      {sp.error && (
+      {fl.error && (
         <div role="alert" className="box-warn p-4 text-sm whitespace-pre-line">
-          {sp.error}
+          {fl.error}
         </div>
       )}
     </>

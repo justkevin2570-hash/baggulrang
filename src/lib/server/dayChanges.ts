@@ -5,14 +5,12 @@ import type { Days } from "./views";
 export type ChangeLine = { period: number; text: string; tag: string };
 
 /** 하루치 바뀐 수업을 반별로 모은다(옮겨 옴·옮겨 감·대강·자습·과목/특별실 바뀜. 결강·삭제한 수업은 화면에 나오지 않는다). 복무·사유는 넣지 않는다 */
-export function dayChanges(d: Days, date: string, showTeachers = true): Map<number, ChangeLine[]> {
-  // 학생용 보기에서 선생님 이름을 가리면 이름 자리를 비운다
-  const m = showTeachers ? d.m : { ...d.m, names: { ...d.m.names, teacher: () => "" } };
-  const tidy = (t: string) => (showTeachers ? t : t.replace(/\s*\((원래|감독)?\s*\)/g, "").replace(/\s{2,}/g, " ").replace(/\s+→/g, " →").trim());
+export function dayChanges(d: Days, date: string): Map<number, ChangeLine[]> {
+  const m = d.m;
   const lessonById = new Map(m.lessons.map((l) => [l.id, l]));
   const byClass = new Map<number, ChangeLine[]>();
   const add = (classIds: number[], line: ChangeLine) => {
-    for (const c of classIds) byClass.set(c, [...(byClass.get(c) ?? []), { ...line, text: tidy(line.text) }]);
+    for (const c of classIds) byClass.set(c, [...(byClass.get(c) ?? []), line]);
   };
   // 이 날 하는 수업 가운데 바뀐 것
   for (const o of d.occs) {

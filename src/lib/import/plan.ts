@@ -213,7 +213,7 @@ export function buildImportPlan(entries: ImportLesson[], scopeClasses: string[],
   const finalPpd = periodsPerDay ? periodsPerDay.map((n, i) => Math.max(n, need[i])) : need.map((n, i) => Math.max(ex.periodsPerDay[i] ?? 0, n));
   finalPpd.forEach((n, i) => {
     const cur = ex.periodsPerDay[i] ?? 0;
-    if (n !== cur) warnings.push(`${WD[i + 1]}요일 교시 수를 ${cur} → ${n}(으)로 바꿉니다.${n > cur ? " 관리 화면에서 교시 시간을 확인하세요." : ""}`);
+    if (n !== cur) warnings.push(`${WD[i + 1]}요일 교시 수를 ${cur} → ${n}(으)로 바꿉니다.${n > cur ? " 관리 화면에서 교시 시간을 확인하세요." : " 없어지는 교시로 옮겨 둔 앞으로의 교체는 짝까지 함께 없어집니다."}`);
   });
 
   return {

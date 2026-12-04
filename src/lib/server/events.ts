@@ -13,6 +13,7 @@ import { adminUserIds, notifyCounterparts, notifyUsers, usersOfTeachers } from "
 import type { Op } from "@/lib/timetable/types";
 import { loadDays } from "./views";
 import { e } from "./eventRows";
+import { ChangeBusyError, withChangeLock } from "./changeLock";
 
 export { listEvents, loadEvents, type EventTab } from "./eventRows";
 
@@ -151,6 +152,23 @@ function teacherLimit(v: EventInput, before: EventInput | null): string | null {
  * '수업 하지 않음'이면 그 시간에 걸린 진행 중 교체 신청을 무효로 하고(신청자 알림), 걸린 수업 선생님들께 알린다.
  */
 export async function saveEvent(user: SessionUser, raw: unknown, id?: number | null): Promise<Result> {
+  return locked(() => saveEventRun(user, raw, id));
+}
+
+/**
+ * 시간표 변경 잠금 안에서(10차 점검 AE14): 걸린 수업·신청을 살펴보고 저장·무효 처리하는 사이에 다른 교체·신청 반영이 끼어들지 않게.
+ * 오래 기다리면 다시 해 달라고 알린다
+ */
+async function locked<T>(fn: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await withChangeLock(fn);
+  } catch (err) {
+    if (err instanceof ChangeBusyError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
+async function saveEventRun(user: SessionUser, raw: unknown, id?: number | null): Promise<Result> {
   if (!canManageEvents(user)) return { ok: false, error: "행사 처리 권한이 없습니다." };
   const parsed = parseEventInput(raw);
   if (!parsed.ok) return parsed;
@@ -214,6 +232,10 @@ export async function saveEvent(user: SessionUser, raw: unknown, id?: number | n
 
 /** 행사 취소: 지우지 않고 취소 기록을 남긴다. 수업은 원래대로 보인다 */
 export async function cancelEvent(user: SessionUser, id: number): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
+  return locked(() => cancelEventRun(user, id));
+}
+
+async function cancelEventRun(user: SessionUser, id: number): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
   if (!canManageEvents(user)) return { ok: false, error: "행사 처리 권한이 없습니다." };
   const row = await findEvent(id);
   if (!row || row.cancelledAt) return { ok: false, error: "이미 취소되었거나 없는 행사입니다." };

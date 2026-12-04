@@ -22,6 +22,13 @@
       "when": 1796289408248,
       "tag": "0002_teacher_day_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796392397078,
+      "tag": "0003_notifications_created",
+      "breakpoints": true
     }
   ]
 }

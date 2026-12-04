@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
 /** 이 앱 안의 주소(path)를 전체 주소로 보여 주고, 누르면 복사한다(https:// 로 시작하면 그 주소 그대로). qr 이면 휴대폰으로 찍을 QR 코드도 보여 준다 */
-export default function CopyLink({ path, qr, label = "학생용 보기" }: { path: string; qr?: boolean; /** QR 그림 설명·내려받는 파일 이름 */ label?: string }) {
+export default function CopyLink({ path, qr, label }: { path: string; qr?: boolean; /** QR 그림 설명·내려받는 파일 이름 */ label: string }) {
   const external = /^https?:\/\//.test(path);
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);

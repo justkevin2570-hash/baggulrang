@@ -93,6 +93,21 @@ describe("시간표 가져오기와 확정된 교체", () => {
       expect(r.droppedSwaps.sort()).toEqual(["3/16 Y 옮김", "3/8 X↔Y"]);
     });
   }
+  it("교시 수가 줄면(AE14) 없어지는 교시로 옮겨 둔 교체를 짝까지 없애고, 미리보기에도 센다", async () => {
+    await setup(null);
+    // 묶음 103: 3/30 Y(화2) → 3/31 수7 으로 옮기기. 새 시간표는 수요일이 6교시까지
+    await client.execute("insert into change_bundles(id,kind,summary,created_by) values (103,'swap','3/30 Y → 수7',1)");
+    await client.execute("insert into lesson_overrides(bundle_id,lesson_id,date,target_date,target_period) values (103,20,'2027-03-30','2027-03-31',7)");
+    const p = plan();
+    p.periodsPerDay = [7, 7, 6, 7, 7];
+    const { applyImport, countLosses } = await import("@/lib/server/importTimetable");
+    const before = await countLosses([], "2027-03-02", p.periodsPerDay);
+    expect(before.swaps).toEqual(["3/30 Y → 수7"]);
+    const r = await applyImport({ teachers: [] }, p as never, {}, "2027-03-02");
+    expect(r.droppedSwaps).toContain("3/30 Y → 수7");
+    expect(await rows("select status from change_bundles where id = 103")).toEqual([{ status: "cancelled" }]);
+    expect(await rows("select count(*) n from lesson_overrides where bundle_id = 103 and active = 1")).toEqual([{ n: 0 }]);
+  });
   it("아직 시작 안 한 수업을 다시 가져와 지울 때(AE2): 겹침이 없어도 짝 교체를 없애고, 신청은 무효로 알림", async () => {
     await setup("2027-03-02");
     // 묶음 101·102 를 빼서 화2 수업 Y 에는 묶음 100(X↔Y) 짝만 남긴다. 새 시간표엔 월1 수업이 없어 겹침이 생기지 않는다

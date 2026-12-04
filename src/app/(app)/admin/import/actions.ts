@@ -1,5 +1,6 @@
 "use server";
 
+import { flashUrl } from "@/lib/server/flash";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -78,7 +79,7 @@ async function previewImportImpl(_prev: PreviewState, f: FormData): Promise<Prev
   }
 
   const plan = await planImport(parse);
-  const losses = await countLosses(plan.deleteIds);
+  const losses = await countLosses(plan.deleteIds, null, plan.periodsPerDay);
   const sets = new Map<string, Set<string>>();
   for (const l of parse.lessons) if (l.groupName && (parse.format === "list" || /세트$/.test(l.groupName))) (sets.get(l.groupName) ?? sets.set(l.groupName, new Set()).get(l.groupName)!).add(l.subject || "(과목 없음)");
   // 교과가 바뀌는 선생님(앱 양식에 교과를 적은 경우)
@@ -172,14 +173,14 @@ async function confirmImportImpl(f: FormData) {
   try {
     payload = Payload.parse(JSON.parse(String(f.get("payload") ?? "")));
   } catch {
-    redirect(`/admin/import?error=${encodeURIComponent("가져올 내용이 올바르지 않습니다. 파일을 다시 올려 주세요.")}`);
+    redirect(flashUrl("/admin/import", { error: "가져올 내용이 올바르지 않습니다. 파일을 다시 올려 주세요." }));
   }
   // 새 과목 정식 이름(엑셀 표기 → 이름)
   let labels: string[] = [];
   try {
     labels = z.array(z.string().max(100)).max(500).parse(JSON.parse(String(f.get("subjectLabels") ?? "[]")));
   } catch {
-    redirect(`/admin/import?error=${encodeURIComponent("가져올 내용이 올바르지 않습니다. 파일을 다시 올려 주세요.")}`);
+    redirect(flashUrl("/admin/import", { error: "가져올 내용이 올바르지 않습니다. 파일을 다시 올려 주세요." }));
   }
   const fullNames: Record<string, string> = {};
   labels.forEach((label, i) => {
@@ -190,14 +191,14 @@ async function confirmImportImpl(f: FormData) {
   // 언제부터 바꿀지: 날짜(그 날부터, 지난 시간표·기록은 그대로) 또는 처음부터 통째로
   const fromRaw = String(f.get("from") ?? "");
   const from = f.get("mode") === "all" ? null : isDateStr(fromRaw) ? fromRaw : null;
-  if (f.get("mode") !== "all" && !from) redirect(`/admin/import?error=${encodeURIComponent("새 시간표를 적용할 날짜를 골라 주세요.")}`);
+  if (f.get("mode") !== "all" && !from) redirect(flashUrl("/admin/import", { error: "새 시간표를 적용할 날짜를 골라 주세요." }));
   // 지난 날짜부터 바꾸면 이미 지난 교체 기록까지 꺼지므로 받지 않는다
-  if (from && from < todayKST()) redirect(`/admin/import?error=${encodeURIComponent("오늘보다 앞 날짜부터는 바꿀 수 없습니다. 지난 주 시간표까지 새 내용으로 바꾸려면 '처음부터 통째로 바꾸기'를 고르세요.")}`);
+  if (from && from < todayKST()) redirect(flashUrl("/admin/import", { error: "오늘보다 앞 날짜부터는 바꿀 수 없습니다. 지난 주 시간표까지 새 내용으로 바꾸려면 '처음부터 통째로 바꾸기'를 고르세요." }));
 
   // 검사 → 저장 사이에 교체 신청·확정이 끼어들지 않게 차례를 잡는다
   const plan = await withChangeLock(async () => {
     const plan = await planImport(payload);
-    if (plan.errors.length) redirect(`/admin/import?error=${encodeURIComponent(plan.errors[0])}`);
+    if (plan.errors.length) redirect(flashUrl("/admin/import", { error: plan.errors[0] }));
     const { droppedSwaps } = await applyImport(payload, plan, fullNames, from, payload.subjectShorts ?? {});
     return { ...plan, droppedSwaps };
   });
@@ -206,7 +207,7 @@ async function confirmImportImpl(f: FormData) {
   revalidatePath("/", "layout");
   const dropped = plan.droppedSwaps.length ? ` · 새 시간표와 맞지 않아 없어진 교체 ${plan.droppedSwaps.length}건(관련 선생님께 알림): ${plan.droppedSwaps.slice(0, 5).join(" / ")}${plan.droppedSwaps.length > 5 ? " …" : ""}` : "";
   const done = `${termNote}교사 ${payload.teachers.length}명 · 학급 ${payload.classes.length}개 · 새 수업 ${plan.insertCount} · 바뀐 수업 ${plan.updateIds.length} · 지운 수업 ${plan.deleteIds.length}${dropped}`;
-  redirect(`/admin/import?done=${encodeURIComponent(done)}`);
+  redirect(flashUrl("/admin/import", { done }));
 }
 
 /** 가져온 시간표의 시작 날짜가 지금 학기 끝 뒤면 학기 시작을 그 날로, 끝은 비운다(지난 학기는 남겨 둔다). 바꿨으면 알려 줄 말 */
@@ -220,7 +221,7 @@ async function moveTermTo(from: string | null): Promise<string> {
 }
 
 function importFailed(error: string): never {
-  redirect(`/admin/import?error=${encodeURIComponent(error)}`);
+  redirect(flashUrl("/admin/import", { error }));
 }
 
 // DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)

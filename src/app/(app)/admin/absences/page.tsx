@@ -13,6 +13,7 @@ import Link from "next/link";
 import { loadDays } from "@/lib/server/views";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_SHORT } from "@/lib/device";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "복무" };
 
@@ -21,6 +22,8 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
   const phone = await isPhone();
   await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   const today = todayKST();
   const maxP = Math.max(1, ...m.engineSettings.periodsPerDay);
@@ -63,12 +66,12 @@ export default async function AbsencesAdmin({ searchParams }: { searchParams: Pr
       <AdminHead title="복무">
         출장·연가·병가 같은 복무를 직접 적고, 잘못 적힌 것은 고치거나 지웁니다. 복무 시간에 그 선생님 수업이 있으면 시간표에 <b className="text-ink">분홍 칸</b>으로 표시되니, 적은 뒤 바로 나오는 목록이나 교체 화면(수업 오른쪽 클릭 → 수업 편집)에서 대강·자습이나 교체를 넣어 주세요. 사유는 관리자와 본인만 봅니다.
       </AdminHead>
-      <Notice error={sp.error} saved={!!saved}>
+      <Notice error={fl.error} saved={!!saved}>
         {saved}
       </Notice>
-      {sp.note && (
+      {fl.note && (
         <div role="alert" className="box-warn p-4 text-sm whitespace-pre-line">
-          <b>확인해 주세요.</b> {sp.note}
+          <b>확인해 주세요.</b> {fl.note}
         </div>
       )}
 

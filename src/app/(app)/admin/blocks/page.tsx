@@ -8,6 +8,7 @@ import { deleteDayBlock, saveTeacherBlocks } from "../actions";
 import { db, schema } from "@/db";
 import { asc, gte } from "drizzle-orm";
 import { formatDateShort, todayKST } from "@/lib/timetable/dates";
+import { readFlash } from "@/lib/server/flash";
 
 export const metadata = { title: "교체 불가 시간" };
 
@@ -15,6 +16,8 @@ export const metadata = { title: "교체 불가 시간" };
 export default async function BlocksAdmin({ searchParams }: { searchParams: Promise<{ error?: string; done?: string; note?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
+  // 주소의 안내 글은 서버가 서명한 것만(10차 점검 AE14)
+  const fl = readFlash(sp);
   const m = await getMaster();
   const byTeacher = new Map<number, typeof m.teacherBlocks>();
   for (const b of m.teacherBlocks) byTeacher.set(b.teacherId, [...(byTeacher.get(b.teacherId) ?? []), b]);
@@ -30,10 +33,10 @@ export default async function BlocksAdmin({ searchParams }: { searchParams: Prom
       <AdminHead title="교체 불가 시간">
         다른 학교 겸임처럼 매주 그 시간에는 수업을 맡기 어려운 선생님의 시간입니다. 막지는 않고, 그 시간으로 수업을 옮기거나 대강·자습을 맡기면 경고가 나옵니다(선생님 신청이면 관리자에게도 보입니다). 시간표에는 연한 회색 빗금으로 보입니다. 하루만 막을 때는 교체 화면에서 그 칸을 오른쪽 클릭 → &lsquo;이 시간 교체 불가(이 날만)&rsquo;을 씁니다.
       </AdminHead>
-      <Notice error={sp.error} saved={!!sp.done}>
-        {sp.done}
+      <Notice error={fl.error} saved={!!fl.done}>
+        {fl.done}
       </Notice>
-      {sp.note && <div className="box p-4 text-sm">{sp.note}</div>}
+      {fl.note && <div className="box p-4 text-sm">{fl.note}</div>}
 
       <ActionForm action={saveTeacherBlocks} reset className="card flex flex-wrap items-end gap-3">
         <input type="hidden" name="add" value="1" />

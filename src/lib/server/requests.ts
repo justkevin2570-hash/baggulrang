@@ -9,7 +9,7 @@ import { applyOps } from "@/lib/timetable/effective";
 import { absenceSlots, isPastRequest, loadWarnings, requestRuleErrors, requestScopeErrors } from "@/lib/timetable/requests";
 import type { Op } from "@/lib/timetable/types";
 import type { SessionUser } from "./auth";
-import { withChangeLock } from "./changeLock";
+import { ChangeBusyError, withChangeLock } from "./changeLock";
 import { CommitAborted, blockWarningsOf, cancelBundle, checkChange, commitChange, loadOpenRequests } from "./changes";
 import { activeOverridesOf, currentNow, getMaster } from "./data";
 import { adminUserIds, notifyCounterparts, notifyUsers, usersOfTeachers } from "./notify";
@@ -166,6 +166,16 @@ export async function approveRequest(id: number, admin: SessionUser, comment: st
  * 그 사이 시간표가 바뀌어 반영할 수 없는 신청은 승인 상태로 남기고 오류로 돌려준다.
  */
 export async function publishApproved(admin: SessionUser, onlyId?: number): Promise<{ applied: string[]; failed: { summary: string; errors: string[] }[] }> {
+  // 복무를 적을 칸 계산(그날 시간표 읽기)과 반영 사이에 다른 교체가 끼어들지 않게 변경 잠금 안에서(10차 점검 AE14)
+  try {
+    return await withChangeLock(() => publishApprovedNow(admin, onlyId));
+  } catch (e) {
+    if (e instanceof ChangeBusyError) return { applied: [], failed: [{ summary: "", errors: [e.message] }] };
+    throw e;
+  }
+}
+
+async function publishApprovedNow(admin: SessionUser, onlyId?: number): Promise<{ applied: string[]; failed: { summary: string; errors: string[] }[] }> {
   const applied: string[] = [];
   const failed: { summary: string; errors: string[] }[] = [];
   if (admin.role !== "admin") return { applied, failed: [{ summary: "", errors: ["관리자만 알릴 수 있습니다."] }] };

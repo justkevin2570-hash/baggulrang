@@ -6,13 +6,13 @@ import { eventTooltip, type SchoolEvent } from "@/lib/timetable/events";
  *  - 수업 하지 않음: 진한 청록 채움
  * 한 칸에 행사가 여럿이면 첫 행사 이름 + "외 n", 마우스를 올리면 모두 보인다.
  */
-export default function EventBand({ events, classLabel, className = "", brief }: { events: SchoolEvent[]; classLabel: (ids: number[]) => string; className?: string; /** 학생용 보기: 마우스를 올려도 행사 이름만(메모·등록한 사람은 보이지 않게) */ brief?: boolean }) {
+export default function EventBand({ events, classLabel, className = "" }: { events: SchoolEvent[]; classLabel: (ids: number[]) => string; className?: string}) {
   if (!events.length) return null;
   const first = events.find((e) => e.cancelsLessons) ?? events[0];
   const strong = first.cancelsLessons;
   return (
     <div
-      title={events.map((e) => (brief ? e.name : eventTooltip(e, classLabel))).join("\n")}
+      title={events.map((e) => eventTooltip(e, classLabel)).join("\n")}
       className={`truncate px-1.5 text-center text-xs leading-[16px] font-semibold ${strong ? "bg-teal-700 text-white" : "border-l-[3px] border-teal-700 bg-[#e3f2ef] text-[#0b524c]"} ${className}`}
     >
       {first.name}
