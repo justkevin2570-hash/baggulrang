@@ -8,14 +8,18 @@
  *  - 마지막에 모든 글자에서 선생님 실명을 한 번 더 지운다(행사 이름 등에 실명이 들어간 경우).
  */
 import { eventsForCell, type SchoolEvent } from "@/lib/timetable/events";
-import { groupBySet, isFixedSet } from "@/lib/timetable/sets";
+import { groupBySet, isFixedSet, setLetter, shortSetName, teacherClassLabel } from "@/lib/timetable/sets";
 import type { Occurrence } from "@/lib/timetable/types";
 import { toneOf } from "@/lib/tone";
 
 export const SNAPSHOT_TITLE = "바꿀랑 시간표";
 
-/** 칸 하나의 수업: [색, 과목(첫 줄), 둘째 줄, 꼬리표] */
-export type PublicChip = [tone: string, title: string, sub: string, tag: string];
+/**
+ * 칸 하나의 수업: [색, 과목(첫 줄), 둘째 줄, 꼬리표, 세트 글자]
+ *  - 색이 normal 이 아니거나 꼬리표가 '변경'이면 바뀐 수업(보기 화면은 칸을 아이보리로 칠함)
+ *  - 세트 글자: 선생님 보기의 세트수업 표시(Ⓐ). 없으면 빠짐
+ */
+export type PublicChip = [tone: string, title: string, sub: string, tag: string, set?: string];
 export type PublicCell = {
   /** 행사 띠: [이름, 수업 하지 않음] */
   ev?: [string, boolean][];
@@ -76,14 +80,8 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
   const room = (o: Occurrence) => (o.roomId ? (inp.roomName(o.roomId) ?? "") : "");
   const join = (...parts: string[]) => parts.filter(Boolean).join(" · ");
 
-  /** 반 표시: 여러 반 수업은 엑셀에 적힌 반 하나(있으면) */
-  const lessonClasses = (o: Occurrence) => {
-    if (o.classIds.length > 1) {
-      const shown = lessonById.get(o.lessonId)?.displayClassId;
-      if (shown != null) return classLabel([shown]);
-    }
-    return classLabel(o.classIds);
-  };
+  /** 반 표시: 세트수업은 그 선생님이 들어가는 반 하나(없으면 세트 이름) */
+  const lessonClasses = (o: Occurrence) => teacherClassLabel(o, lessonById.get(o.lessonId)?.displayClassId, classLabel);
   /** 과목 이름: 자습은 '자습', '코티칭'은 같은 시간 실제 과목 */
   const subject = (o: Occurrence) => {
     if (o.status === "self_study") return "자습";
@@ -118,12 +116,12 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
       const ev = evs(d, p, [...new Set(here.flatMap((o) => o.classIds))]);
       const trace = !here.length && gone.some((g) => g.date === d && g.period === p);
       if (!here.length && !ev && !trace) continue;
-      const chips: PublicChip[] = here.map((o) => [
-        tone(o),
-        subject(o),
-        join(lessonClasses(o) + (o.substituted && o.origTeacherId !== t.id && who(o.origTeacherId) ? ` · ${who(o.origTeacherId)} 대신` : ""), room(o)),
-        tagOf(o),
-      ]);
+      // 선생님 보기에는 장소를 적지 않는다(반만)
+      const chips: PublicChip[] = here.map((o) => {
+        const chip: PublicChip = [tone(o), subject(o), lessonClasses(o) + (o.substituted && o.origTeacherId !== t.id && who(o.origTeacherId) ? ` · ${who(o.origTeacherId)} 대신` : ""), tagOf(o)];
+        if (isFixedSet(o) && o.groupName) chip.push(setLetter(o.groupName));
+        return chip;
+      });
       out[`${d}|${p}`] = { ...(ev ? { ev } : {}), chips, ...(trace ? { trace } : {}) };
     }
     cells[t.k] = out;
@@ -142,8 +140,8 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
       for (const g of groupBySet(here)) {
         const first = g.items[0];
         if (g.set && isFixedSet(first)) {
-          // 세트수업(여러 반이 나뉘어 듣는 수업): 한 칸에 세트 이름과 과목들
-          chips.push([tone(first), g.set, [...new Set(g.items.map((o) => subject(o)))].join("·"), ""]);
+          // 세트수업(여러 반이 나뉘어 듣는 수업): 한 칸에 세트 이름(학년 뺀 "A세트")과 과목들
+          chips.push([g.items.map(tone).find((x) => x !== "normal") ?? tone(first), shortSetName(g.set), [...new Set(g.items.map((o) => subject(o)))].join("·"), ""]);
         } else if (g.set) {
           // 코티칭(한 반을 여러 선생님이 함께)
           chips.push([tone(first), [...new Set(g.items.map((o) => subject(o)))].join("·"), g.items.map((o) => who(o.teacherId)).filter(Boolean).join("·"), "코티칭"]);

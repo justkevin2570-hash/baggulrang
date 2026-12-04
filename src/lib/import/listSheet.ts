@@ -9,7 +9,7 @@ import { AI_CHECKS, AI_CURRICULUM_RULES, AI_MISTAKES, AI_PROMPT, AI_RULES, AI_SO
  * 앱 양식(시간표 가져오기용): 시트 네 장 + 숨긴 목록 시트.
  *  - 안내: 적는 법
  *  - 선생님: 한 줄에 한 분(순서·이름·교과·담임 반·메모)
- *  - 수업: 한 줄에 수업 하나(요일·교시·반·과목·선생님·세트·특별실)
+ *  - 수업: 한 줄에 수업 하나(요일·교시·반·과목·선생님·세트·표시 반·특별실)
  *  - 설정: 학기, 요일별 교시 수
  *  - 목록(숨김): 고르기 목록 재료(교과·반·세트·특별실)
  * 사람이 다시 적기 쉽고, 앱이 짐작할 것이 없게(세트의 반·교과·과목 정식 이름을 모두 적는다) 만든다.
@@ -28,7 +28,7 @@ const CREATIVE = /^(자율(·자치)?|동아리?|진로)(활동)?$/;
 export const HOMEROOM_WORD = "담임";
 /** 교체 불가 사유 고르기 목록의 기본값(지금 쓰는 사유와 함께) */
 const DEFAULT_BLOCK_REASONS = ["겸임"];
-const LESSON_HEAD = ["요일", "교시", "반", "과목", "선생님", "세트", "특별실"];
+const LESSON_HEAD = ["요일", "교시", "반", "과목", "선생님", "세트", "표시 반", "특별실"];
 /** 고르기 목록을 붙여 둘 줄 수(이만큼은 새로 적어도 목록이 뜬다) */
 const TEACHER_ROWS = 300;
 const LESSON_ROWS = 3000;
@@ -39,7 +39,7 @@ export type ListExportInput = {
   term: string;
   periodsPerDay: number[];
   teachers: { name: string; department: string | null; homeroom: string | null; note: string | null; blocks?: { weekday: number; period: number; label: string | null }[] }[];
-  lessons: { weekday: number; period: number; classes: string[]; subject: string; teacher: string; groupName: string | null; room: string | null }[];
+  lessons: { weekday: number; period: number; classes: string[]; subject: string; teacher: string; groupName: string | null; displayClass?: string | null; room: string | null }[];
   /** 과목 정식 이름 → 원본 엑셀에 적던 짧은 이름. [과목] 시트에 대응으로 적는다 */
   subjectShort?: Record<string, string>;
   /** 고르기 목록 재료 */
@@ -79,6 +79,13 @@ const FIELDS: Field[] = [
     ex: HOMEROOM_WORD,
   },
   { sheet: "수업", col: "세트", req: false, how: "같은 시간에 같은 반을 여러 선생님이 나눠 맡는 수업(선택과목 세트·코티칭)은 그 줄마다 같은 세트 이름을 적습니다.", ex: "3학년 A세트" },
+  {
+    sheet: "수업",
+    col: "표시 반",
+    req: false,
+    how: "여러 반이 나뉘어 듣는 세트 수업에서 이 선생님이 실제로 들어가는 반 하나. 적으면 선생님 시간표에 그 반만 나오고, 비우면 세트 이름이 나옵니다. 반 칸에 적은 반 가운데 하나여야 합니다.",
+    ex: "3-2",
+  },
   { sheet: "수업", col: "특별실", req: false, how: "있으면 적고, 없으면 비웁니다.", ex: "과학실1" },
   { sheet: "설정", col: "학기", req: true, how: "학기 이름.", ex: "2026학년도 2학기" },
   { sheet: "설정", col: "교시 수", req: true, how: "요일마다 하루 교시 수(0~12). 수업 시트의 교시가 이 수를 넘으면 올릴 때 알려 줍니다.", ex: "7" },
@@ -257,15 +264,16 @@ export function buildListWorkbook(input: ListExportInput): WriteSheet[] {
         text(l.subject, "boxLeft"),
         text(l.teacher, "boxLeft"),
         text(l.groupName, "boxLeft"),
+        text(l.classes.length > 1 ? l.displayClass : null, "boxText"),
         text(l.room, "boxLeft"),
       ]),
     ],
-    colWidths: fitHead(LESSON_HEAD, { 0: 7, 1: 7, 2: 18, 3: 22, 4: 12, 5: 16, 6: 12 }),
-    // 반: 엑셀이 2-1 을 2월 1일로 바꾸지 않게 텍스트 칸
-    colStyles: { 2: "text" },
+    colWidths: fitHead(LESSON_HEAD, { 0: 7, 1: 7, 2: 18, 3: 22, 4: 12, 5: 16, 6: 9, 7: 12 }),
+    // 반·표시 반: 엑셀이 2-1 을 2월 1일로 바꾸지 않게 텍스트 칸
+    colStyles: { 2: "text", 6: "text" },
     rowHeights: { 0: 24 },
     freezeRows: 1,
-    autoFilter: `A1:G${Math.max(2, lessonRows.length + 1)}`,
+    autoFilter: `A1:H${Math.max(2, lessonRows.length + 1)}`,
     // 고르기 목록은 고르기 편하게 보여 주기만 한다(아무 값이나 적을 수 있고, 틀리면 올릴 때 줄 번호로 알린다)
     validations: withPrompts("수업", LESSON_HEAD, LESSON_ROWS, [
       { col: 0, list: `"${DAYS.join(",")}"` },
@@ -273,7 +281,8 @@ export function buildListWorkbook(input: ListExportInput): WriteSheet[] {
       // 목록에서 고르거나 직접 적기(선생님 시트에 없는 이름은 올릴 때 줄 번호로 알려 준다)
       { col: 4, list: `'${LIST_SHEETS.teachers}'!$B$2:$B$${TEACHER_ROWS}` },
       { col: 5, list: `'${LIST_SHEETS.lists}'!$C$2:$C$400` },
-      { col: 6, list: `'${LIST_SHEETS.lists}'!$D$2:$D$200` },
+      { col: 6, list: `'${LIST_SHEETS.lists}'!$B$2:$B$300` },
+      { col: 7, list: `'${LIST_SHEETS.lists}'!$D$2:$D$200` },
     ]),
     tabColor: TAB.write,
   };
@@ -483,8 +492,10 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
   /* 수업 */
   const ls = byName(LIST_SHEETS.lessons)!;
   const lh = headerRow(ls, ["요일", "교시", "반", "과목", "선생님"])!;
+  // 머리줄 이름은 빈칸을 뺀 채로 찾는다("표시 반" → "표시반")
+  const has = (h: string) => lh.col.has(h.replace(/\s+/g, ""));
   const get = (r: number, h: string) => {
-    const c = lh.col.get(h);
+    const c = lh.col.get(h.replace(/\s+/g, ""));
     return c == null ? "" : (ls.rows[r]?.[c] ?? "").trim();
   };
   /** auto: '담임'·빈 선생님 칸으로 반마다 담임 수업을 만든 줄(같은 시간·반에 따로 적은 줄이 있으면 그 줄이 이긴다) */
@@ -520,6 +531,11 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
     if (!teacher && !creativeBlank) bad.push("선생님을 적어 주세요");
     else if (!byHomeroom && ts && th && !teacherRow.has(teacher)) bad.push(`선생님 시트에 없는 이름 '${teacher}'`);
     const groupName = (lh.col.has("세트") ? get(r, "세트") : "").slice(0, 50) || null;
+    // 표시 반: 세트 수업에서 이 선생님이 들어가는 반. 칸이 없거나 비면 null(앱에 있던 값을 그대로 둔다)
+    const displayRaw = has("표시 반") ? get(r, "표시 반") : "";
+    const displayClass = displayRaw ? classKey(displayRaw) : null;
+    if (displayRaw && !displayClass) bad.push(`표시 반 '${displayRaw}'은(는) 1-1처럼 반 하나만 적어 주세요`);
+    else if (displayClass && !classes.includes(displayClass)) bad.push(`표시 반 '${displayRaw}'은(는) 반 칸에 적은 반 가운데 하나여야 합니다`);
     let subject = get(r, "과목").slice(0, 50);
     if (!subject) {
       if (groupName) subject = BARE_SET_SUBJECT;
@@ -561,8 +577,8 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
       teacher,
       classes: cls,
       groupName,
-      // 표시 반은 표 양식의 '반 줄'에만 있다. 앱 양식은 비워 두어 지금 값을 그대로 쓴다
-      displayClass: null,
+      // 표시 반: 여러 반 수업에만 의미가 있다. 비워 두면 null(지금 값을 그대로 둔다)
+      displayClass: cls.length > 1 ? displayClass : null,
       room: lh.col.has("특별실") ? get(r, "특별실").slice(0, 50) || null : undefined,
     });
   }

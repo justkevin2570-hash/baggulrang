@@ -144,6 +144,29 @@ describe("학교 밖 보기 사본", () => {
     expect(s.cells[t1]["2026-12-01|2"]).toEqual({ chips: [], trace: true });
   });
 
+  it("세트 수업: 선생님 보기는 들어가는 반 하나와 세트 글자(장소 없음), 표시 반이 없으면 세트 이름. 학급 보기는 'A세트'", () => {
+    const set = (lessonId: number, teacherId: number, subjectId: number) =>
+      occ({ lessonId, date: "2026-12-02", period: 1, teacherId, subjectId, classIds: [1, 2], groupName: "1학년 A세트", roomId: 1 });
+    const s = buildPublicSnapshot(
+      input({
+        classes: [
+          { id: 1, grade: 1, number: 1 },
+          { id: 2, grade: 1, number: 2 },
+        ],
+        lessons: [
+          { id: 20, displayClassId: 2, groupName: "1학년 A세트", weekday: 3, period: 1, subjectId: 1 },
+          { id: 21, displayClassId: null, groupName: "1학년 A세트", weekday: 3, period: 1, subjectId: 2 },
+        ],
+        roomName: () => "과학실1",
+        occs: [set(20, 1, 1), set(21, 2, 2)],
+      }),
+    );
+    const k = (label: string) => s.teachers.find((t) => t.label === label)!.k;
+    expect(s.cells[k("국어1")]["2026-12-02|1"].chips[0]).toEqual(["normal", "국어", "1-2", "", "A"]);
+    expect(s.cells[k("국어2")]["2026-12-02|1"].chips[0]).toEqual(["normal", "수학", "1학년 A세트", "", "A"]);
+    expect(s.cells[s.classes[0].k]["2026-12-02|1"].chips).toEqual([["normal", "A세트", "국어·수학", ""]]);
+  });
+
   it("행사는 이름만(실명은 지움), 메모는 넣지 않는다", () => {
     const s = buildPublicSnapshot(input());
     expect(s.cells[s.classes[0].k]["2026-12-01|1"].ev).toEqual([["○○ 선생님 공개수업", false]]);
@@ -168,5 +191,8 @@ describe("학교 밖 보기 사본", () => {
     expect(VIEWER_HTML).toContain("<title>바꿀랑 시간표</title>");
     expect(VIEWER_HTML).toContain('name="robots" content="noindex');
     expect(VIEWER_HTML).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
+    // 내 시간표 고정(별)은 이 기기 브라우저에만
+    expect(VIEWER_HTML).toContain('id="pin"');
+    expect(VIEWER_HTML).toContain('"bgpin"');
   });
 });

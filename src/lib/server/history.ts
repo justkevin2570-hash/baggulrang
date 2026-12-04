@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { addDays, formatDateShort, isDateStr, todayKST } from "@/lib/timetable/dates";
+import { teacherClassLabel } from "@/lib/timetable/sets";
 import { getMaster } from "./data";
 
 /** 바뀐 기록 내려받기·인쇄 한 줄: 바뀐 수업 하나 */
@@ -75,8 +76,7 @@ export async function loadHistoryReport(input: { from: string; to: string; inclu
     if (!u) return "";
     return u.teacherId == null ? "관리자" : u.name;
   };
-  const classLabel = (l: { classIds: number[]; displayClassId: number | null }) =>
-    l.classIds.length > 1 && l.displayClassId != null ? m.names.classes([l.displayClassId]) : m.names.classes(l.classIds);
+  const classLabel = (l: { classIds: number[]; groupName: string | null; displayClassId: number | null }) => teacherClassLabel(l, l.displayClassId, m.names.classes);
 
   const noByBundle = new Map<number, number>();
   const rows: HistoryRow[] = [];

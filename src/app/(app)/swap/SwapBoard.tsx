@@ -36,7 +36,7 @@ import {
   type Draft,
   type SlotVerdict,
 } from "@/lib/timetable/board";
-import { isFixedSet, setMembersOf } from "@/lib/timetable/sets";
+import { isFixedSet, setMembersOf, teacherClassLabel } from "@/lib/timetable/sets";
 import type { Absence, BaseLesson, EngineSettings, Names, Occurrence, Op, Override } from "@/lib/timetable/types";
 import { canEditEvent, eventsForCell, markEventOff, quoteEul, type EventInput, type SchoolEvent } from "@/lib/timetable/events";
 import EventBand from "@/components/EventBand";
@@ -405,10 +405,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     }
     return name;
   };
-  const classOf = (o: Occurrence) => {
-    const l = lessonById.get(o.lessonId);
-    return l?.displayClassId && o.classIds.length > 1 ? names.classes([l.displayClassId]) : names.classes(o.classIds);
-  };
+  const classOf = (o: Occurrence) => teacherClassLabel(o, lessonById.get(o.lessonId)?.displayClassId, names.classes);
   const mainClassOf = (o: Occurrence) => lessonById.get(o.lessonId)?.displayClassId ?? o.classIds[0];
   const occLabel = (o: Occurrence) => {
     const set = o.groupName ? setLabel(o.groupName) : "";

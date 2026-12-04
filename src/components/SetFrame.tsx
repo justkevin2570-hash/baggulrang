@@ -1,14 +1,6 @@
-/** "2학년 선택A" · "2학년 A세트" → "A세트". 글자를 못 찾으면 학년만 뺀 이름 */
-export function shortSetName(name: string): string {
-  const letter = name.match(/([A-Z])\s*세트$/)?.[1] ?? name.match(/선택\s*([A-Z])$/)?.[1] ?? name.match(/세트\s*([A-Z])$/)?.[1];
-  return letter ? `${letter}세트` : name.replace(/^\d학년\s*/, "");
-}
+import { setLetter, shortSetName } from "@/lib/timetable/sets";
 
-/** 동그라미 표시에 쓸 세트 글자: "A세트" → "A". 글자가 없으면 이름 첫 글자 */
-export function setLetter(name: string): string {
-  const short = shortSetName(name);
-  return short.match(/^([A-Z])세트$/)?.[1] ?? short.charAt(0);
-}
+export { setLetter, shortSetName };
 
 /** 세트수업(이동수업 묶음) 표시: 같은 세트 수업을 점선 틀로 묶고 "세트" 이름을 붙인다. 마우스를 올리면 구성 전체를 보여 준다. */
 export default function SetFrame({

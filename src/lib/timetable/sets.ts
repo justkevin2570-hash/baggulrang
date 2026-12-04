@@ -37,3 +37,27 @@ export function groupBySet<T extends { groupName: string | null }>(items: T[]): 
   }
   return out;
 }
+
+/** "2학년 선택A" · "2학년 A세트" → "A세트". 글자를 못 찾으면 학년만 뺀 이름 */
+export function shortSetName(name: string): string {
+  const letter = name.match(/([A-Z])\s*세트$/)?.[1] ?? name.match(/선택\s*([A-Z])$/)?.[1] ?? name.match(/세트\s*([A-Z])$/)?.[1];
+  return letter ? `${letter}세트` : name.replace(/^\d학년\s*/, "");
+}
+
+/** 동그라미 표시에 쓸 세트 글자: "A세트" → "A". 글자가 없으면 이름 첫 글자 */
+export function setLetter(name: string): string {
+  const short = shortSetName(name);
+  return short.match(/^([A-Z])세트$/)?.[1] ?? short.charAt(0);
+}
+
+/**
+ * 선생님 시간표에 적을 반. 세트수업(여러 반)은 그 선생님이 들어가는 반(표시 반) 하나만.
+ * 표시 반이 없으면 반을 줄줄이 적지 않고 세트 이름("2학년 A세트")을 적는다.
+ */
+export function teacherClassLabel(o: { classIds: number[]; groupName: string | null }, displayClassId: number | null | undefined, classes: (ids: number[]) => string): string {
+  if (o.classIds.length > 1) {
+    if (displayClassId != null && o.classIds.includes(displayClassId)) return classes([displayClassId]);
+    if (o.groupName) return o.groupName;
+  }
+  return classes(o.classIds);
+}

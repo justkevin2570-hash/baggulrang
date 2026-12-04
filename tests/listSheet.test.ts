@@ -232,6 +232,27 @@ describe("앱 양식(수업 한 줄씩)", () => {
     expect(p.lessons[0]).toMatchObject({ subject: "", groupName: "3학년 D세트", classes: ["3-1", "3-2"] });
   });
 
+  it("표시 반: 세트 수업에서 그 선생님이 들어가는 반. 내려받기에 적히고, 틀리면 줄 번호로 알린다", () => {
+    const i = input();
+    i.lessons[1].displayClass = "3-1";
+    i.lessons[2].displayClass = "3-2";
+    const p = parseListWorkbook(roundTrip(i));
+    expect(p.errors).toEqual([]);
+    expect(p.lessons.filter((l) => l.groupName).map((l) => [l.teacher, l.displayClass]).sort()).toEqual([
+      ["김하나", "3-2"],
+      ["홍길동", "3-1"],
+    ]);
+    const bad = parseListWorkbook(
+      withLessons([
+        ["월", "7", "3-1, 3-2", "세계사", "홍길동", "3학년 A세트", "3-3", ""],
+        ["월", "7", "3-1, 3-2", "일본어", "김하나", "3학년 A세트", "삼반", ""],
+      ]),
+    );
+    expect(bad.errors).toEqual([expect.stringContaining("수업 시트 2번째 줄: 표시 반 '3-3'은(는) 반 칸에 적은 반"), expect.stringContaining("수업 시트 3번째 줄: 표시 반 '삼반'")]);
+    // 비워 두면 null(앱에 있던 값을 그대로 둔다)
+    expect(parseListWorkbook(withLessons([["월", "7", "3-1, 3-2", "세계사", "홍길동", "3학년 A세트", "", ""]])).lessons[0].displayClass).toBeNull();
+  });
+
   it("전체 교사 시간표 양식은 앱 양식으로 보지 않는다", () => {
     const grid = readXlsx(new Uint8Array(readFileSync(path.join(__dirname, "fixtures", "teacher-timetable.xlsx"))));
     expect(isListWorkbook(grid)).toBe(false);

@@ -32,6 +32,7 @@ export async function GET(req: Request) {
         subject: m.subjectById.get(l.subjectId)?.name ?? "",
         teacher: m.teacherById.get(l.teacherId)?.name ?? "",
         groupName: l.groupName,
+        displayClass: classKey(l.displayClassId),
         room: l.roomId != null ? (m.roomById.get(l.roomId)?.name ?? null) : null,
       }));
   const departments = [...new Set(m.teachers.map((t) => t.department?.trim()).filter((d): d is string => !!d))].sort((a, b) => a.localeCompare(b, "ko"));

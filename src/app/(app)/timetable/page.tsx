@@ -12,7 +12,7 @@ import DateJump from "@/components/DateJump";
 import { absenceAt } from "@/lib/timetable/effective";
 import { blockAt, formatBlocks } from "@/lib/timetable/blocks";
 import { eventsForCell } from "@/lib/timetable/events";
-import { describeSet, groupBySet, isFixedSet, setMembersOf } from "@/lib/timetable/sets";
+import { describeSet, groupBySet, isFixedSet, setMembersOf, teacherClassLabel } from "@/lib/timetable/sets";
 import { occKey, type Occurrence } from "@/lib/timetable/types";
 import { showsChanges, toneOf } from "@/lib/tone";
 import { groupTeachersByDept } from "@/lib/timetable/teacherGroups";
@@ -463,13 +463,9 @@ function pickerClasses(m: { classes: { id: number; grade: number; number: number
   return m.classes.map((c) => ({ id: c.id, label: `${c.grade}-${c.number}`, group: `${c.grade}학년` }));
 }
 
-/** 선생님 시간표에 적을 반: 세트수업(여러 반)은 엑셀에 적힌 그 선생님의 반(예: 3-4)만, 없으면 전체 */
+/** 선생님 시간표에 적을 반: 세트수업(여러 반)은 그 선생님의 반(표시 반)만, 없으면 세트 이름 */
 function classLabel(m: { lessons: { id: number; displayClassId: number | null }[]; names: { classes: (ids: number[]) => string } }, o: Occurrence): string {
-  if (o.classIds.length > 1) {
-    const shown = m.lessons.find((l) => l.id === o.lessonId)?.displayClassId;
-    if (shown != null) return m.names.classes([shown]);
-  }
-  return m.names.classes(o.classIds);
+  return teacherClassLabel(o, m.lessons.find((l) => l.id === o.lessonId)?.displayClassId, m.names.classes);
 }
 
 /** 학급 시간표의 코티칭: 함께 하는 선생님들을 한 칸에(과목 / 선생님1·선생님2) */

@@ -38,7 +38,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   th.p small { display:block; font-weight:400; font-size:10px; color:var(--muted); }
   td { height:58px; }
   td.off { background: repeating-linear-gradient(135deg, #f3f3ef, #f3f3ef 4px, #fff 4px, #fff 8px); }
-  td.trace { background:#f4f4f1; outline:1.5px dashed #9a9a93; outline-offset:-3px; }
+  td.chg, td.trace { background:#fbf3d5; }
   td.todaycol { box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink); }
   .ev { font-size:11px; line-height:1.25; padding:2px 3px; background:#fff4ef; color:#9a3010; text-align:center; border-bottom:1px solid var(--line); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .chip { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:3px 2px; min-height:54px; line-height:1.2; }
@@ -46,15 +46,11 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   .chip .s { font-weight:600; font-size:14px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .chip .t { font-size:11px; font-weight:700; margin-left:3px; }
   .chip .u { font-size:11.5px; opacity:.8; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .tone-swap { box-shadow: inset 0 0 0 2px var(--ink); }
-  .tone-substitute { background:var(--ink); color:#fff; }
-  .tone-self_study { background:var(--quiet); }
   .tone-cancel { color:#6b6b64; text-decoration:line-through; }
-  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--muted); margin-top:10px; }
-  .legend span.k { display:inline-block; padding:1px 6px; margin-right:5px; border-radius:4px; font-weight:700; font-size:11.5px; color:var(--ink); background:#fff; border:1px solid var(--edge); }
-  .legend span.k.tone-substitute { background:var(--ink); color:#fff; border-color:var(--ink); }
-  .legend span.k.tone-self_study { background:var(--quiet); }
-  .legend span.k.trace { background:#f4f4f1; border:1.5px dashed #9a9a93; }
+  .sb { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:var(--signal); color:#fff; font-size:10px; font-weight:800; margin-right:3px; vertical-align:1px; text-decoration:none; }
+  .pin { border:1px solid var(--edge); background:#fff; border-radius:8px; width:38px; height:34px; padding:0; font-size:20px; line-height:1; color:#9a9a93; cursor:pointer; }
+  .pin[aria-pressed="true"] { color:#e2a400; border-color:#e2b100; background:#fffbea; }
+  .pin:disabled { visibility:hidden; }
   .msg { padding:30px 10px; text-align:center; color:var(--muted); }
   footer { margin-top:18px; font-size:11.5px; color:#8a8a84; line-height:1.6; }
   @media (max-width: 520px) {
@@ -82,6 +78,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
       <button type="button" id="vc" aria-pressed="false">학급</button>
     </div>
     <select id="who" aria-label="고르기"></select>
+    <button type="button" class="pin" id="pin" aria-pressed="false" aria-label="내 시간표로 고정" title="내 시간표로 고정">☆</button>
     <div class="seg" role="group" aria-label="주 이동">
       <button type="button" id="prev">‹ 지난주</button>
       <button type="button" id="now">이번 주</button>
@@ -89,16 +86,12 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     </div>
   </div>
   <div id="main"><div class="msg">불러오는 중…</div></div>
-  <div class="legend" id="legend"></div>
-  <footer>교체·대강·자습·행사가 반영된 시간표입니다. 학교 PC 가 켜져 있을 때 몇 분 안에 새로 올라옵니다.<br>선생님은 공개 이름(교과명 등)으로만 적습니다.</footer>
 </div>
 <script>
 (function () {
   "use strict";
-  var D = null, view = "t", key = "", week = 0;
+  var D = null, view = "t", key = "", week = 0, last = { t: "", c: "" };
   var WD = ["일", "월", "화", "수", "목", "금", "토"];
-  var TAGS = { swap: "교체", substitute: "대강", self_study: "자습", cancel: "결강" };
-  var LEGEND = [["swap", "교체", "다른 시간에서 옮겨 온 수업"], ["substitute", "대강", "다른 선생님이 대신 들어감"], ["self_study", "자습", "수업 대신 자습"], ["cancel", "결강", "수업 없음"]];
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function wd(d) { return new Date(d + "T00:00:00Z").getUTCDay(); }
@@ -106,19 +99,43 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   function weeks() { var out = []; for (var i = 0; i < D.dates.length; i += 5) out.push(D.dates.slice(i, i + 5)); return out; }
   function thisWeek() { var ws = weeks(); for (var i = 0; i < ws.length; i++) if (ws[i].indexOf(D.today) >= 0 || ws[i][0] > D.today) return i; return 0; }
   function list() { return view === "t" ? D.teachers : D.classes; }
-  function save() {
+  // 주소 끝(#t=국어1 · #c=2-3)으로 보기를 나타낸다. 마지막으로 본 것은 bgv, 별(★)로 고정한 것은 bgpin 에(이 기기 브라우저에만)
+  function store(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function hashOf() {
     var it = list().filter(function (x) { return x.k === key; })[0];
-    var h = it ? "#" + view + "=" + encodeURIComponent(it.label) : "";
-    try { history.replaceState(null, "", h || location.pathname); localStorage.setItem("bgv", h); } catch (e) {}
+    return it ? "#" + view + "=" + encodeURIComponent(it.label) : "";
+  }
+  function save() {
+    var h = hashOf();
+    try { history.replaceState(null, "", h || location.pathname + location.search); } catch (e) {}
+    if (h) { store("bgv", h); last[view] = key; }
+    pinState();
+  }
+  function apply(h) {
+    var m = /^#([tc])=(.+)$/.exec(h || "");
+    if (!m) return false;
+    var label; try { label = decodeURIComponent(m[2]); } catch (e) { return false; }
+    var src = m[1] === "t" ? D.teachers : D.classes;
+    var it = src.filter(function (x) { return x.label === label; })[0];
+    if (!it) return false;
+    view = m[1]; key = it.k; last[view] = key;
+    return true;
   }
   function restore() {
-    var h = location.hash || (function () { try { return localStorage.getItem("bgv") || ""; } catch (e) { return ""; } })();
-    var m = /^#([tc])=(.+)$/.exec(h);
-    if (!m) return;
-    view = m[1];
-    var label = decodeURIComponent(m[2]);
-    var it = list().filter(function (x) { return x.label === label; })[0];
-    key = it ? it.k : "";
+    // 주소에 적힌 것 → 고정한 것 → 마지막으로 본 것. 고정한 이름이 없어졌으면(공개 이름 바뀜 등) 고정을 푼다
+    if (apply(location.hash)) return;
+    var pin = load("bgpin");
+    if (pin && apply(pin)) return;
+    if (pin) store("bgpin", "");
+    apply(load("bgv"));
+  }
+  function pinState() {
+    var b = $("pin"), h = hashOf(), on = !!h && load("bgpin") === h;
+    b.disabled = !h;
+    b.textContent = on ? "★" : "☆";
+    b.setAttribute("aria-pressed", String(on));
+    b.title = on ? "고정 풀기" : "내 시간표로 고정";
   }
   function fillSelect() {
     var s = $("who"); s.textContent = "";
@@ -144,7 +161,6 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     $("next").disabled = week >= ws.length - 1;
     $("now").disabled = week === thisWeek();
     var main = $("main"); main.textContent = "";
-    var lg = $("legend"); lg.textContent = "";
     var it = list().filter(function (x) { return x.k === key; })[0];
     if (!it) { main.appendChild(el("div", "msg", view === "t" ? "위에서 선생님을 골라 주세요." : "위에서 학급을 골라 주세요.")); return; }
     var title = el("div", "title", view === "t" ? it.label : it.label + " 학급");
@@ -161,7 +177,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
       tr.appendChild(th);
     });
     thead.appendChild(tr); tbl.appendChild(thead);
-    var tb = el("tbody"), used = {}, traced = false;
+    var tb = el("tbody");
     for (var p = 1; p <= maxP; p++) {
       var row = el("tr"), ph = el("th", "p", String(p));
       if (D.times[p]) ph.appendChild(el("small", null, D.times[p]));
@@ -171,38 +187,39 @@ export const VIEWER_HTML = String.raw`<!doctype html>
         var n = D.ppd[wd(d) - 1] || 0;
         if (d === D.today) td.classList.add("todaycol");
         if (!c) { if (p > n) td.classList.add("off"); row.appendChild(td); return; }
-        if (c.trace && !c.chips.length) { td.classList.add("trace"); td.title = "수업이 다른 시간·선생님으로 옮겨 간 자리"; traced = true; }
+        if (c.trace && !c.chips.length) { td.classList.add("trace"); td.title = "수업이 다른 시간·선생님으로 옮겨 간 자리"; }
         (c.ev || []).forEach(function (e) { td.appendChild(el("div", "ev", e[0] + (e[1] ? " (수업 없음)" : ""))); });
         c.chips.forEach(function (ch) {
-          var tone = ch[0], tag = ch[3] || TAGS[tone] || "";
-          if (tone === "self_study" && ch[1] === "자습") tag = "";
+          // 교체·대강·자습·변경은 글자 없이 칸을 아이보리로 칠해 알린다(코티칭 꼬리표만 남김)
+          var tone = ch[0], tag = ch[3] === "변경" ? "" : ch[3] || "";
+          if (tone !== "normal" || ch[3] === "변경") td.classList.add("chg");
           var box = el("div", "chip tone-" + tone);
-          var top = el("div"); top.appendChild(el("span", "s", ch[1]));
+          var top = el("div"), name = el("span", "s");
+          if (ch[4]) { var b = el("span", "sb", ch[4]); b.title = "세트 수업"; name.appendChild(b); }
+          name.appendChild(document.createTextNode(ch[1]));
+          top.appendChild(name);
           if (tag) top.appendChild(el("span", "t", tag));
           box.appendChild(top);
           if (ch[2]) box.appendChild(el("div", "u", ch[2]));
-          box.title = [ch[1], ch[2], tag].filter(Boolean).join(" · ");
+          box.title = [ch[4] ? "세트 수업" : "", ch[1], ch[2], tag].filter(Boolean).join(" · ");
           td.appendChild(box);
-          used[tone] = true;
         });
         row.appendChild(td);
       });
       tb.appendChild(row);
     }
     tbl.appendChild(tb); main.appendChild(tbl);
-    LEGEND.forEach(function (x) {
-      if (!used[x[0]]) return;
-      var s = el("span"); s.appendChild(el("span", "k tone-" + x[0], x[1])); s.appendChild(document.createTextNode(x[2])); lg.appendChild(s);
-    });
-    if (traced) { var s = el("span"); s.appendChild(el("span", "k trace", "흔적")); s.appendChild(document.createTextNode("수업이 옮겨 가거나 넘어간 원래 자리")); lg.appendChild(s); }
   }
   function asof(iso) {
     var t = new Date(new Date(iso).getTime() + 9 * 3600000);
     var h = t.getUTCHours(), mi = t.getUTCMinutes();
     return (t.getUTCMonth() + 1) + "월 " + t.getUTCDate() + "일 " + (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + "시" + (mi ? " " + mi + "분" : "") + " 기준";
   }
-  $("vt").onclick = function () { if (view !== "t") { view = "t"; key = ""; fillSelect(); save(); render(); } };
-  $("vc").onclick = function () { if (view !== "c") { view = "c"; key = ""; fillSelect(); save(); render(); } };
+  // 탭을 바꾸면 그 탭에서 마지막으로 본 것을 다시 보여 준다(고정·기억은 지우지 않음)
+  function switchTo(v) { if (view === v) return; view = v; key = last[v] || ""; fillSelect(); save(); render(); }
+  $("vt").onclick = function () { switchTo("t"); };
+  $("vc").onclick = function () { switchTo("c"); };
+  $("pin").onclick = function () { var h = hashOf(); if (!h) return; store("bgpin", load("bgpin") === h ? "" : h); pinState(); };
   $("who").onchange = function () { key = this.value; save(); render(); };
   $("prev").onclick = function () { if (week > 0) { week--; render(); } };
   $("next").onclick = function () { if (week < weeks().length - 1) { week++; render(); } };
@@ -212,7 +229,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     .then(function (d) {
       D = d;
       $("asof").textContent = asof(D.at);
-      restore(); fillSelect(); week = thisWeek(); render();
+      restore(); fillSelect(); save(); week = thisWeek(); render();
     })
     .catch(function () { $("main").textContent = ""; $("main").appendChild(el("div", "msg", "시간표를 불러오지 못했습니다. 잠시 뒤에 다시 열어 주세요.")); });
 })();

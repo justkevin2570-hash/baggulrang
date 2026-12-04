@@ -110,7 +110,8 @@ export async function buildSnapshotNow(now = new Date()): Promise<PublicSnapshot
 }
 
 /** 만든 때만 다른 사본은 같은 것으로 본다 */
-const hashOf = (s: PublicSnapshot) => crypto.createHash("sha256").update(JSON.stringify({ ...s, at: "" })).digest("hex");
+/** 올린 것이 같은지 보는 값: 시간표 자료와 보기 화면(index.html)을 함께. 업데이트로 화면만 바뀌어도 다시 올린다 */
+const hashOf = (s: PublicSnapshot) => crypto.createHash("sha256").update(JSON.stringify({ ...s, at: "" })).update(VIEWER_HTML).digest("hex");
 
 /* ───────── GitHub ───────── */
 
