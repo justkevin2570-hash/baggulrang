@@ -101,8 +101,8 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   function list() { return view === "t" ? D.teachers : D.classes; }
   // 고른 것은 이 기기 브라우저에만 적는다("#t=국어1" · "#c=2-3" 모양).
   //   bgpin.t / bgpin.c : 별(★)로 고정한 선생님 · 학급(탭마다 하나)
-  //   bgv.t / bgv.c     : 탭마다 마지막으로 본 것,  bgv : 마지막으로 본 것
-  // 열 때: 고정한 선생님 → 고정한 학급 → (고정이 없을 때만) 주소 끝(#t=…, 받은 링크) → 마지막으로 본 것.
+  // 열 때: 고정한 선생님 → 고정한 학급 → (고정이 없을 때만) 주소 끝(#t=…, 받은 링크) → 아무것도 고르지 않은 선생님 탭.
+  // 탭마다 고정이 없으면 "선생님 고르기"·"학급 고르기"로 연다(마지막으로 본 것은 이번에 연 동안만 기억).
   // 주소에는 고른 것을 적지 않는다(브라우저가 탭을 다시 불러와도 고정한 시간표가 먼저 나오게).
   function store(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
@@ -112,7 +112,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   }
   function save() {
     var h = hashOf();
-    if (h) { store("bgv", h); store("bgv." + view, h); last[view] = key; }
+    if (h) last[view] = key;
     pinState();
   }
   /** "#c=2-3" 을 보기로. 그 이름이 지금 없으면(공개 이름 바뀜 등) false */
@@ -127,16 +127,17 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     // 예전 방식(고정 하나, bgpin)은 그 탭의 고정으로 옮긴다
     var old = load("bgpin");
     if (old) { var o = find(old); if (o) store("bgpin." + o.v, old); store("bgpin", ""); }
-    // 탭마다 고정 · 마지막으로 본 것(이름이 없어졌으면 고정은 푼다)
+    // 예전에 적던 '마지막으로 본 것'은 지운다
+    store("bgv", ""); store("bgv.t", ""); store("bgv.c", "");
+    // 탭마다 고정(이름이 없어졌으면 고정은 푼다)
     ["t", "c"].forEach(function (v) {
       var p = find(load("bgpin." + v));
       if (!p && load("bgpin." + v)) store("bgpin." + v, "");
-      var l = p || find(load("bgv." + v));
-      if (l && l.v === v) last[v] = l.k;
+      if (p && p.v === v) last[v] = p.k;
     });
     var link = find(location.hash);
     try { if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
-    var pick = find(load("bgpin.t")) || find(load("bgpin.c")) || link || find(load("bgv"));
+    var pick = find(load("bgpin.t")) || find(load("bgpin.c")) || link;
     if (pick) { view = pick.v; key = pick.k; last[view] = key; }
   }
   function pinState() {
@@ -224,7 +225,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     var h = t.getUTCHours(), mi = t.getUTCMinutes();
     return (t.getUTCMonth() + 1) + "월 " + t.getUTCDate() + "일 " + (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + "시" + (mi ? " " + mi + "분" : "") + " 기준";
   }
-  // 탭을 바꾸면 그 탭의 고정(없으면 마지막으로 본 것)을 보여 준다
+  // 탭을 바꾸면 그 탭의 고정(없으면 이번에 연 동안 그 탭에서 본 것, 그것도 없으면 '고르기')을 보여 준다
   function switchTo(v) {
     if (view === v) return;
     view = v;
