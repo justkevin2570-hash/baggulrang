@@ -77,7 +77,6 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
   const alias = new Map(inp.teachers.map((t) => [t.id, (t.publicName ?? "").trim()]));
   const who = (id: number | null) => (id == null ? "" : (alias.get(id) ?? ""));
   const lessonById = new Map(inp.lessons.map((l) => [l.id, l]));
-  const join = (...parts: string[]) => parts.filter(Boolean).join(" · ");
 
   /** 반 표시: 세트수업은 그 선생님이 들어가는 반 하나(없으면 세트 이름) */
   const lessonClasses = (o: Occurrence) => teacherClassLabel(o, lessonById.get(o.lessonId)?.displayClassId, classLabel);
@@ -146,8 +145,8 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
           chips.push([tone(first), [...new Set(g.items.map((o) => subject(o)))].join("·"), g.items.map((o) => who(o.teacherId)).filter(Boolean).join("·"), "코티칭"]);
         } else {
           for (const o of g.items) {
-            const teacher =
-              o.status === "self_study" ? who(o.teacherId) : o.substituted ? join(who(o.teacherId) + (who(o.origTeacherId) ? ` (원래 ${who(o.origTeacherId)})` : "")) : who(o.teacherId);
+            // 지금 들어가는 선생님만("원래 ○○"는 적지 않음. 바뀐 수업은 칸 색으로 알림)
+            const teacher = who(o.teacherId);
             // 장소는 적지 않는다(선생님 보기와 같게)
             chips.push([tone(o), subject(o), teacher, tagOf(o)]);
           }

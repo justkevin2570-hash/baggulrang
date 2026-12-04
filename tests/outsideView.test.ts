@@ -134,7 +134,7 @@ describe("학교 밖 보기 사본", () => {
     const s = buildPublicSnapshot(input());
     expect(s.teachers.map((t) => t.label)).toEqual(["국어1", "국어2"]);
     const cls = s.cells[s.classes[0].k];
-    expect(cls["2026-12-01|2"].chips[0]).toEqual(["substitute", "국어", "국어2 (원래 국어1)", ""]);
+    expect(cls["2026-12-01|2"].chips[0]).toEqual(["substitute", "국어", "국어2", ""]);
     // 교과가 빈 선생님 수업은 이름 없이
     expect(cls["2026-12-01|3"].chips[0]).toEqual(["normal", "수학", "", ""]);
     const t2 = s.teachers.find((t) => t.label === "국어2")!.k;

@@ -25,7 +25,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   .seg button + button { border-left:1px solid var(--edge); }
   .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; font-weight:600; }
   .seg button:disabled { color:#aaa; cursor:default; }
-  select { font:inherit; font-size:15px; padding:6px 8px; border:1px solid var(--edge); border-radius:8px; background:#fff; min-width:110px; }
+  select { font:inherit; font-size:15px; padding:6px 8px; border:1px solid var(--edge); border-radius:8px; background:#fff; min-width:110px; text-align:center; text-align-last:center; }
   .title { font-size:18px; font-weight:700; margin:4px 0 8px; }
   .range { font-size:13px; color:var(--muted); font-weight:400; margin-left:6px; }
   table { width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; }
