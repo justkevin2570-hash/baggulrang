@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { httpsOrigin, isPlainHttp, movedPage } from "@/lib/httpsOnly";
 
 // /board: 학생용 보기(로그인 없이, 관리자가 켠 주소로만 열린다)
 // /api/notify: PC 알림 프로그램이 연결 코드로 묻는다(쿠키 없음, 주소 안에서 코드를 따로 확인)
@@ -7,6 +8,11 @@ const PUBLIC = ["/login", "/board", "/api/notify", "/icon.svg", "/favicon.ico", 
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // HTTPS 를 켠 학교: 예전 http 주소로는 비밀번호를 받지 않고 새 주소를 안내한다(알림 프로그램은 /api/notify 가 따로 처리, AE10)
+  if (pathname !== "/api/notify" && isPlainHttp(req.headers.get("host"))) {
+    const target = httpsOrigin()! + (req.method === "GET" ? pathname + req.nextUrl.search : "/");
+    return new NextResponse(movedPage(target), { status: req.method === "GET" || req.method === "HEAD" ? 200 : 403, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(`${p}.`))) return NextResponse.next();
   if (!req.cookies.get("tt_session")) {
     const url = req.nextUrl.clone();

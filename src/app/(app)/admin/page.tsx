@@ -17,6 +17,7 @@ import { outsideStatus } from "@/lib/server/outsideView";
 import { decide, publish } from "../requests/actions";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_SHORT } from "@/lib/device";
+import { httpsOrigin } from "@/lib/httpsOnly";
 
 export const metadata = { title: "오늘" };
 
@@ -64,6 +65,9 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
   const usbDays = usb ? (Date.now() - Date.parse(usb.at)) / 86_400_000 : null;
   if (usbDays == null) todo.push({ text: "USB 백업을 아직 하지 않았습니다. 교무실 PC가 고장 나면 시간표 자료를 모두 잃을 수 있습니다", href: "/admin/settings#backup", label: "USB 백업" });
   else if (usbDays > 7) todo.push({ text: `마지막 USB 백업이 ${Math.floor(usbDays)}일 전입니다. 교무실 서버 PC에 USB를 꽂아 주세요`, href: "/admin/settings#backup", label: "USB 백업" });
+
+  // http 로 쓰는 학교: 학교 Wi-Fi 에서 휴대폰으로 로그인하면 비밀번호가 평문으로 오간다(AE10)
+  if (!httpsOrigin()) todo.push({ text: "지금 http 로 쓰고 있습니다. 학교 Wi-Fi 에서 휴대폰으로 로그인하면 비밀번호가 보일 수 있어 https 켜기를 권합니다", href: "/help#https", label: "https 켜는 법" });
 
   // 학교 밖 보기: 올리기가 계속 실패하거나 열쇠가 곧 만료되면 알린다
   const outside = outsideStatus();
