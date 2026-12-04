@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { safeStateAction } from "@/lib/actionError";
 import SubmitButton from "@/components/SubmitButton";
 import { createAccounts, type BulkState } from "../actions";
 
 /** 계정 없는 선생님 모두에게 아이디·임시 비밀번호를 한꺼번에 만든다. 만든 목록은 이 화면에서 한 번만 보인다 */
 export default function BulkAccounts({ missing }: { missing: number }) {
-  const [state, action] = useActionState<BulkState, FormData>(createAccounts, {});
+  const [state, action] = useActionState<BulkState, FormData>(safeStateAction(createAccounts), {});
   if (!missing && !state.made) return null;
   return (
     <section className="card space-y-3">

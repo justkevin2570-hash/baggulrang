@@ -1,11 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
+import { safeStateAction } from "@/lib/actionError";
 import SubmitButton from "@/components/SubmitButton";
 import { loginAction, type LoginState } from "./actions";
 
 export default function LoginForm({ next }: { next: string }) {
-  const [state, action] = useActionState<LoginState, FormData>(loginAction, {});
+  const [state, action] = useActionState<LoginState, FormData>(safeStateAction(loginAction), {});
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />

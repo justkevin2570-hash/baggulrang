@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { done, failed, type FormResult } from "@/lib/formResult";
 import { requireAdmin } from "@/lib/server/auth";
 import { backupToUsb } from "@/lib/server/usbBackup";
+import { guardDb } from "@/lib/server/dbGuard";
 
 /** 관리 › USB 백업: 고른 USB 에 지금 백업하고, 다음부터 자동 백업이 복사할 곳으로 정한다 */
-export async function backupToUsbNow(f: FormData): Promise<FormResult> {
+async function backupToUsbNowImpl(f: FormData): Promise<FormResult> {
   await requireAdmin();
   try {
     const file = await backupToUsb(String(f.get("root") ?? ""));
@@ -17,3 +18,6 @@ export async function backupToUsbNow(f: FormData): Promise<FormResult> {
     revalidatePath("/admin", "layout");
   }
 }
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const backupToUsbNow = guardDb(backupToUsbNowImpl);

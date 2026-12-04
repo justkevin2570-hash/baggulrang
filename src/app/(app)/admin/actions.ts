@@ -19,6 +19,7 @@ import { getMaster } from "@/lib/server/data";
 import { blockLessonClash, replaceTeacherBlocks } from "@/lib/server/teacherBlocks";
 import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sameLoginId } from "@/lib/server/auth";
 import { phoneRefusal } from "@/lib/server/device";
+import { guardDb } from "@/lib/server/dbGuard";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -52,7 +53,7 @@ function hhmm(v: string): string | null {
 /** 저장하지 못한 까닭. 화면에 그대로 보여 주고, 적던 값은 남긴다 */
 class FormError extends Error {}
 
-export async function saveSettings(f: FormData): Promise<FormResult> {
+async function saveSettingsImpl(f: FormData): Promise<FormResult> {
   await requireAdmin();
   return guard(async () => {
     await writeSettings(f);
@@ -135,7 +136,7 @@ function keepPastTerm(past: { start: string; end: string }[], old: { termStart: 
 }
 
 /** 남겨 둔 지난 학기 하나를 지운다(그 기간은 다시 '방학'으로 보인다) */
-export async function removePastTerm(f: FormData): Promise<FormResult> {
+async function removePastTermImpl(f: FormData): Promise<FormResult> {
   return guard(() => removePastTermRun(f));
 }
 
@@ -149,7 +150,7 @@ async function removePastTermRun(f: FormData): Promise<FormResult> {
 }
 
 /* 학생용 보기: 로그인 없이 학급 시간표·바뀐 수업만 보는 주소(/board/열쇠)를 만들거나 없앤다 */
-export async function setPublicBoard(f: FormData): Promise<FormResult> {
+async function setPublicBoardImpl(f: FormData): Promise<FormResult> {
   return guard(() => setPublicBoardRun(f));
 }
 
@@ -162,7 +163,7 @@ async function setPublicBoardRun(f: FormData): Promise<FormResult> {
 }
 
 /** 학생용 보기에 선생님 이름을 보일지(끄면 과목만) */
-export async function setBoardTeachers(f: FormData): Promise<FormResult> {
+async function setBoardTeachersImpl(f: FormData): Promise<FormResult> {
   return guard(() => setBoardTeachersRun(f));
 }
 
@@ -253,7 +254,7 @@ async function leftAfterLeave(teacherId: number, name: string): Promise<string> 
   return parts.length ? `${name} 선생님의 재직을 해제했지만 ${parts.join(", ")}이(가) 남아 있습니다. 수업은 '수업 넘기기'나 기본 시간표 편집으로, 대강·자습은 교체 화면에서 다른 선생님으로, 신청은 신청 메뉴에서 처리해 주세요.` : "";
 }
 
-export async function saveTeacher(f: FormData): Promise<FormResult> {
+async function saveTeacherImpl(f: FormData): Promise<FormResult> {
   return guard(() => saveTeacherRun(f));
 }
 
@@ -274,7 +275,7 @@ async function saveTeacherRun(f: FormData): Promise<FormResult> {
 }
 
 /** 교사 표에서 고친 줄을 한꺼번에 저장한다. 문제가 있는 줄은 건너뛰고 까닭을 돌려준다 */
-export async function saveTeacherRows(rows: { id: number; name: string; department: string; active: boolean; homeroom: number | null; loginId: string; password: string; publicName?: string }[]): Promise<{ saved: number; savedIds: number[]; errors: string[]; left: string[] }> {
+async function saveTeacherRowsImpl(rows: { id: number; name: string; department: string; active: boolean; homeroom: number | null; loginId: string; password: string; publicName?: string }[]): Promise<{ saved: number; savedIds: number[]; errors: string[]; left: string[] }> {
   const me = await requireAdmin();
   const out = { saved: 0, savedIds: [] as number[], errors: [] as string[], left: [] as string[] };
   for (const r of rows.slice(0, 300)) {
@@ -294,7 +295,7 @@ export async function saveTeacherRows(rows: { id: number; name: string; departme
 }
 
 /** 선생님의 로그인 계정만 지운다(선생님과 시간표는 그대로). 교체 신청 기록이 있는 계정은 지우지 않는다 */
-export async function deleteTeacherAccount(f: FormData): Promise<FormResult> {
+async function deleteTeacherAccountImpl(f: FormData): Promise<FormResult> {
   return guard(() => deleteTeacherAccountRun(f));
 }
 
@@ -312,7 +313,7 @@ async function deleteTeacherAccountRun(f: FormData): Promise<FormResult> {
 }
 
 /** 교과가 비어 있는 선생님에게 가르치는 과목으로 짐작한 교과를 채운다(이미 적힌 교과는 그대로) */
-export async function fillDepartments(): Promise<FormResult> {
+async function fillDepartmentsImpl(): Promise<FormResult> {
   return guard(() => fillDepartmentsRun());
 }
 
@@ -327,7 +328,7 @@ async function fillDepartmentsRun(): Promise<FormResult> {
 }
 
 /** 로그인 잠금 풀기(비밀번호를 여러 번 틀려 잠긴 계정) */
-export async function unlockLogin(f: FormData) {
+async function unlockLoginImpl(f: FormData) {
   await requireAdmin();
   const [u] = await db.select({ loginId: schema.users.loginId }).from(schema.users).where(eq(schema.users.id, num(f, "userId")));
   if (u) clearLoginFails(u.loginId);
@@ -340,7 +341,7 @@ export async function unlockLogin(f: FormData) {
  * 기록이 있으면 지우지 않고 이유를 알려 준다(지우면 시간표·기록이 깨지므로 재직 체크를 끄도록 안내).
  * 로그인 계정은 함께 지운다.
  */
-export async function deleteTeacher(f: FormData): Promise<FormResult> {
+async function deleteTeacherImpl(f: FormData): Promise<FormResult> {
   return guard(() => deleteTeacherRun(f));
 }
 
@@ -379,7 +380,7 @@ async function deleteTeacherRun(f: FormData): Promise<FormResult> {
   return done(`${t.name} 선생님을 지웠습니다.`);
 }
 
-export async function setAdmin(f: FormData): Promise<FormResult> {
+async function setAdminImpl(f: FormData): Promise<FormResult> {
   return guard(() => setAdminRun(f));
 }
 
@@ -395,7 +396,7 @@ async function setAdminRun(f: FormData): Promise<FormResult> {
 }
 
 /** 행사 처리 권한 켜기/끄기(교사 계정). 관리자는 권한과 상관없이 항상 가능 */
-export async function setEventPermission(f: FormData) {
+async function setEventPermissionImpl(f: FormData) {
   await requireAdmin();
   const userId = num(f, "userId");
   await db.update(schema.users).set({ canManageEvents: f.get("on") === "1" }).where(eq(schema.users.id, userId));
@@ -404,7 +405,7 @@ export async function setEventPermission(f: FormData) {
 }
 
 /* 학급·과목·특별실 */
-export async function addBasic(f: FormData): Promise<FormResult> {
+async function addBasicImpl(f: FormData): Promise<FormResult> {
   return guard(() => addBasicRun(f));
 }
 
@@ -427,7 +428,7 @@ async function addBasicRun(f: FormData): Promise<FormResult> {
 }
 
 /** 이름 고치기: 수업·기록은 그대로 두고 이름(학급은 학년·반)만 바꾼다 */
-export async function renameBasic(f: FormData): Promise<FormResult> {
+async function renameBasicImpl(f: FormData): Promise<FormResult> {
   return guard(() => renameBasicRun(f));
 }
 
@@ -453,7 +454,7 @@ async function renameBasicRun(f: FormData): Promise<FormResult> {
   return done();
 }
 
-export async function deleteBasic(f: FormData): Promise<FormResult> {
+async function deleteBasicImpl(f: FormData): Promise<FormResult> {
   return guard(() => deleteBasicRun(f));
 }
 
@@ -574,7 +575,7 @@ async function prepareLesson(input: LessonInput, from: string, today: string, to
 
 const cleanBack = (back: string) => back.replace(/&?(wd|p|edit|error)=[^&]*/g, "");
 
-export async function saveLesson(f: FormData): Promise<FormResult> {
+async function saveLessonImpl(f: FormData): Promise<FormResult> {
   return guard(() => saveLessonRun(f));
 }
 
@@ -605,7 +606,7 @@ async function saveLessonRun(f: FormData): Promise<FormResult> {
  * 세트수업(같은 시간·같은 묶음 이름의 수업들) 전체를 한꺼번에 다른 요일·교시로 옮기거나 묶음 이름을 바꾼다.
  * 하나라도 안 되면 아무것도 바꾸지 않는다.
  */
-export async function moveLessonSet(f: FormData): Promise<FormResult> {
+async function moveLessonSetImpl(f: FormData): Promise<FormResult> {
   return guard(() => moveLessonSetRun(f));
 }
 
@@ -640,7 +641,7 @@ async function moveLessonSetRun(f: FormData): Promise<FormResult> {
   return done("저장했습니다.", cleanBack(back));
 }
 
-export async function deleteLesson(f: FormData): Promise<FormResult> {
+async function deleteLessonImpl(f: FormData): Promise<FormResult> {
   return guard(() => deleteLessonRun(f));
 }
 
@@ -670,7 +671,7 @@ async function deleteLessonRun(f: FormData): Promise<FormResult> {
  * 수업 고치기와 같은 방식이라 그 전 시간표·교체 기록은 원래 선생님 이름으로 남는다. 하나라도 안 되면 아무것도 바꾸지 않는다.
  * 고르면 담임 반도 넘긴다.
  */
-export async function handOverLessons(f: FormData): Promise<FormResult> {
+async function handOverLessonsImpl(f: FormData): Promise<FormResult> {
   return guard(() => handOverLessonsRun(f));
 }
 
@@ -729,7 +730,7 @@ function tempPassword() {
   return Array.from(randomBytes(8), (b) => chars[b % chars.length]).join("");
 }
 
-export async function createAccounts(): Promise<BulkState> {
+async function createAccountsImpl(): Promise<BulkState> {
   await requireAdmin();
   const [teachers, users] = await Promise.all([db.select().from(schema.teachers), db.select().from(schema.users)]);
   const has = new Set(users.map((u) => u.teacherId).filter((x) => x != null));
@@ -752,7 +753,7 @@ export async function createAccounts(): Promise<BulkState> {
 }
 
 /* 관리자 전용 계정(선생님과 연결되지 않은 계정) */
-export async function saveAdminAccount(f: FormData): Promise<FormResult> {
+async function saveAdminAccountImpl(f: FormData): Promise<FormResult> {
   return guard(() => saveAdminAccountRun(f));
 }
 
@@ -779,7 +780,7 @@ async function saveAdminAccountRun(f: FormData): Promise<FormResult> {
   return done();
 }
 
-export async function deleteAdminAccount(f: FormData): Promise<FormResult> {
+async function deleteAdminAccountImpl(f: FormData): Promise<FormResult> {
   return guard(() => deleteAdminAccountRun(f));
 }
 
@@ -796,7 +797,7 @@ async function deleteAdminAccountRun(f: FormData): Promise<FormResult> {
 }
 
 /* 복무(출장·연가 등): 관리자가 직접 적거나 지운다. 수업이 없는 시간·종일 복무도 적을 수 있다 */
-export async function addAbsence(f: FormData): Promise<FormResult> {
+async function addAbsenceImpl(f: FormData): Promise<FormResult> {
   // 복무는 PC에서만(휴대폰에서는 보기만)
   const refused = await phoneRefusal("복무 적기");
   if (refused) return refused;
@@ -845,7 +846,7 @@ async function addAbsenceRun(f: FormData): Promise<FormResult> {
   return done(`복무 ${days.length}일을 적었습니다.`, `${back}?saved=${days.length}&batch=${batchId}${note ? `&note=${encodeURIComponent(note)}` : ""}`);
 }
 
-export async function deleteAbsence(f: FormData): Promise<FormResult> {
+async function deleteAbsenceImpl(f: FormData): Promise<FormResult> {
   // 복무는 PC에서만(휴대폰에서는 보기만)
   const refused = await phoneRefusal("복무 지우기");
   if (refused) return refused;
@@ -864,7 +865,7 @@ async function deleteAbsenceRun(f: FormData): Promise<FormResult> {
  * 여러 날을 한 번에 적은 복무는 '같이 적은 날 모두'를 고르면 종류·사유·교시를 모두에 똑같이 고친다(날짜는 그대로).
  * 교체(신청·확정)로 생긴 기록은 그 교체 시간에 맞춰 적힌 것이라 종류·사유만 고친다.
  */
-export async function updateAbsence(f: FormData): Promise<FormResult> {
+async function updateAbsenceImpl(f: FormData): Promise<FormResult> {
   // 복무는 PC에서만(휴대폰에서는 보기만)
   const refused = await phoneRefusal("복무 고치기");
   if (refused) return refused;
@@ -915,12 +916,12 @@ async function updateAbsenceRun(f: FormData): Promise<FormResult> {
 /* 교체 불가 시간(겸임 등) */
 
 /** 한 선생님의 교체 불가 시간 저장(비우면 지움). 막지는 않고 바꾸면 경고만 나온다 */
-export async function saveTeacherBlocks(f: FormData): Promise<FormResult> {
+async function saveTeacherBlocksImpl(f: FormData): Promise<FormResult> {
   return guard(() => saveTeacherBlocksRun(f));
 }
 
 /** '이 날만' 교체 불가 하나 풀기(교체 화면 오른쪽 클릭으로 정한 것) */
-export async function deleteDayBlock(f: FormData): Promise<FormResult> {
+async function deleteDayBlockImpl(f: FormData): Promise<FormResult> {
   return guard(async () => {
     await requireAdmin();
     const id = num(f, "id");
@@ -953,3 +954,36 @@ async function saveTeacherBlocksRun(f: FormData): Promise<FormResult> {
   // 기본 수업과 겹치면 화면 위 확인 상자로(주소만 바꾸고 스크롤은 그대로)
   return done(msg, clash ? `${back}?note=${encodeURIComponent(clash)}` : `${back}`);
 }
+
+function rowsFailed(error: string) {
+  return { saved: 0, savedIds: [] as number[], errors: [error], left: [] as string[] };
+}
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const saveSettings = guardDb(saveSettingsImpl);
+export const removePastTerm = guardDb(removePastTermImpl);
+export const setPublicBoard = guardDb(setPublicBoardImpl);
+export const setBoardTeachers = guardDb(setBoardTeachersImpl);
+export const saveTeacher = guardDb(saveTeacherImpl);
+export const saveTeacherRows = guardDb(saveTeacherRowsImpl, rowsFailed);
+export const deleteTeacherAccount = guardDb(deleteTeacherAccountImpl);
+export const fillDepartments = guardDb(fillDepartmentsImpl);
+export const unlockLogin = guardDb(unlockLoginImpl);
+export const deleteTeacher = guardDb(deleteTeacherImpl);
+export const setAdmin = guardDb(setAdminImpl);
+export const setEventPermission = guardDb(setEventPermissionImpl);
+export const addBasic = guardDb(addBasicImpl);
+export const renameBasic = guardDb(renameBasicImpl);
+export const deleteBasic = guardDb(deleteBasicImpl);
+export const saveLesson = guardDb(saveLessonImpl);
+export const moveLessonSet = guardDb(moveLessonSetImpl);
+export const deleteLesson = guardDb(deleteLessonImpl);
+export const handOverLessons = guardDb(handOverLessonsImpl);
+export const createAccounts = guardDb(createAccountsImpl);
+export const saveAdminAccount = guardDb(saveAdminAccountImpl);
+export const deleteAdminAccount = guardDb(deleteAdminAccountImpl);
+export const addAbsence = guardDb(addAbsenceImpl);
+export const deleteAbsence = guardDb(deleteAbsenceImpl);
+export const updateAbsence = guardDb(updateAbsenceImpl);
+export const saveTeacherBlocks = guardDb(saveTeacherBlocksImpl);
+export const deleteDayBlock = guardDb(deleteDayBlockImpl);

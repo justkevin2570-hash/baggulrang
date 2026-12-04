@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { safeStateAction } from "@/lib/actionError";
 import { useRouter } from "next/navigation";
 import { changePasswordAction, type PasswordState } from "@/app/(app)/account/actions";
 import SubmitButton from "./SubmitButton";
 
 /** 내 비밀번호 바꾸기 칸. forced: 처음 로그인이라 꼭 바꿔야 할 때(바꾸면 화면을 새로 그린다) */
 export default function PasswordForm({ forced = false }: { forced?: boolean }) {
-  const [state, action] = useActionState<PasswordState, FormData>(changePasswordAction, {});
+  const [state, action] = useActionState<PasswordState, FormData>(safeStateAction(changePasswordAction), {});
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {

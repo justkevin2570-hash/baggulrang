@@ -15,6 +15,7 @@ import { readXlsx, XlsxError } from "@/lib/import/xlsx";
 import { isListWorkbook, parseListWorkbook } from "@/lib/import/listSheet";
 import { formatBlocks } from "@/lib/timetable/blocks";
 import { getMaster } from "@/lib/server/data";
+import { guardDb } from "@/lib/server/dbGuard";
 
 export type PreviewState = {
   error?: string;
@@ -51,7 +52,7 @@ export type PreviewState = {
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-export async function previewImport(_prev: PreviewState, f: FormData): Promise<PreviewState> {
+async function previewImportImpl(_prev: PreviewState, f: FormData): Promise<PreviewState> {
   await requireAdmin();
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "엑셀 파일을 골라 주세요." };
@@ -165,7 +166,7 @@ const Payload = z.object({
   subjectShorts: z.record(z.string().max(50), z.string().min(1).max(10)).optional(),
 });
 
-export async function confirmImport(f: FormData) {
+async function confirmImportImpl(f: FormData) {
   await requireAdmin();
   let payload: z.infer<typeof Payload>;
   try {
@@ -217,3 +218,11 @@ async function moveTermTo(from: string | null): Promise<string> {
   await db.update(schema.settings).set({ termStart: from, termEnd: null, pastTerms }).where(eq(schema.settings.id, 1));
   return `학기 시작을 ${formatDateShort(from)}로 바꿨습니다(지난 학기 시간표는 그대로 볼 수 있습니다). 관리 › 학교 설정에서 학기 끝을 적어 주세요. `;
 }
+
+function importFailed(error: string): never {
+  redirect(`/admin/import?error=${encodeURIComponent(error)}`);
+}
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const previewImport = guardDb(previewImportImpl);
+export const confirmImport = guardDb(confirmImportImpl, importFailed);

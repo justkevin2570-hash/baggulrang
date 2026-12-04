@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { actionErrorMessage } from "@/lib/actionError";
 import { useRouter } from "next/navigation";
 import { saveTeacherRows } from "../actions";
 import { markSaved, readRow } from "./rowForm";
@@ -22,7 +23,7 @@ export default function SaveAll() {
       .map((x) => x.row);
     if (!rows.length) return setMsg({ ok: "고친 줄이 없습니다." });
     start(async () => {
-      const res = await saveTeacherRows(rows);
+      const res = await saveTeacherRows(rows).catch((e: unknown) => ({ saved: 0, savedIds: [] as number[], errors: [actionErrorMessage(e)], left: [] as string[] }));
       setMsg({
         ok: res.saved ? `${res.saved}줄을 저장했습니다.${res.left.length ? ` ${res.left.join(" ")}` : ""}` : undefined,
         errors: res.errors,

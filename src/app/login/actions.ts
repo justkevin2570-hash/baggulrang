@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { login, safeBack } from "@/lib/server/auth";
+import { guardDb } from "@/lib/server/dbGuard";
 
 export type LoginState = { error?: string; loginId?: string; shared?: boolean };
 
@@ -11,7 +12,7 @@ const MESSAGE: Record<string, string> = {
   bad: "아이디 또는 비밀번호가 올바르지 않습니다.",
 };
 
-export async function loginAction(_prev: LoginState, f: FormData): Promise<LoginState> {
+async function loginActionImpl(_prev: LoginState, f: FormData): Promise<LoginState> {
   const loginId = String(f.get("loginId") ?? "").trim();
   const shared = f.get("shared") === "1";
   const res = await login(loginId, String(f.get("password") ?? ""), shared);
@@ -19,3 +20,6 @@ export async function loginAction(_prev: LoginState, f: FormData): Promise<Login
   if (res !== "ok") return { error: MESSAGE[res], loginId, shared };
   redirect(safeBack(f.get("next"), "/"));
 }
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const loginAction = guardDb(loginActionImpl);

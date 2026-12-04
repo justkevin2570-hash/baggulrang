@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { eventPeriodsLabel, type EventInput, type EventScope } from "@/lib/timetable/events";
 import { previewEventAction, saveEventAction } from "@/app/(app)/events/actions";
+import { actionErrorMessage } from "@/lib/actionError";
 
 type Cls = { id: number; grade: number; number: number };
 type Preview = { days: number; lessons: number; teachers: number; classes: number; pending: number; moved: number; kept: number };
@@ -71,8 +72,8 @@ export default function EventDialog({
       return;
     }
     const t = setTimeout(async () => {
-      const res = await previewEventAction({ ...v, name: v.name.trim() || "행사" });
-      if (alive) setPreview(res.ok ? res.preview : null);
+      const res = await previewEventAction({ ...v, name: v.name.trim() || "행사" }).catch(() => null);
+      if (alive) setPreview(res?.ok ? res.preview : null);
     }, 350);
     return () => {
       alive = false;
@@ -92,9 +93,13 @@ export default function EventDialog({
     if (v.cancelsLessons && voided > 0 && !window.confirm(`이 시간에 걸린 진행 중 교체 신청 ${voided}건이 무효가 됩니다. 등록할까요?`)) return;
     setError(null);
     startSave(async () => {
-      const res = await saveEventAction(v, editId ?? null);
-      if (!res.ok) return setError(res.error);
-      onSaved(res.message);
+      try {
+        const res = await saveEventAction(v, editId ?? null);
+        if (!res.ok) return setError(res.error);
+        onSaved(res.message);
+      } catch (e) {
+        setError(actionErrorMessage(e));
+      }
     });
   }
 

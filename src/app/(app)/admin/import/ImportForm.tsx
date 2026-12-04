@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { safeStateAction } from "@/lib/actionError";
 import SubmitButton from "@/components/SubmitButton";
 import { confirmImport, previewImport, type PreviewState } from "./actions";
 import { subjectHint } from "@/lib/import/subjectNames";
@@ -8,7 +9,7 @@ import { subjectHint } from "@/lib/import/subjectNames";
 const DAYS = ["월", "화", "수", "목", "금"];
 
 export default function ImportForm({ today, defaultAll }: { today: string; defaultAll: boolean }) {
-  const [state, action] = useActionState<PreviewState, FormData>(previewImport, {});
+  const [state, action] = useActionState<PreviewState, FormData>(safeStateAction(previewImport), {});
 
   return (
     <div className="space-y-4">

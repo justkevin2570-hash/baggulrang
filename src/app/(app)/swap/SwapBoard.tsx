@@ -44,6 +44,10 @@ import ChainDiagram from "@/components/ChainDiagram";
 import EventDialog, { newEventInput } from "@/components/EventDialog";
 import { cancelEventAction } from "@/app/(app)/events/actions";
 import { deleteSlotAction, setBlockAction, submitBoard, type SubmitState } from "./actions";
+import { actionErrorMessage, safeStateAction } from "@/lib/actionError";
+
+/** 저장이 오류로 끝나도 오류 화면으로 바뀌지 않게: 초안(draft)은 화면에 그대로 남고 다시 저장된다(10차 점검 AE5) */
+const safeSubmit = safeStateAction(submitBoard);
 import { loadWarnings } from "@/lib/timetable/requests";
 import { blockAt, blockWarnings, type TeacherBlock } from "@/lib/timetable/blocks";
 import TeacherPicker from "@/components/TeacherPicker";
@@ -196,7 +200,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       }
       return !v;
     });
-  const [state, formAction] = useActionState<SubmitState, FormData>(submitBoard, {});
+  const [state, formAction] = useActionState<SubmitState, FormData>(safeSubmit, {});
   const weekListRef = useRef<HTMLDivElement>(null);
   const weekPickerRef = useRef<HTMLDetailsElement>(null);
   /** 신청·확정하는 곳(바꾸는 내용 아래 양식): 화면에 보이면 아래 붙는 줄을 감춘다 */
@@ -581,7 +585,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** 관리자: 교체 불가 지정·풀기(매주 그 요일·교시, date 가 있으면 그 날만) */
   async function toggleBlock(tid: number, weekday: number, period: number, label: string | null, on: boolean, date: string | null = null) {
     setMenu(null);
-    const res = await setBlockAction({ teacherId: tid, weekday, period, label, on, date });
+    const res = await setBlockAction({ teacherId: tid, weekday, period, label, on, date }).catch((e: unknown) => ({ ok: false as const, error: actionErrorMessage(e) }));
     if (!res.ok) {
       if (blockDlg) setBlockDlg({ ...blockDlg, busy: false, error: res.error });
       else setNotice(res.error);
@@ -595,7 +599,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   async function cancelEv(ev: SchoolEvent) {
     setMenu(null);
     if (!window.confirm(`행사 ${quoteEul(ev.name)} 취소할까요? 그 시간 수업은 원래대로 보입니다.`)) return;
-    const res = await cancelEventAction(ev.id);
+    const res = await cancelEventAction(ev.id).catch((e: unknown) => ({ ok: false as const, error: actionErrorMessage(e) }));
     setNotice(res.ok ? res.message : res.error);
     if (res.ok) router.refresh();
   }
@@ -612,7 +616,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     const lessons = delDlg.occs.filter((o) => !delDlg.offOccs.includes(o.key)).map((o) => ({ lessonId: o.lessonId, date: o.origDate }));
     const eventIds = delDlg.evs.filter((ev) => !delDlg.offEvs.includes(ev.id)).map((ev) => ev.id);
     setDelDlg({ ...delDlg, busy: true, error: null });
-    const res = await deleteSlotAction({ date: delDlg.d, period: delDlg.p, lessons, eventIds, note: delDlg.note.trim() || null, notify: delDlg.notify });
+    const res = await deleteSlotAction({ date: delDlg.d, period: delDlg.p, lessons, eventIds, note: delDlg.note.trim() || null, notify: delDlg.notify }).catch((e: unknown) => ({ ok: false as const, errors: [actionErrorMessage(e)] }));
     if (!res.ok) return setDelDlg({ ...delDlg, busy: false, error: res.errors.join(" ") });
     setDelDlg(null);
     setNotice(res.message);

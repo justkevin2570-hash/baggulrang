@@ -13,6 +13,7 @@ import { ChangeBusyError, withChangeLock } from "@/lib/server/changeLock";
 import { createRequest } from "@/lib/server/requests";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_MESSAGE } from "@/lib/device";
+import { guardDb } from "@/lib/server/dbGuard";
 
 const date = z.string().refine(isDateStr);
 const OpSchema = z.object({
@@ -32,7 +33,7 @@ const Input = z.object({ ops: z.array(OpSchema).min(1).max(40), kind: z.enum(["m
 export type SubmitState = { error?: string };
 
 /** 교체 화면: 교사는 교체 신청, 관리자는 바로 확정 */
-export async function submitBoard(prev: SubmitState, f: FormData): Promise<SubmitState> {
+async function submitBoardImpl(prev: SubmitState, f: FormData): Promise<SubmitState> {
   try {
     return await submitBoardNow(prev, f);
   } catch (e) {
@@ -96,7 +97,7 @@ const DeleteSchema = z.object({
 });
 
 /** 관리자 '삭제': 그 날 그 교시의 고른 수업(그 날만 지움)과 행사(그 칸만 뺌) */
-export async function deleteSlotAction(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; errors: string[] }> {
+async function deleteSlotActionImpl(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; errors: string[] }> {
   const user = await requireAdmin();
   if (await isPhone()) return { ok: false, errors: [PC_ONLY_MESSAGE] };
   const parsed = DeleteSchema.safeParse(raw);
@@ -146,7 +147,7 @@ const BlockSchema = z.object({
 });
 
 /** 관리자: 교체 화면 오른쪽 클릭으로 그 선생님의 그 요일·교시를 교체 불가로 정하거나 푼다(매주, 또는 그 날만) */
-export async function setBlockAction(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+async function setBlockActionImpl(raw: unknown): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   await requireAdmin();
   if (await isPhone()) return { ok: false, error: PC_ONLY_MESSAGE };
   const parsed = BlockSchema.safeParse(raw);
@@ -177,3 +178,8 @@ export async function setBlockAction(raw: unknown): Promise<{ ok: true; message:
   revalidatePath("/", "layout");
   return { ok: true, message: on ? `${t.name} 선생님 ${slot}를 교체 불가 시간${label ? `(${label})` : ""}으로 정했습니다. 바꿀 수는 있지만 경고가 나옵니다.` : `${t.name} 선생님 ${slot} 교체 불가를 풀었습니다.` };
 }
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const submitBoard = guardDb(submitBoardImpl);
+export const deleteSlotAction = guardDb(deleteSlotActionImpl);
+export const setBlockAction = guardDb(setBlockActionImpl);

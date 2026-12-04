@@ -7,9 +7,10 @@ import { cancelEvent, parseEventInput, previewEvent, saveEvent, type EventPrevie
 import { quoteEul } from "@/lib/timetable/events";
 import { requireAdmin } from "@/lib/server/auth";
 import { addDayPlan, removeDayPlan } from "@/lib/server/dayPlans";
+import { guardDb } from "@/lib/server/dbGuard";
 
 /** 행사 처리 창: 등록·수정. 성공하면 창을 닫고 화면을 새로 그린다 */
-export async function saveEventAction(raw: unknown, id: number | null): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+async function saveEventActionImpl(raw: unknown, id: number | null): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const user = await requireEventManager();
   const res = await saveEvent(user, raw, id);
   if (!res.ok) return res;
@@ -22,7 +23,7 @@ export async function saveEventAction(raw: unknown, id: number | null): Promise<
 }
 
 /** 행사 처리 창 아래 미리보기(걸리는 수업 수 등) */
-export async function previewEventAction(raw: unknown): Promise<{ ok: true; preview: EventPreview } | { ok: false; error: string }> {
+async function previewEventActionImpl(raw: unknown): Promise<{ ok: true; preview: EventPreview } | { ok: false; error: string }> {
   const user = await requireEventManager();
   const parsed = parseEventInput(raw);
   if (!parsed.ok) return parsed;
@@ -30,7 +31,7 @@ export async function previewEventAction(raw: unknown): Promise<{ ok: true; prev
 }
 
 /** 교체 화면 오른쪽 클릭 '행사 취소' */
-export async function cancelEventAction(id: number): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+async function cancelEventActionImpl(id: number): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const user = await requireEventManager();
   const res = await cancelEvent(user, id);
   if (!res.ok) return res;
@@ -39,7 +40,7 @@ export async function cancelEventAction(id: number): Promise<{ ok: true; message
 }
 
 /** 행사 목록 화면의 취소 버튼 */
-export async function cancelEventForm(f: FormData): Promise<FormResult> {
+async function cancelEventFormImpl(f: FormData): Promise<FormResult> {
   const user = await requireEventManager();
   const res = await cancelEvent(user, Number(f.get("id")));
   revalidatePath("/", "layout");
@@ -48,7 +49,7 @@ export async function cancelEventForm(f: FormData): Promise<FormResult> {
 }
 
 /** 요일 바꾸기 등록·지우기('관련 선생님께 알리기' 칸이 있으면 그 값을 따른다) */
-export async function dayPlanForm(f: FormData): Promise<FormResult> {
+async function dayPlanFormImpl(f: FormData): Promise<FormResult> {
   const user = await requireAdmin();
   const notify = f.get("notifyField") ? f.get("notify") === "1" : true;
   const date = String(f.get("date") ?? "");
@@ -56,3 +57,10 @@ export async function dayPlanForm(f: FormData): Promise<FormResult> {
   revalidatePath("/", "layout");
   return res.ok ? done(res.message) : failed(res.error);
 }
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const saveEventAction = guardDb(saveEventActionImpl);
+export const previewEventAction = guardDb(previewEventActionImpl);
+export const cancelEventAction = guardDb(cancelEventActionImpl);
+export const cancelEventForm = guardDb(cancelEventFormImpl);
+export const dayPlanForm = guardDb(dayPlanFormImpl);

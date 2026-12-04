@@ -4,6 +4,7 @@ import { createContext, useContext, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { FormResult } from "@/lib/formResult";
 import { useToast } from "./Toast";
+import { actionErrorMessage } from "@/lib/actionError";
 
 /** 이 양식이 저장 중인지(SubmitButton 이 '처리 중…'으로 바뀌는 데 쓴다) */
 export const FormPending = createContext(false);
@@ -42,7 +43,13 @@ export default function ActionForm({
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const fd = new FormData(form, submitter);
         start(async () => {
-          const r = await action(fd);
+          let r: FormResult | void;
+          try {
+            r = await action(fd);
+          } catch (e) {
+            // 오류 화면으로 바꾸지 않는다: 적던 값은 그대로(10차 점검 AE5)
+            return toast(false, actionErrorMessage(e));
+          }
           if (!r) return;
           if (r.ok) {
             toast(true, r.message ?? "저장했습니다.");

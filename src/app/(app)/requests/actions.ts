@@ -6,13 +6,14 @@ import { requireAdmin, requireUser } from "@/lib/server/auth";
 import { cancelBundle } from "@/lib/server/changes";
 import { phoneRefusal } from "@/lib/server/device";
 import { approveRequest, cancelApproved, publishApproved, rejectRequest, withdrawRequest } from "@/lib/server/requests";
+import { guardDb } from "@/lib/server/dbGuard";
 
 /* 처리한 결과는 화면을 옮기지 않고(스크롤 그대로) 아래쪽 알림으로 알려 준다 */
 const result = (res: { ok: boolean; errors?: string[] }, message: string): FormResult => (res.ok ? done(message) : failed((res.errors ?? []).join("\n") || "처리하지 못했습니다."));
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 200) || null;
 /* ───────── 교사 ───────── */
 
-export async function withdraw(f: FormData): Promise<FormResult> {
+async function withdrawImpl(f: FormData): Promise<FormResult> {
   const user = await requireUser();
   const refused = await phoneRefusal("신청 취소");
   if (refused) return refused;
@@ -23,7 +24,7 @@ export async function withdraw(f: FormData): Promise<FormResult> {
 
 /* ───────── 관리자 ───────── */
 
-export async function approve(f: FormData): Promise<FormResult> {
+async function approveImpl(f: FormData): Promise<FormResult> {
   const admin = await requireAdmin();
   const refused = await phoneRefusal("신청 승인");
   if (refused) return refused;
@@ -34,11 +35,11 @@ export async function approve(f: FormData): Promise<FormResult> {
 }
 
 /** 한 양식 안의 '돌려보내기'·'승인' 단추(name="do") */
-export async function decide(f: FormData): Promise<FormResult> {
+async function decideImpl(f: FormData): Promise<FormResult> {
   return f.get("do") === "reject" ? reject(f) : approve(f);
 }
 
-export async function reject(f: FormData): Promise<FormResult> {
+async function rejectImpl(f: FormData): Promise<FormResult> {
   const admin = await requireAdmin();
   const refused = await phoneRefusal("신청 돌려보내기");
   if (refused) return refused;
@@ -47,7 +48,7 @@ export async function reject(f: FormData): Promise<FormResult> {
   return result(res, res.ok ? `신청을 돌려보냈습니다: ${res.summary}` : "");
 }
 
-export async function cancel(f: FormData): Promise<FormResult> {
+async function cancelImpl(f: FormData): Promise<FormResult> {
   const admin = await requireAdmin();
   const refused = await phoneRefusal("교체 취소");
   if (refused) return refused;
@@ -57,7 +58,7 @@ export async function cancel(f: FormData): Promise<FormResult> {
 }
 
 /** 교체 사항 알림: 승인된 신청을 시간표에 반영하고 관련 교사에게 알린다. */
-export async function publish(): Promise<FormResult> {
+async function publishImpl(): Promise<FormResult> {
   const admin = await requireAdmin();
   const refused = await phoneRefusal("시간표 반영");
   if (refused) return refused;
@@ -70,7 +71,7 @@ export async function publish(): Promise<FormResult> {
 }
 
 /** 승인한 신청 하나만 반영 */
-export async function publishOne(f: FormData): Promise<FormResult> {
+async function publishOneImpl(f: FormData): Promise<FormResult> {
   const admin = await requireAdmin();
   const refused = await phoneRefusal("시간표 반영");
   if (refused) return refused;
@@ -81,7 +82,7 @@ export async function publishOne(f: FormData): Promise<FormResult> {
 }
 
 /** 바뀐 기록에서 취소: 시간표를 원래대로 되돌린다(연결된 신청·복무 기록도 함께 정리) */
-export async function cancelChange(f: FormData): Promise<FormResult> {
+async function cancelChangeImpl(f: FormData): Promise<FormResult> {
   const admin = await requireAdmin();
   const refused = await phoneRefusal("교체 취소");
   if (refused) return refused;
@@ -91,3 +92,13 @@ export async function cancelChange(f: FormData): Promise<FormResult> {
   revalidatePath("/", "layout");
   return result(res, notify ? "교체를 취소하고 시간표를 원래대로 되돌렸습니다." : "교체를 취소하고 시간표를 원래대로 되돌렸습니다(선생님께 알리지 않음).");
 }
+
+// DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
+export const withdraw = guardDb(withdrawImpl);
+export const approve = guardDb(approveImpl);
+export const decide = guardDb(decideImpl);
+export const reject = guardDb(rejectImpl);
+export const cancel = guardDb(cancelImpl);
+export const publish = guardDb(publishImpl);
+export const publishOne = guardDb(publishOneImpl);
+export const cancelChange = guardDb(cancelChangeImpl);
