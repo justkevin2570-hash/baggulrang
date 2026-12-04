@@ -5,7 +5,7 @@
  *  - 번호는 한 번 정하면 그대로 둔다. 새로 온 선생님은 그 교과의 다음 번호를 받는다.
  *    (혼자라 '국어'였던 선생님은 같은 교과 선생님이 생기면 '국어1'이 된다)
  *  - 교과가 비어 있으면 이름도 비운다(학교 밖 보기에 이름 없이).
- *  - 선생님·관리자가 직접 정한 이름은 그대로 둔다(5자까지, 선생님 실명·남이 쓰는 이름은 안 됨).
+ *  - 선생님·관리자가 직접 정한 이름은 그대로 둔다(5자까지, 한글·영문·숫자만, 선생님 실명이 든 이름·남이 쓰는 이름은 안 됨).
  */
 
 export const PUBLIC_NAME_MAX = 5;
@@ -20,7 +20,21 @@ export type PublicNameRow = {
   publicNameAuto: boolean;
 };
 
-const key = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+/** 화면에 보이지 않는 글자(폭 없는 공백·방향 표시·한글 채움 글자 등) */
+export const INVISIBLE = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0]/g;
+
+/** 공개 이름 정리: 비슷한 글자를 표준 글자로(NFKC), 보이지 않는 글자 빼기, 앞뒤 공백 빼기(10차 점검 AE7) */
+export const cleanPublicName = (s: string) => s.normalize("NFKC").replace(INVISIBLE, "").trim();
+
+const key = (s: string) => cleanPublicName(s).replace(/\s+/g, "").toLowerCase();
+
+/** 공개 이름으로 쓸 수 없는 까닭(글자·실명). 다른 선생님과 겹치는지는 보지 않는다 */
+export function unsafePublicName(name: string, teachers: Pick<PublicNameRow, "name">[]): string | null {
+  if (!/^[가-힣A-Za-z0-9]+$/.test(name)) return "공개 이름은 한글·영문·숫자만 쓸 수 있습니다(띄어쓰기·기호 없이).";
+  const k = key(name);
+  if (teachers.some((t) => key(t.name).length >= 2 && k.includes(key(t.name)))) return "선생님 실명이 들어간 이름은 공개 이름으로 쓸 수 없습니다.";
+  return null;
+}
 const deptOf = (t: PublicNameRow) => (t.department ?? "").replace(/\s+/g, "");
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -105,11 +119,11 @@ export function assignPublicNames(teachers: PublicNameRow[]): Map<number, string
  * @param teacherId 이름을 정하는 선생님
  */
 export function publicNameError(raw: string, teacherId: number, teachers: Pick<PublicNameRow, "id" | "name" | "publicName">[]): string | null {
-  const name = raw.trim();
+  const name = cleanPublicName(raw);
   if (!name) return null;
   if ([...name].length > PUBLIC_NAME_MAX) return `공개 이름은 ${PUBLIC_NAME_MAX}자까지입니다.`;
-  if (/[<>"'&\\]/.test(name)) return "공개 이름에는 < > \" ' & \\ 를 쓸 수 없습니다.";
-  if (teachers.some((t) => key(t.name) === key(name))) return "선생님 실명은 공개 이름으로 쓸 수 없습니다.";
+  const unsafe = unsafePublicName(name, teachers);
+  if (unsafe) return unsafe;
   if (teachers.some((t) => t.id !== teacherId && t.publicName && key(t.publicName) === key(name))) return `'${name}'은(는) 다른 선생님이 쓰고 있습니다.`;
   return null;
 }

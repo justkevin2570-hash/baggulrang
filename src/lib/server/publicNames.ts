@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { assignPublicNames, publicNameError } from "@/lib/timetable/publicNames";
+import { assignPublicNames, cleanPublicName, publicNameError, unsafePublicName } from "@/lib/timetable/publicNames";
 
 const loadRows = () =>
   db
@@ -18,10 +18,14 @@ const loadRows = () =>
 
 /** 앱이 정하는 공개 이름(교과명·번호)을 지금 선생님·교과에 맞춘다. 바뀐 수를 돌려준다 */
 export async function syncPublicNames(): Promise<number> {
-  const rows = await loadRows();
+  let rows = await loadRows();
+  // 예전 규칙으로 저장된 직접 정한 이름 중 지금 규칙에 걸리는 것(실명·보이지 않는 글자 등)은 앱이 정하는 이름으로 되돌린다(AE7)
+  const bad = rows.filter((t) => !t.publicNameAuto && t.publicName && unsafePublicName(cleanPublicName(t.publicName), rows));
+  for (const t of bad) await db.update(schema.teachers).set({ publicName: null, publicNameAuto: true }).where(eq(schema.teachers.id, t.id));
+  if (bad.length) rows = await loadRows();
   const changes = assignPublicNames(rows);
   for (const [id, publicName] of changes) await db.update(schema.teachers).set({ publicName }).where(eq(schema.teachers.id, id));
-  return changes.size;
+  return changes.size + bad.length;
 }
 
 /**
@@ -32,7 +36,7 @@ export async function setPublicName(teacherId: number, raw: string): Promise<str
   const rows = await loadRows();
   const me = rows.find((t) => t.id === teacherId);
   if (!me) return "선생님을 찾을 수 없습니다.";
-  const name = raw.trim();
+  const name = cleanPublicName(raw);
   if (name === (me.publicName ?? "")) return null;
   const err = publicNameError(name, teacherId, rows);
   if (err) return err;

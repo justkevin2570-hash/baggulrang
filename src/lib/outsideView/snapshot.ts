@@ -8,6 +8,7 @@
  *  - 마지막에 모든 글자에서 선생님 실명을 한 번 더 지운다(행사 이름 등에 실명이 들어간 경우).
  */
 import { eventsForCell, type SchoolEvent } from "@/lib/timetable/events";
+import { INVISIBLE } from "@/lib/timetable/publicNames";
 import { groupBySet, isFixedSet, shortSetName, teacherClassLabel } from "@/lib/timetable/sets";
 import type { Occurrence } from "@/lib/timetable/types";
 import { toneOf } from "@/lib/tone";
@@ -177,13 +178,18 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
   return scrubNames(snap, inp.teachers.map((t) => t.name));
 }
 
-/** 모든 글자에서 선생님 실명(두 글자 이상)을 지운다: 행사·과목·특별실 이름에 실명이 들어간 경우까지 */
+/**
+ * 모든 글자에서 선생님 실명(두 글자 이상)을 지운다: 행사·과목·특별실 이름에 실명이 들어간 경우까지.
+ * 보이지 않는 글자는 모두 빼고(NFC 로 한글 낱자 조합도 합침), 세 글자 이상 실명은 글자 사이에 띄어쓰기가 끼어 있어도 지운다(10차 점검 AE7).
+ * 두 글자 실명은 띄어쓰기까지 보면 보통 글("이 수업" 등)을 잘못 지울 수 있어 붙어 있을 때만 지운다.
+ */
 export function scrubNames<T>(value: T, realNames: string[]): T {
-  const names = [...new Set(realNames.map((n) => n.trim()).filter((n) => [...n].length >= 2))].sort((a, b) => b.length - a.length);
-  if (!names.length) return value;
-  const re = new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+  const clean = (s: string) => s.normalize("NFC").replace(INVISIBLE, "");
+  const names = [...new Set(realNames.map((n) => clean(n).replace(/\s+/g, "")).filter((n) => [...n].length >= 2))].sort((a, b) => b.length - a.length);
+  const esc = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = names.length ? new RegExp(names.map((n) => [...n].map(esc).join([...n].length >= 3 ? "\\s*" : "")).join("|"), "gi") : null;
   const walk = (v: unknown): unknown => {
-    if (typeof v === "string") return v.replace(re, "○○");
+    if (typeof v === "string") return re ? clean(v).replace(re, "○○") : clean(v);
     if (Array.isArray(v)) return v.map(walk);
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
     return v;

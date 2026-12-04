@@ -80,7 +80,7 @@ export default async function AccountPage() {
           </p>
           <p className="text-sm text-muted">
             학교 밖에서 휴대폰으로 보는 시간표에는 실명 대신 이 이름이 보입니다. {me.auto ? "지금은 교과명으로 정해진 이름입니다." : "직접 정한 이름입니다."}
-            {!me.publicName && " 교과가 비어 있어 이름이 없습니다(학교 밖 보기 선생님 목록에 나오지 않음)."} {PUBLIC_NAME_MAX}자까지, 실명이나 다른 선생님이 쓰는 이름은 안 됩니다. 비우고
+            {!me.publicName && " 교과가 비어 있어 이름이 없습니다(학교 밖 보기 선생님 목록에 나오지 않음)."} 한글·영문·숫자로 {PUBLIC_NAME_MAX}자까지(예: 김쌤, 국어김), 실명이 들어간 이름이나 다른 선생님이 쓰는 이름은 안 됩니다. 비우고
             저장하면 교과명으로 돌아갑니다.
           </p>
           <ActionForm action={setMyPublicName} className="flex flex-wrap items-center gap-2">

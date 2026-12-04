@@ -69,6 +69,16 @@ describe("공개 이름 정하기", () => {
     expect(publicNameError("국어1", 1, t)).toBeNull();
     expect(publicNameError("<b>", 1, t)).not.toBeNull();
   });
+
+  it("직접 정하는 이름 검사: 보이지 않는 글자·띄어쓰기·비슷한 글자로 실명을 숨기지 못함(AE7)", () => {
+    const t = [{ id: 1, name: "홍길동", publicName: null }];
+    expect(publicNameError("홍\u200B길동", 1, t)).toMatch(/실명/);
+    expect(publicNameError("홍길동쌤", 1, t)).toMatch(/실명/);
+    expect(publicNameError("홍 길동", 1, t)).toMatch(/한글·영문·숫자/);
+    expect(publicNameError("국어-1", 1, t)).toMatch(/한글·영문·숫자/);
+    expect(publicNameError("ＫＩＭ", 1, [{ id: 1, name: "KIM", publicName: null }])).toMatch(/실명/);
+    expect(publicNameError("김쌤", 1, t)).toBeNull();
+  });
 });
 
 const occ = (o: Partial<Occurrence> & Pick<Occurrence, "lessonId" | "date" | "period" | "teacherId">): Occurrence => ({
@@ -192,6 +202,11 @@ describe("학교 밖 보기 사본", () => {
   it("과목·특별실 이름에 실명이 들어가도 지운다", () => {
     const s = buildPublicSnapshot(input({ roomName: () => "김국어 연구실", occs: [occ({ lessonId: 10, date: "2026-12-01", period: 1, teacherId: 1, roomId: 1 })] }));
     expect(JSON.stringify(s)).not.toContain("김국어");
+  });
+
+  it("scrubNames: 보이지 않는 글자·띄어쓰기를 끼운 실명도 지움, 두 글자 이름은 붙어 있을 때만(AE7)", () => {
+    expect(scrubNames({ a: ["홍 길동 출장", "홍\u200B길동", "홍  길 동"] }, ["홍길동"])).toEqual({ a: ["○○ 출장", "○○", "○○"] });
+    expect(scrubNames({ a: ["이 수업", "이수 출장", "미적분Ⅰ"] }, ["이수"])).toEqual({ a: ["이 수업", "○○ 출장", "미적분Ⅰ"] });
   });
 
   it("scrubNames: 긴 이름부터, 한 글자 이름은 건드리지 않음", () => {
