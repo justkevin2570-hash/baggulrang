@@ -115,9 +115,9 @@ export function buildPublicSnapshot(inp: SnapshotInput): PublicSnapshot {
       const ev = evs(d, p, [...new Set(here.flatMap((o) => o.classIds))]);
       const trace = !here.length && gone.some((g) => g.date === d && g.period === p);
       if (!here.length && !ev && !trace) continue;
-      // 장소는 적지 않는다(반만)
+      // 반만 적는다(장소·"○○ 대신"은 적지 않음. 바뀐 수업은 칸 색으로 알림)
       const chips: PublicChip[] = here.map((o) => {
-        const chip: PublicChip = [tone(o), subject(o), lessonClasses(o) + (o.substituted && o.origTeacherId !== t.id && who(o.origTeacherId) ? ` · ${who(o.origTeacherId)} 대신` : ""), tagOf(o)];
+        const chip: PublicChip = [tone(o), subject(o), lessonClasses(o), tagOf(o)];
         if (isFixedSet(o) && o.groupName) chip.push(setLetter(o.groupName));
         return chip;
       });

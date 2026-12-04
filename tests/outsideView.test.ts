@@ -138,7 +138,8 @@ describe("학교 밖 보기 사본", () => {
     // 교과가 빈 선생님 수업은 이름 없이
     expect(cls["2026-12-01|3"].chips[0]).toEqual(["normal", "수학", "", ""]);
     const t2 = s.teachers.find((t) => t.label === "국어2")!.k;
-    expect(s.cells[t2]["2026-12-01|2"].chips[0][2]).toBe("1-1 · 국어1 대신");
+    // 선생님 보기는 반만("국어1 대신"은 적지 않음)
+    expect(s.cells[t2]["2026-12-01|2"].chips[0]).toEqual(["substitute", "국어", "1-1", ""]);
     // 대강 넘긴 원래 자리는 흔적
     const t1 = s.teachers.find((t) => t.label === "국어1")!.k;
     expect(s.cells[t1]["2026-12-01|2"]).toEqual({ chips: [], trace: true });
