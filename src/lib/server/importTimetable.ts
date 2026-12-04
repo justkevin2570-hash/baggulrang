@@ -208,11 +208,10 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
         if (neverValid || (from == null && !withHistory.has(l.id))) drop.push(l.id);
         else end.push(l.id);
       }
-      if (drop.length) await tx.delete(schema.lessons).where(inArray(schema.lessons.id, drop));
-      if (end.length) {
-        await tx.update(schema.lessons).set({ validTo: endAt }).where(inArray(schema.lessons.id, end));
-        // 끝난 뒤 날짜의 교체는 짝까지 함께 없앤다(한쪽만 남으면 같은 반·선생님이 한 시간에 두 수업). 진행 중 신청은 무효로
-        const ended = new Set(end);
+      // 지우거나 끝내는 수업의 끝난 뒤 날짜 교체는 짝까지 함께 없앤다(한쪽만 남으면 같은 반·선생님이 한 시간에 두 수업). 진행 중 신청은 무효로.
+      // 지우는 수업은 행이 지워지면 교체·신청도 함께 지워지므로, 지우기 전에 정리하고 소식을 보낸다(AE2)
+      const ended = new Set([...drop, ...end]);
+      {
         const hit = ovs.filter((o) => o.active && ended.has(o.lessonId) && o.date > endAt).map((o) => o.bundleId);
         droppedSwaps.push(...(await dropBundlesFrom(tx, hit, endAt, news)));
         const openIds = tied.filter((r) => (r.status === "pending" || r.status === "approved") && (ended.has(r.lessonId) || r.ops.some((op) => ended.has(op.lessonId)))).map((r) => r.id);
@@ -225,6 +224,8 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
           for (const r of expired) news.push({ teacherIds: [], userIds: [r.requestedBy], title: "교체 신청 무효", body: `기본 시간표가 바뀌어 신청이 무효가 되었습니다: ${r.summary}` });
         }
       }
+      if (drop.length) await tx.delete(schema.lessons).where(inArray(schema.lessons.id, drop));
+      if (end.length) await tx.update(schema.lessons).set({ validTo: endAt }).where(inArray(schema.lessons.id, end));
     }
 
     const updates = new Set(plan.updateIds);

@@ -93,4 +93,28 @@ describe("시간표 가져오기와 확정된 교체", () => {
       expect(r.droppedSwaps.sort()).toEqual(["3/16 Y 옮김", "3/8 X↔Y"]);
     });
   }
+  it("아직 시작 안 한 수업을 다시 가져와 지울 때(AE2): 겹침이 없어도 짝 교체를 없애고, 신청은 무효로 알림", async () => {
+    await setup("2027-03-02");
+    // 묶음 101·102 를 빼서 화2 수업 Y 에는 묶음 100(X↔Y) 짝만 남긴다. 새 시간표엔 월1 수업이 없어 겹침이 생기지 않는다
+    await client.execute("delete from change_bundles where id in (101,102)");
+    await client.execute("insert into users(id,login_id,name,password_hash,role,teacher_id) values (2,'a','A','x','teacher',1),(3,'b','B','x','teacher',2)");
+    await client.execute(
+      `insert into change_requests(requested_by,teacher_id,lesson_id,date,kind,ops,summary) values (2,1,10,'2027-03-15','swap','[{"lessonId":10,"date":"2027-03-15","targetDate":"2027-03-16","targetPeriod":2}]','3/15 X 옮김 신청')`,
+    );
+    const p = plan();
+    p.lessons = p.lessons.filter((l) => !(l.weekday === 1 && l.period === 1));
+    const { applyImport } = await import("@/lib/server/importTimetable");
+    const r = await applyImport({ teachers: [] }, p as never, {}, "2027-03-02");
+
+    expect(await rows("select id from lessons where id = 10")).toEqual([]);
+    expect(await rows("select bundle_id, lesson_id from lesson_overrides where active = 1")).toEqual([]);
+    expect(await rows("select id, status from change_bundles")).toEqual([{ id: 100, status: "cancelled" }]);
+    expect(r.droppedSwaps).toEqual(["3/8 X↔Y"]);
+    const got = await rows("select user_id, title from notifications order by user_id, title");
+    expect(got).toEqual([
+      { user_id: 2, title: "교체 신청 무효" },
+      { user_id: 2, title: "기본 시간표가 바뀌어 교체가 없어졌습니다" },
+      { user_id: 3, title: "기본 시간표가 바뀌어 교체가 없어졌습니다" },
+    ]);
+  });
 });
