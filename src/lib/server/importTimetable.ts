@@ -66,7 +66,10 @@ function subjectValues(label: string, fullNames: Record<string, string>) {
  * @param from 새 시간표를 적용하기 시작하는 날. 없어지는 수업은 지우지 않고 그 전날로 끝내 지난 시간표와 교체 기록을 남긴다.
  *             null 이면 처음부터 통째로 바꾼다(학기 시작 전 준비): 기록이 없는 수업은 지우고, 기록이 있는 수업만 어제로 끝낸다.
  */
-export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, plan: ImportPlan, fullNames: Record<string, string>, from: string | null = null) {
+/**
+ * @param shorts 과목 정식 이름 → 짧은 이름(앱 양식 [과목] 시트). 그 이름의 과목(있던 것·새로 만든 것)의 짧은 이름을 바꾼다
+ */
+export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, plan: ImportPlan, fullNames: Record<string, string>, from: string | null = null, shorts: Record<string, string> = {}) {
   if (plan.errors.length) throw new Error(plan.errors[0]);
   const endAt = addDays(from ?? todayKST(), -1);
   /** 반영이 끝난 뒤 보낼 소식(없어진 교체·무효가 된 신청) */
@@ -80,6 +83,10 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
     for (const label of plan.newSubjects) {
       const [r] = await tx.insert(schema.subjects).values(subjectValues(label, fullNames)).returning();
       created.subject.set(label, r.id);
+    }
+    for (const [name, short] of Object.entries(shorts)) {
+      const v = short.trim().slice(0, 10);
+      if (v) await tx.update(schema.subjects).set({ shortName: v }).where(eq(schema.subjects.name, name.trim()));
     }
     if (plan.newClasses.length) {
       const rows = await tx.insert(schema.classes).values(plan.newClasses).returning();

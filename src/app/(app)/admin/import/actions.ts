@@ -136,7 +136,7 @@ export async function previewImport(_prev: PreviewState, f: FormData): Promise<P
     format: parse.format,
     counts: { insert: plan.insertCount, update: plan.updateIds.length, delete: plan.deleteIds.length, keep: plan.keepCount },
     losses,
-    payload: JSON.stringify({ lessons: parse.lessons, teachers: parse.teachers, classes: parse.classes, periodsPerDay: parse.periodsPerDay }),
+    payload: JSON.stringify({ lessons: parse.lessons, teachers: parse.teachers, classes: parse.classes, periodsPerDay: parse.periodsPerDay, subjectShorts: parse.subjectShorts }),
   };
 }
 
@@ -161,6 +161,8 @@ const Payload = z.object({
   teachers: z.array(z.object({ name, order: int, homeroom: cls.nullable(), note: z.string().max(500).nullable(), hours: z.number().nullable(), department: z.string().max(50).nullable().optional(), blocks: z.array(z.object({ weekday: int.min(1).max(5), period: int.min(1).max(12) })).max(60).optional(), blockLabel: z.string().max(30).nullable().optional() })).max(500),
   classes: z.array(cls).min(1).max(200),
   periodsPerDay: z.array(int.min(0).max(12)).length(5),
+  /** 과목 정식 이름 → 짧은 이름(앱 양식 [과목] 시트) */
+  subjectShorts: z.record(z.string().max(50), z.string().min(1).max(10)).optional(),
 });
 
 export async function confirmImport(f: FormData) {
@@ -195,7 +197,7 @@ export async function confirmImport(f: FormData) {
   const plan = await withChangeLock(async () => {
     const plan = await planImport(payload);
     if (plan.errors.length) redirect(`/admin/import?error=${encodeURIComponent(plan.errors[0])}`);
-    await applyImport(payload, plan, fullNames, from);
+    await applyImport(payload, plan, fullNames, from, payload.subjectShorts ?? {});
     return plan;
   });
   // 새 학기 시간표(학기 끝 뒤 날짜부터): 학기 날짜도 새 학기로 옮긴다. 그대로 두면 새 시간표가 모두 '방학'으로 보인다

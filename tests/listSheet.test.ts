@@ -38,7 +38,7 @@ function withLessons(rows: string[][]): Sheet[] {
 describe("앱 양식(수업 한 줄씩)", () => {
   it("내려받은 파일을 다시 읽으면 같은 내용", () => {
     const sheets = roundTrip();
-    expect(sheets.map((s) => s.name)).toEqual(["안내", "AI에게 맡기기", "선생님", "수업", "설정", "과목", "목록"]);
+    expect(sheets.map((s) => s.name)).toEqual(["안내", "AI에게 맡기기", "선생님", "수업", "설정", "과목", "교육과정 과목", "목록"]);
     expect(isListWorkbook(sheets)).toBe(true);
     const p = parseListWorkbook(sheets);
     expect(p.errors).toEqual([]);
@@ -218,6 +218,37 @@ describe("앱 양식(수업 한 줄씩)", () => {
     const p = parseListWorkbook(sheets);
     expect(p.warnings).toContainEqual(expect.stringContaining("선생님 시트 2번째 줄: 서진우 선생님 시수(확인용)는 5시간인데 수업 시트 줄은 2개"));
     expect(p.warnings).toContainEqual(expect.stringContaining("과목 시트에 '확인 필요' 1개: 사회문 → 사회·문화"));
+  });
+
+  it("과목 시트의 짧은 이름: 내려받기에 앱의 짧은 이름이 적히고, 올리면 정식 이름 → 짧은 이름으로 읽는다", () => {
+    const sheets = roundTrip({ ...input(), subjectShort: { 세계사: "세사" } });
+    const subj = sheets.find((s) => s.name === "과목")!;
+    expect(subj.rows[0].slice(0, 3)).toEqual(["짧은 이름", "정식 이름", "확인 필요"]);
+    expect(subj.rows.find((r) => r[1] === "세계사")?.[0]).toBe("세사");
+    subj.rows.push(["확통", "확률과 통계", ""], ["열한글자가넘는긴이름이다", "인공지능 수학", ""]);
+    const p = parseListWorkbook(sheets);
+    expect(p.subjectShorts).toEqual({ 세계사: "세사", "확률과 통계": "확통" });
+    expect(p.warnings).toContainEqual(expect.stringContaining("짧은 이름은 10글자까지"));
+    expect(p.checks).toContainEqual(expect.stringContaining("짧은 이름 2개"));
+  });
+
+  it("예전 양식('원본 표기')도 짧은 이름으로 읽고, 수업 시트에 짧은 이름으로 적힌 과목은 정식 이름으로 바꾼다", () => {
+    const sheets = withLessons([["월", "1", "1-1", "사회문", "서진우", "", ""]]);
+    const subj = sheets.find((s) => s.name === "과목")!;
+    subj.rows = [["원본 표기", "정식 이름", "확인 필요"], ["사회문", "사회와 문화", ""]];
+    const p = parseListWorkbook(sheets);
+    expect(p.errors).toEqual([]);
+    expect(p.subjectShorts).toEqual({ "사회와 문화": "사회문" });
+    expect(p.lessons[0].subject).toBe("사회와 문화");
+  });
+
+  it("교육과정 과목 시트: 2022 개정 고등학교 과목 이름(읽기만, 올릴 때 읽지 않음)", () => {
+    const sheets = roundTrip();
+    const cur = sheets.find((s) => s.name === "교육과정 과목")!;
+    expect(cur.rows[0]).toEqual(["교과(군)", "구분", "과목 정식 이름", "줄임말 예"]);
+    const names = cur.rows.map((r) => r[2]);
+    for (const n of ["공통국어1", "확률과 통계", "세계시민과 지리", "기후변화와 환경생태", "스포츠 생활2", "아랍 문화", "고급 미적분", "동아리 활동"]) expect(names).toContain(n);
+    expect(cur.rows.find((r) => r[2] === "확률과 통계")).toEqual(["수학", "일반 선택", "확률과 통계", "확통"]);
   });
 
   it("AI가 흔히 쓰는 모양도 받는다: '1학년 1반', '3교시', 이름 앞뒤 빈칸", () => {

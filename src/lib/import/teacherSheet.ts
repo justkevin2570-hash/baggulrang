@@ -56,6 +56,8 @@ export type TeacherSheetParse = {
   checks?: string[];
   /** grid: 전체 교사 시간표(나이스 모양), list: 앱 양식(수업 한 줄씩) */
   format?: "grid" | "list";
+  /** 과목 정식 이름 → 짧은 이름(앱 양식 [과목] 시트). 반영할 때 앱 과목의 짧은 이름으로 넣는다 */
+  subjectShorts?: Record<string, string>;
 };
 
 export class TemplateError extends Error {}

@@ -4,6 +4,7 @@ import { BARE_SET_SUBJECT } from "./plan";
 import { formatBlocks, parseBlockText } from "../timetable/blocks";
 import { colName, type Cell, type CellStyle, type WriteSheet } from "./xlsxWrite";
 import { AI_CHECKS, AI_CURRICULUM_RULES, AI_MISTAKES, AI_PROMPT, AI_RULES, AI_SOURCE_RULES, AI_STEPS } from "./aiGuide";
+import { CURRICULUM_2022 } from "./curriculum2022";
 
 /*
  * 앱 양식(시간표 가져오기용): 시트 네 장 + 숨긴 목록 시트.
@@ -15,11 +16,16 @@ import { AI_CHECKS, AI_CURRICULUM_RULES, AI_MISTAKES, AI_PROMPT, AI_RULES, AI_SO
  * 사람이 다시 적기 쉽고, 앱이 짐작할 것이 없게(세트의 반·교과·과목 정식 이름을 모두 적는다) 만든다.
  */
 
-export const LIST_SHEETS = { guide: "안내", ai: "AI에게 맡기기", teachers: "선생님", lessons: "수업", settings: "설정", subjects: "과목", lists: "목록" } as const;
+export const LIST_SHEETS = { guide: "안내", ai: "AI에게 맡기기", teachers: "선생님", lessons: "수업", settings: "설정", subjects: "과목", curriculum: "교육과정 과목", lists: "목록" } as const;
 
 const DAYS = ["월", "화", "수", "목", "금"];
 const TEACHER_HEAD = ["순서", "이름", "교과", "담임 반", "교체 불가 시간", "교체 불가 사유", "시수(확인용)", "메모"];
-const SUBJECT_HEAD = ["원본 표기", "정식 이름", "확인 필요"];
+const SUBJECT_HEAD = ["짧은 이름", "정식 이름", "확인 필요"];
+/** 예전 양식의 [과목] 시트 첫 칸 이름(짧은 이름과 같은 뜻으로 읽는다) */
+const OLD_SHORT_HEAD = "원본 표기";
+/** 짧은 이름 길이 한도(앱 과목 표의 짧은 이름 칸) */
+export const SHORT_NAME_MAX = 10;
+const CURRICULUM_HEAD = ["교과(군)", "구분", "과목 정식 이름", "줄임말 예"];
 /** 시수에 넣지 않는 수업(창체·공강): 시수(확인용)와 맞춰 볼 때 넣은 수·뺀 수 어느 쪽이든 맞으면 맞다 */
 const NOT_HOURS = /^(자율|진로|동아|봉사|공강)/;
 /** 선생님 칸이 비어 있으면 담임 수업으로 보는 창체(자율활동·동아리·진로활동, 줄임말 포함) */
@@ -40,7 +46,7 @@ export type ListExportInput = {
   periodsPerDay: number[];
   teachers: { name: string; department: string | null; homeroom: string | null; note: string | null; blocks?: { weekday: number; period: number; label: string | null }[] }[];
   lessons: { weekday: number; period: number; classes: string[]; subject: string; teacher: string; groupName: string | null; displayClass?: string | null; room: string | null }[];
-  /** 과목 정식 이름 → 원본 엑셀에 적던 짧은 이름. [과목] 시트에 대응으로 적는다 */
+  /** 과목 정식 이름 → 짧은 이름(앱에 적힌 것). [과목] 시트에 적는다 */
   subjectShort?: Record<string, string>;
   /** 고르기 목록 재료 */
   departments: string[];
@@ -89,8 +95,14 @@ const FIELDS: Field[] = [
   { sheet: "수업", col: "특별실", req: false, how: "있으면 적고, 없으면 비웁니다.", ex: "과학실1" },
   { sheet: "설정", col: "학기", req: true, how: "학기 이름.", ex: "2026학년도 2학기" },
   { sheet: "설정", col: "교시 수", req: true, how: "요일마다 하루 교시 수(0~12). 수업 시트의 교시가 이 수를 넘으면 올릴 때 알려 줍니다.", ex: "7" },
-  { sheet: "과목", col: "원본 표기", req: false, how: "원본 시간표 엑셀에 잘려 적힌 과목 이름.", ex: "물리Ⅰ" },
-  { sheet: "과목", col: "정식 이름", req: false, how: "그 과목의 정식 이름.", ex: "물리학Ⅰ" },
+  {
+    sheet: "과목",
+    col: "짧은 이름",
+    req: false,
+    how: `휴대폰 학교 밖 보기·교체 화면에 보일 줄인 이름(${SHORT_NAME_MAX}글자까지). 원본 시간표 엑셀에 잘려 적힌 이름이 있으면 그것을 적어도 됩니다. 비우면 앱에 있던 짧은 이름을 그대로 둡니다.`,
+    ex: "확통",
+  },
+  { sheet: "과목", col: "정식 이름", req: false, how: "그 과목의 정식 이름([수업] 시트 과목 칸과 같게). 모르면 [교육과정 과목] 시트에서 찾습니다.", ex: "확률과 통계" },
   { sheet: "과목", col: "확인 필요", req: false, how: "정식 이름이 확실하지 않으면 O. 올릴 때 알려 줍니다(앱이 과목을 바꾸지는 않음).", ex: "O" },
 ];
 const fieldOf = (sheet: string, col: string) => FIELDS.find((f) => f.sheet === sheet && f.col === col);
@@ -178,7 +190,7 @@ export function buildListWorkbook(input: ListExportInput): WriteSheet[] {
   const g = sheetDoc([10, 16, 8, 64, 24]);
   g.line("시간표 가져오기 양식 — 적는 법", "title", 30);
   g.line(
-    "관리 › 시간표 양식 가져오기에 올리는 파일입니다. 적는 시트는 [선생님]·[수업]·[설정]·[과목] 네 장입니다. 다른 프로그램에서 짠 시간표를 AI로 옮기려면 [AI에게 맡기기] 시트를 보세요.",
+    "관리 › 시간표 양식 가져오기에 올리는 파일입니다. 적는 시트는 [선생님]·[수업]·[설정]·[과목] 네 장입니다. 과목 정식 이름은 [교육과정 과목] 시트에서 찾을 수 있습니다. 다른 프로그램에서 짠 시간표를 AI로 옮기려면 [AI에게 맡기기] 시트를 보세요.",
     "note",
   );
   g.blank();
@@ -202,7 +214,8 @@ export function buildListWorkbook(input: ListExportInput): WriteSheet[] {
   [
     "· 시트 이름과 맨 위 머리줄(요일·교시·반…)은 바꾸지 마세요. 줄 순서는 마음대로 정렬해도 됩니다.",
     "· 담임 수업인데 부담임이나 다른 선생님이 맡는 반이 있으면, 그 반만 한 줄 더 적으세요(반·선생님 칸을 채워서). 그 반은 따로 적은 선생님으로 바뀝니다.",
-    "· [과목] 시트는 잘린 과목 이름과 정식 이름의 대응표입니다. 비워 두어도 됩니다.",
+    "· [과목] 시트에는 과목마다 짧은 이름을 적습니다(예: 확률과 통계 → 확통). 휴대폰 학교 밖 보기와 교체 화면에 짧은 이름이 나옵니다. 비워 두어도 됩니다.",
+    "· [교육과정 과목] 시트는 2022 개정 교육과정(교육부 고시 제2022-33호) 고등학교 과목 이름 목록입니다. 읽기만 하는 시트이고, 줄임말 예는 학교마다 다를 수 있습니다.",
   ].forEach((v) => g.line(v));
   const guide: WriteSheet = { name: LIST_SHEETS.guide, rows: g.rows, merges: g.merges, colWidths: g.colWidths, rowHeights: g.rowHeights, portrait: true, tabColor: TAB.read };
 
@@ -350,9 +363,14 @@ export function buildListWorkbook(input: ListExportInput): WriteSheet[] {
   AI_CHECKS.forEach((v) => a.line(v));
   const ai: WriteSheet = { name: LIST_SHEETS.ai, rows: a.rows, merges: a.merges, colWidths: a.colWidths, rowHeights: a.rowHeights, portrait: true, tabColor: TAB.ai };
 
-  /* 과목: 잘린 이름 ↔ 정식 이름(비워 두어도 됨) */
+  /* 과목: 짧은 이름 ↔ 정식 이름(비워 두어도 됨) */
   const used = [...new Set(input.lessons.map((l) => l.subject).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
-  const subjectNote = ["원본 시간표 엑셀에 잘려 적힌 과목 이름과 정식 이름의 대응표입니다.", "정식 이름이 확실하지 않으면 '확인 필요'에 O를 적으세요.", "비워 두어도 됩니다."];
+  const subjectNote = [
+    "과목마다 짧은 이름을 적습니다. 휴대폰 학교 밖 보기·교체 화면에 짧은 이름이 나옵니다.",
+    `짧은 이름은 ${SHORT_NAME_MAX}글자까지. 비우면 앱에 있던 짧은 이름을 그대로 둡니다.`,
+    "정식 이름은 [교육과정 과목] 시트에서 찾을 수 있습니다. 확실하지 않으면 '확인 필요'에 O를 적으세요.",
+    "비워 두어도 됩니다.",
+  ];
   const noteAt = (r: number): Cell[] => (subjectNote[r] ? [null, { v: subjectNote[r], style: "note" }] : []);
   const subjects: WriteSheet = {
     name: LIST_SHEETS.subjects,
@@ -370,7 +388,25 @@ export function buildListWorkbook(input: ListExportInput): WriteSheet[] {
     portrait: true,
     tabColor: TAB.optional,
   };
-  return [guide, ai, teachers, lessons, settings, subjects, lists];
+
+  /* 교육과정 과목: 2022 개정 고등학교 과목 이름(읽기만) */
+  const curriculum: WriteSheet = {
+    name: LIST_SHEETS.curriculum,
+    rows: [
+      CURRICULUM_HEAD.map((h) => text(h, "head")),
+      ...CURRICULUM_2022.map((x): Cell[] => [text(x.group, "boxLeft"), text(x.kind, "box"), text(x.name, "boxLeft"), text(x.short ?? "", "box")]),
+      [],
+      [{ v: "2022 개정 교육과정 총론(교육부 고시 제2022-33호)의 고등학교 과목입니다. 특목고 선택은 과학·체육·예술 계열 학교 과목입니다.", style: "note" }],
+      [{ v: "줄임말 예는 흔히 쓰는 것만 적었고 학교마다 다를 수 있습니다. 이 시트는 올릴 때 읽지 않습니다.", style: "note" }],
+    ],
+    colWidths: fitHead(CURRICULUM_HEAD, { 0: 18, 1: 12, 2: 28, 3: 12 }),
+    rowHeights: { 0: 22 },
+    freezeRows: 1,
+    autoFilter: `A1:D${CURRICULUM_2022.length + 1}`,
+    portrait: true,
+    tabColor: TAB.read,
+  };
+  return [guide, ai, teachers, lessons, settings, subjects, curriculum, lists];
 }
 
 /* ───────── 올리기 ───────── */
@@ -600,6 +636,45 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
     );
   if (replaced.length) checks.push(`담임 수업 대신 따로 적은 선생님으로 넣은 반 ${replaced.length}곳: ${replaced.slice(0, 6).join(", ")}${replaced.length > 6 ? " …" : ""}`);
 
+  /* 과목 시트: 정식 이름마다 짧은 이름(앱 과목의 짧은 이름으로 넣는다), AI가 '확인 필요'로 표시한 과목 */
+  const subjectShorts: Record<string, string> = {};
+  const sub = byName(LIST_SHEETS.subjects);
+  const shh = sub ? headerRow(sub, ["정식 이름"]) : null;
+  if (sub && shh) {
+    // 예전 양식은 첫 칸 이름이 '원본 표기'(같은 뜻)
+    const shortHead = shh.col.has("짧은이름") ? "짧은 이름" : OLD_SHORT_HEAD;
+    const at2 = (r: number, h: string) => {
+      const c = shh.col.get(h.replace(/\s+/g, ""));
+      return c == null ? "" : (sub.rows[r]?.[c] ?? "").trim();
+    };
+    const doubt: string[] = [];
+    const tooLong: string[] = [];
+    for (let r = shh.row + 1; r < sub.rows.length; r++) {
+      const short = at2(r, shortHead).replace(/\s+/g, " ");
+      const full = at2(r, "정식 이름").replace(/\s+/g, " ").slice(0, 50);
+      if (at2(r, "확인 필요")) doubt.push(`${short || "?"} → ${full || "?"}`);
+      if (!short || !full) continue;
+      if ([...short].length > SHORT_NAME_MAX) tooLong.push(`${r + 1}번째 줄 '${short}'`);
+      else subjectShorts[full] = short;
+    }
+    if (doubt.length) warnings.push(`과목 시트에 '확인 필요' ${doubt.length}개: ${doubt.slice(0, 10).join(", ")}${doubt.length > 10 ? " …" : ""}. 정식 이름이 맞는지 확인하세요.`);
+    if (tooLong.length) warnings.push(`과목 시트 ${tooLong.join(", ")}: 짧은 이름은 ${SHORT_NAME_MAX}글자까지라 넣지 않았습니다.`);
+    // 수업 시트 과목 칸에 짧은 이름을 적었으면 정식 이름으로 바꾼다(그 짧은 이름이 다른 과목의 정식 이름이 아닐 때)
+    const fullOf = new Map<string, string>();
+    for (const [full, short] of Object.entries(subjectShorts)) if (short !== full && !(short in subjectShorts)) fullOf.set(short, full);
+    const swapped = new Set<string>();
+    for (const row of rows) {
+      const full = fullOf.get(row.subject);
+      if (full) {
+        swapped.add(`${row.subject} → ${full}`);
+        row.subject = full;
+      }
+    }
+    if (swapped.size) checks.push(`수업 시트에 짧은 이름으로 적힌 과목을 과목 시트의 정식 이름으로 읽었습니다: ${[...swapped].slice(0, 8).join(", ")}${swapped.size > 8 ? " …" : ""}`);
+    const nShort = Object.keys(subjectShorts).length;
+    if (nShort) checks.push(`과목 시트의 짧은 이름 ${nShort}개를 앱 과목에 넣습니다(휴대폰 학교 밖 보기·교체 화면에 쓰임).`);
+  }
+
   /* 시수(확인용)와 수업 줄 수: 빠지거나 더 들어간 줄을 찾는다. 창체·공강은 넣은 수·뺀 수 어느 쪽이든 맞으면 맞다 */
   if (teacherHours.size) {
     let ok = 0;
@@ -613,18 +688,6 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
     if (ok === teacherHours.size) checks.push(`선생님 ${ok}명의 시수(확인용)와 수업 줄 수가 모두 맞습니다.`);
   }
 
-  /* 과목 시트: AI가 '확인 필요'로 표시한 과목 이름 */
-  const sub = byName(LIST_SHEETS.subjects);
-  const shh = sub ? headerRow(sub, ["원본 표기", "정식 이름"]) : null;
-  if (sub && shh) {
-    const at2 = (r: number, h: string) => {
-      const c = shh.col.get(h.replace(/\s+/g, ""));
-      return c == null ? "" : (sub.rows[r]?.[c] ?? "").trim();
-    };
-    const doubt: string[] = [];
-    for (let r = shh.row + 1; r < sub.rows.length; r++) if (at2(r, "확인 필요")) doubt.push(`${at2(r, "원본 표기") || "?"} → ${at2(r, "정식 이름") || "?"}`);
-    if (doubt.length) warnings.push(`과목 시트에 '확인 필요' ${doubt.length}개: ${doubt.slice(0, 10).join(", ")}${doubt.length > 10 ? " …" : ""}. 정식 이름이 맞는지 확인하세요.`);
-  }
 
   /* 같은 시간 겹침(줄 번호로 알린다) */
   const at = (r: Row) => `${DAYS[r.weekday - 1]} ${r.period}교시`;
@@ -668,5 +731,6 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
     errors,
     format: "list",
     checks,
+    subjectShorts,
   };
 }
