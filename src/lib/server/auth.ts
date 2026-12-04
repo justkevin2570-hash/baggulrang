@@ -6,6 +6,8 @@ import { cache } from "react";
 import { eq, and, gt, lt, ne, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
+import { LOGIN_ID_MAX, LOGIN_PASSWORD_MAX, passwordRuleError } from "@/lib/passwordRules";
+import { adminUserIds, notifyUsers } from "./notify";
 
 export const SESSION_COOKIE = "tt_session";
 const SESSION_DAYS = 30;
@@ -40,8 +42,9 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
  * 로그인 시도 제한(서버를 다시 켜면 풀림).
  *  - 같은 PC(주소)에서 같은 아이디로 10분 안에 5번 틀리면 그 PC에서만 10분 잠근다
  *    → 다른 사람이 자기 자리에서 내 아이디를 틀려도 내 PC는 잠기지 않는다
- *  - 여러 PC에서 돌아가며 맞혀 보는 것을 막으려고, 아이디 하나에 10분 동안 30번 틀리면 10분 잠근다.
- *    주소는 보내는 쪽이 꾸밀 수 있으므로(X-Forwarded-For) 이 잠금이 실제로 맞혀 보기를 막는 장치다.
+ *  - 여러 PC에서 돌아가며 맞혀 보는 것을 막으려고, 아이디 하나에 10분 동안 30번 틀리면 잠근다.
+ *    잠길 때마다 길어진다(10분 → 1시간 → 하루, 하루 동안 다시 잠기지 않으면 처음부터). 잠기면 관리자께 소식.
+ *    주소는 보내는 쪽이 꾸밀 수 있으므로(X-Forwarded-For) 이 잠금이 실제로 맞혀 보기를 막는 장치다(10차 점검 AE9).
  *  - 단, 그 아이디로 로그인에 성공한 적 있는 브라우저(아래 '아는 기기' 쿠키)는 위 두 잠금을 받지 않는다.
  *    → 누가 남의 아이디를 일부러 30번 틀려도 본인은 늘 쓰던 PC·휴대폰에서 그대로 들어온다.
  *    아는 기기는 그 기기에서 5번 틀렸을 때만 10분 잠긴다(쿠키는 남이 만들 수 없어 남이 잠글 수 없다).
@@ -50,6 +53,13 @@ const MAX_FAILS = 5;
 const MAX_FAILS_ANYWHERE = 30;
 const LOCK_MS = 10 * 60_000;
 const fails = ((globalThis as unknown as { loginFails?: Map<string, { n: number; first: number; until: number }> }).loginFails ??= new Map());
+/** 아이디별 잠금이 걸린 횟수(잠글 때마다 길게) */
+const STRIKE_MS = [10 * 60_000, 60 * 60_000, 24 * 3600_000];
+const STRIKE_LABEL = ["10분", "1시간", "하루"];
+const strikes = ((globalThis as unknown as { loginStrikes?: Map<string, { n: number; last: number }> }).loginStrikes ??= new Map());
+/** 비밀번호 바꾸기의 '지금 비밀번호' 틀린 횟수(사용자 id 별) */
+const MAX_PW_FAILS = 5;
+const pwFails = ((globalThis as unknown as { pwFails?: Map<number, { n: number; first: number; until: number }> }).pwFails ??= new Map());
 
 export type LoginResult = "ok" | "bad" | "locked" | "inactive";
 
@@ -60,6 +70,7 @@ export const sameLoginId = (loginId: string) => sql`lower(${schema.users.loginId
 export function clearLoginFails(loginId: string) {
   const id = loginId.trim().toLowerCase();
   for (const k of [...fails.keys()]) if (k === id || k.endsWith(`|${id}`)) fails.delete(k);
+  strikes.delete(id);
 }
 
 /** 지금 잠겨 있는 아이디(소문자). 교사 · 계정 화면에서 '잠금 풀기'를 보여 주는 데 쓴다 */
@@ -106,6 +117,8 @@ async function clientAddress(): Promise<string> {
 
 export async function login(loginId: string, password: string, shared = false): Promise<LoginResult> {
   const id = loginId.trim().toLowerCase();
+  // 터무니없이 긴 값은 DB·bcrypt 에 넘기지 않는다(AE9)
+  if (id.length > LOGIN_ID_MAX || password.length > LOGIN_PASSWORD_MAX) return "bad";
   const [user] = await db.select().from(schema.users).where(sameLoginId(id));
   // 아는 기기는 그 기기만의 횟수로 센다(남이 틀린 횟수와 상관없음)
   const device = user ? await knownDevice(user) : null;
@@ -120,18 +133,37 @@ export async function login(loginId: string, password: string, shared = false): 
   const right = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !right) {
     let locked = false;
+    let accountLock: string | null = null;
     for (const [k, max] of keys) {
       const f = fails.get(k);
       const cur = f && now - f.first < LOCK_MS ? f : { n: 0, first: now, until: 0 };
       cur.n++;
-      if (cur.n >= max) cur.until = now + LOCK_MS;
+      if (cur.n >= max) {
+        if (k === id) {
+          // 아이디별 잠금: 잠길 때마다 길게
+          const s = strikes.get(id);
+          const n = Math.min(s && now - s.last < STRIKE_MS[2] ? s.n + 1 : 1, STRIKE_MS.length);
+          strikes.set(id, { n, last: now });
+          cur.until = now + STRIKE_MS[n - 1];
+          accountLock = STRIKE_LABEL[n - 1];
+        } else cur.until = now + LOCK_MS;
+      }
       fails.set(k, cur);
       locked ||= cur.until > now;
     }
     if (fails.size > 5000) for (const [k, v] of fails) if (now - v.first > LOCK_MS && v.until < now) fails.delete(k);
+    if (strikes.size > 5000) for (const [k, v] of strikes) if (now - v.last > STRIKE_MS[2]) strikes.delete(k);
+    if (accountLock && user) {
+      await notifyUsers(await adminUserIds(), {
+        title: "로그인 잠김",
+        body: `아이디 '${user.loginId}'로 여러 곳에서 비밀번호를 여러 번 틀려 ${accountLock} 잠갔습니다. 본인이 아니면 비밀번호를 바꾸게 하고, 본인이면 교사 관리에서 잠금을 풀 수 있습니다(늘 쓰던 PC 에서는 잠기지 않습니다).`,
+        url: "/admin/teachers",
+      });
+    }
     return locked ? "locked" : "bad";
   }
   fails.delete(keys[0][0]);
+  strikes.delete(id);
   // 재직 해제한 선생님은 로그인할 수 없다
   if (user.teacherId != null) {
     const [t] = await db.select({ active: schema.teachers.active }).from(schema.teachers).where(eq(schema.teachers.id, user.teacherId));
@@ -261,9 +293,25 @@ export function hashPassword(pw: string) {
  * 실패하면 이유(문장)를, 성공하면 null을 돌려준다.
  */
 export async function changeOwnPassword(userId: number, current: string, next: string): Promise<string | null> {
-  if (next.length < 8) return "새 비밀번호는 8자 이상으로 정하세요.";
-  const [user] = await db.select({ passwordHash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, userId));
-  if (!user || !(await bcrypt.compare(current, user.passwordHash))) return "지금 비밀번호가 맞지 않습니다.";
+  const [user] = await db.select({ passwordHash: schema.users.passwordHash, loginId: schema.users.loginId }).from(schema.users).where(eq(schema.users.id, userId));
+  if (!user) return "지금 비밀번호가 맞지 않습니다.";
+  // '지금 비밀번호'를 맞혀 보지 못하게: 10분 안에 5번 틀리면 이 로그인을 끊고 10분 막는다(공용 PC 에 남은 로그인, AE9)
+  const now = Date.now();
+  const pf = pwFails.get(userId);
+  if (pf && pf.until > now) return "지금 비밀번호를 여러 번 틀려 잠시 막았습니다. 10분 뒤에 다시 해 주세요.";
+  if (current.length > LOGIN_PASSWORD_MAX || !(await bcrypt.compare(current, user.passwordHash))) {
+    const cur = pf && now - pf.first < LOCK_MS ? pf : { n: 0, first: now, until: 0 };
+    cur.n++;
+    pwFails.set(userId, cur);
+    if (cur.n < MAX_PW_FAILS) return "지금 비밀번호가 맞지 않습니다.";
+    cur.until = now + LOCK_MS;
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    if (token) await db.delete(schema.sessions).where(eq(schema.sessions.id, hash(token)));
+    return `지금 비밀번호를 ${MAX_PW_FAILS}번 틀려 로그아웃했습니다. 본인이면 10분 뒤 다시 로그인해 주세요.`;
+  }
+  pwFails.delete(userId);
+  const rule = passwordRuleError(next, user.loginId);
+  if (rule) return rule;
   if (await bcrypt.compare(next, user.passwordHash)) return "지금과 다른 비밀번호로 정하세요.";
   // 아는 기기 표시는 비밀번호에 묶여 있으므로, 이 기기가 아는 기기였다면 새 비밀번호로 다시 적어 둔다
   const wasKnown = await knownDevice({ id: userId, passwordHash: user.passwordHash });

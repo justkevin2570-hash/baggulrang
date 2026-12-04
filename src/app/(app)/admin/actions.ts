@@ -18,6 +18,7 @@ import { setPublicName, syncPublicNames } from "@/lib/server/publicNames";
 import { getMaster } from "@/lib/server/data";
 import { blockLessonClash, replaceTeacherBlocks } from "@/lib/server/teacherBlocks";
 import { clearLoginFails, endSessions, hashPassword, requireAdmin, safeBack, sameLoginId } from "@/lib/server/auth";
+import { LOGIN_ID_MAX, passwordRuleError } from "@/lib/passwordRules";
 import { phoneRefusal } from "@/lib/server/device";
 import { guardDb } from "@/lib/server/dbGuard";
 
@@ -187,7 +188,8 @@ async function writeTeacher(t: TeacherInput, meId: number): Promise<string> {
   };
   const values = { name: t.name.trim().slice(0, 50), department: t.department.replace(/\s+/g, "").slice(0, 50) || null, active: t.active };
   if (!values.name) stop("이름을 입력하세요.");
-  const password = t.password.trim();
+  // 비밀번호는 지우지 않고 규칙으로 검사한다(공백만 적었으면 안 바꿈)
+  const password = t.password.trim() ? t.password : "";
   const [existing] = t.id ? await db.select().from(schema.users).where(eq(schema.users.teacherId, t.id)) : [];
   // 아이디를 비우고 비밀번호만 넣으면 이름을 아이디로. 표에 미리 채운 이름(계정 없는 선생님)은 비밀번호를 넣을 때만 계정이 된다
   let loginId = t.loginId.trim().slice(0, 50);
@@ -196,7 +198,8 @@ async function writeTeacher(t: TeacherInput, meId: number): Promise<string> {
     const [before] = t.id ? await db.select({ name: schema.teachers.name }).from(schema.teachers).where(eq(schema.teachers.id, t.id)) : [];
     if (loginId === values.name || loginId === before?.name) loginId = "";
   }
-  if (password && password.length < 8) stop(`${values.name}: 비밀번호는 8자 이상으로 정하세요. (선생님은 처음 로그인할 때 본인 비밀번호로 바꿉니다.)`);
+  const pwRule = password ? passwordRuleError(password, loginId || existing?.loginId) : null;
+  if (pwRule) stop(`${values.name}: ${pwRule} (선생님은 처음 로그인할 때 본인 비밀번호로 바꿉니다.)`);
   // 본인 줄의 재직을 끄면 바로 로그아웃되고 다시 들어올 수 없게 된다(관리자가 혼자면 풀 방법이 없음)
   if (existing && existing.id === meId && !values.active) stop("지금 로그인한 본인 계정은 재직을 해제할 수 없습니다. 다른 관리자 계정으로 해 주세요.");
   if (loginId) {
@@ -761,9 +764,12 @@ async function saveAdminAccountRun(f: FormData): Promise<FormResult> {
   const me = await requireAdmin();
   const id = num(f, "id");
   const loginId = str(f, "loginId");
-  const password = str(f, "password");
+  const rawPw = String(f.get("password") ?? "");
+  const password = rawPw.trim() ? rawPw : "";
   if (!loginId) fail("/admin/teachers", "아이디를 입력하세요.");
-  if (password && password.length < 8) fail("/admin/teachers", "비밀번호는 8자 이상으로 정하세요.");
+  if (loginId.length > LOGIN_ID_MAX) fail("/admin/teachers", `아이디는 ${LOGIN_ID_MAX}자까지입니다.`);
+  const pwRule = password ? passwordRuleError(password, loginId) : null;
+  if (pwRule) fail("/admin/teachers", pwRule);
   const [dup] = await db.select().from(schema.users).where(and(sameLoginId(loginId), id ? ne(schema.users.id, id) : undefined));
   if (dup) fail("/admin/teachers", `아이디 ${loginId}는 이미 사용 중입니다(대소문자는 가리지 않습니다).`);
   if (password) clearLoginFails(loginId);

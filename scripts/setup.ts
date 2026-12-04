@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { client, db } from "../src/db";
 import * as s from "../src/db/schema";
+import { passwordRuleError } from "../src/lib/passwordRules";
 
 async function main() {
   const [loginId, password] = process.argv.slice(2).map((x) => x.trim());
@@ -16,8 +17,9 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  if (password.length < 8) {
-    console.error("비밀번호는 8자 이상으로 정하세요.");
+  const rule = passwordRuleError(password, loginId);
+  if (rule) {
+    console.error(rule);
     process.exitCode = 1;
     return;
   }

@@ -36,7 +36,7 @@ export default function PasswordForm({ forced = false }: { forced?: boolean }) {
       </div>
       <div>
         <label className="label" htmlFor="next">
-          새 비밀번호 (8자 이상)
+          새 비밀번호 (8자 이상, 아이디와 다르게)
         </label>
         <input id="next" name="next" type="password" className="input w-full" autoComplete="new-password" minLength={8} required />
       </div>

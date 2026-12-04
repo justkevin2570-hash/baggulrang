@@ -13,11 +13,11 @@ export default function LoginForm({ next }: { next: string }) {
       <div>
         <label className="label" htmlFor="loginId">아이디</label>
         {/* 휴대폰 자판이 첫 글자를 대문자로 바꾸거나 고쳐 쓰지 않게 */}
-        <input id="loginId" name="loginId" className="input w-full" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={state.loginId ?? ""} required autoFocus={!state.loginId} />
+        <input id="loginId" name="loginId" className="input w-full" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={state.loginId ?? ""} maxLength={50} required autoFocus={!state.loginId} />
       </div>
       <div>
         <label className="label" htmlFor="password">비밀번호</label>
-        <input id="password" name="password" type="password" className="input w-full" autoComplete="current-password" required autoFocus={!!state.loginId} />
+        <input id="password" name="password" type="password" className="input w-full" autoComplete="current-password" maxLength={200} required autoFocus={!!state.loginId} />
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="shared" value="1" defaultChecked={state.shared} className="mt-1" />
