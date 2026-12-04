@@ -52,12 +52,26 @@ function openClient(file: string) {
 
   // drizzle 의 db.transaction 이 부르는 것: 새 연결을 만들지 않고 같은 연결에서 BEGIN IMMEDIATE
   client.transaction = (async () => {
-    await run("BEGIN IMMEDIATE");
+    try {
+      await run("BEGIN IMMEDIATE");
+    } catch (e) {
+      // 앞선 묶음이 COMMIT·ROLLBACK 에 실패해 연결이 묶음 안에 갇혀 있으면 되돌리고 한 번 더(10차 점검 AE3)
+      if (!/within a transaction/i.test(String((e as Error)?.message))) throw e;
+      await run("ROLLBACK").catch(() => undefined);
+      await run("BEGIN IMMEDIATE");
+    }
     let closed = false;
-    const end = async (stmt: string) => {
+    // 성공했을 때만 끝난 것으로 본다. COMMIT 이 실패하면 되돌려서 연결이 묶음 안에 갇히지 않게 하고, 오류는 그대로 알린다
+    const end = async (stmt: "COMMIT" | "ROLLBACK") => {
       if (closed) return;
-      closed = true;
-      await run(stmt);
+      try {
+        await run(stmt);
+      } catch (e) {
+        if (stmt === "COMMIT") await run("ROLLBACK").catch(() => undefined);
+        throw e;
+      } finally {
+        closed = true;
+      }
     };
     const tx: Partial<Transaction> = {
       execute: run as Transaction["execute"],
