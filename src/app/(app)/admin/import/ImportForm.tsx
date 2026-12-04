@@ -32,7 +32,7 @@ function Preview({ state, today, defaultAll }: { state: PreviewState; today: str
   const list = state.format === "list";
   const lossText =
     state.losses && (state.losses.overrides || state.losses.requests)
-      ? ` 없어지는 수업에 걸린 앞으로의 교체 ${state.losses.overrides}건은 꺼지고, 진행 중 신청 ${state.losses.requests}건은 무효가 됩니다.`
+      ? ` 없어지는 수업에 걸린 앞으로의 교체 ${state.losses.overrides}건은 짝 수업까지 함께 없어지고, 진행 중 신청 ${state.losses.requests}건은 무효가 됩니다.`
       : "";
 
   return (
@@ -164,6 +164,13 @@ function Preview({ state, today, defaultAll }: { state: PreviewState; today: str
             </SubmitButton>
             {blocked ? <span className="text-sm text-red-800">위 문제를 엑셀에서 고친 뒤 다시 올려 주세요.</span> : lossText && <span className="text-sm text-muted">{lossText.trim()}</span>}
           </div>
+          {!blocked && !!state.losses?.swaps.length && (
+            <details className="text-sm">
+              <summary className="cursor-pointer">없어질 교체 {state.losses.swaps.length}건 보기</summary>
+              <ul className="list-disc pl-5">{state.losses.swaps.map((x, i) => <li key={i}>{x}</li>)}</ul>
+            </details>
+          )}
+          <p className="text-xs text-muted">새 시간표와 겹치게 되는 교체도 반영할 때 함께 없어지고, 관련 선생님께 알림이 갑니다. 필요하면 새 시간표에서 다시 교체하세요.</p>
         </form>
       </div>
       <Grid state={state} />

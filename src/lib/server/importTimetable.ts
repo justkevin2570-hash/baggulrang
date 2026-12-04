@@ -1,12 +1,14 @@
 import "server-only";
 import { looksCreative } from "@/lib/timetable/creative";
-import { and, eq, gt, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNotNull, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { appendNote } from "@/db/sql";
 import { addDays, todayKST } from "@/lib/timetable/dates";
 import type { TeacherSheetParse } from "@/lib/import/teacherSheet";
 import { notifyUsers, usersOfTeachers } from "./notify";
 import { replaceTeacherBlocks } from "./teacherBlocks";
+import { buildOccurrences, indexBySlot, slotConflicts } from "@/lib/timetable/effective";
+import type { BaseLesson, Names, Override } from "@/lib/timetable/types";
 import { BARE_SET_SUBJECT, buildImportPlan, type ExistingData, type ImportPlan, type Ref } from "@/lib/import/plan";
 
 export async function loadExisting(): Promise<ExistingData> {
@@ -32,15 +34,21 @@ export async function loadExisting(): Promise<ExistingData> {
   };
 }
 
-/** 없어질 수업에 걸린 앞으로의(from 부터) 확정 변경·진행 중 신청 수 */
-export async function countLosses(deleteIds: number[], from?: string | null) {
-  if (deleteIds.length === 0) return { overrides: 0, requests: 0 };
+/**
+ * 없어질 수업에 걸린 앞으로의(from 부터) 교체와 진행 중 신청. 교체는 짝까지 함께 없어지므로 묶음 단위로 센다.
+ * swaps: 없어질 교체 요약(미리보기에 보여 줌). 새 시간표와 겹쳐 함께 없어지는 교체는 반영할 때 정해진다.
+ */
+export async function countLosses(deleteIds: number[], from?: string | null): Promise<{ overrides: number; requests: number; swaps: string[] }> {
+  if (deleteIds.length === 0) return { overrides: 0, requests: 0, swaps: [] };
   const today = from ?? todayKST();
+  const O = schema.lessonOverrides;
   const [o, r] = await Promise.all([
-    db.select({ id: schema.lessonOverrides.id }).from(schema.lessonOverrides).where(and(inArray(schema.lessonOverrides.lessonId, deleteIds), eq(schema.lessonOverrides.active, true), gte(schema.lessonOverrides.date, today))),
+    db.select({ bundleId: O.bundleId }).from(O).where(and(inArray(O.lessonId, deleteIds), eq(O.active, true), gte(O.date, today))),
     db.select({ id: schema.changeRequests.id }).from(schema.changeRequests).where(and(inArray(schema.changeRequests.lessonId, deleteIds), inArray(schema.changeRequests.status, ["pending", "approved"]))),
   ]);
-  return { overrides: o.length, requests: r.length };
+  const bundleIds = [...new Set(o.map((x) => x.bundleId))];
+  const swaps = bundleIds.length ? (await db.select({ summary: schema.changeBundles.summary }).from(schema.changeBundles).where(inArray(schema.changeBundles.id, bundleIds))).map((b) => b.summary) : [];
+  return { overrides: bundleIds.length, requests: r.length, swaps };
 }
 
 export async function planImport(parse: Pick<TeacherSheetParse, "lessons" | "classes" | "periodsPerDay" | "teachers">): Promise<ImportPlan> {
@@ -61,6 +69,75 @@ function subjectValues(label: string, fullNames: Record<string, string>) {
   return { name, shortName: label.length <= 10 ? label : null, isCreative: looksCreative(name) || looksCreative(label) };
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type News = { teacherIds: number[]; userIds: number[]; title: string; body: string };
+
+/**
+ * 교체 묶음들을 새 시간표 시작일(endAt 다음 날)부터 없앤다: 그 뒤 날짜의 교체를 짝까지 모두 끄고,
+ * 묶음에 남은 교체가 없으면 묶음을 취소하고 이 교체로 반영됐던 신청도 취소·그때 적은 복무를 지운다(교체 취소와 같은 뒷정리).
+ * 관련 선생님·신청자에게 보낼 소식을 news 에 넣고, 없앤 교체 요약을 돌려준다.
+ */
+async function dropBundlesFrom(tx: Tx, bundleIds: number[], endAt: string, news: News[]): Promise<string[]> {
+  const O = schema.lessonOverrides;
+  const R = schema.changeRequests;
+  const summaries: string[] = [];
+  for (const bundleId of new Set(bundleIds)) {
+    const active = await tx.select().from(O).where(and(eq(O.bundleId, bundleId), eq(O.active, true)));
+    const off = active.filter((o) => o.date > endAt || (o.targetDate != null && o.targetDate > endAt));
+    if (!off.length) continue;
+    await tx.update(O).set({ active: false }).where(inArray(O.id, off.map((o) => o.id)));
+    const [bundle] = await tx.select({ summary: schema.changeBundles.summary }).from(schema.changeBundles).where(eq(schema.changeBundles.id, bundleId));
+    const left = active.length - off.length;
+    let requesters: number[] = [];
+    if (!left) {
+      await tx.update(schema.changeBundles).set({ status: "cancelled", cancelledAt: new Date() }).where(eq(schema.changeBundles.id, bundleId));
+      const done = await tx
+        .update(R)
+        .set({ status: "cancelled", decidedAt: new Date(), adminComment: appendNote(R.adminComment, "기본 시간표가 바뀌어 이 교체는 없어졌습니다.") })
+        .where(and(eq(R.bundleId, bundleId), eq(R.status, "applied")))
+        .returning({ requestedBy: R.requestedBy, absenceBatchId: R.absenceBatchId });
+      for (const r of done) if (r.absenceBatchId) await tx.delete(schema.absences).where(eq(schema.absences.batchId, r.absenceBatchId));
+      requesters = done.map((r) => r.requestedBy);
+    }
+    const lessonIds = [...new Set(off.map((o) => o.lessonId))];
+    const lessonTeacher = new Map((await tx.select({ id: schema.lessons.id, teacherId: schema.lessons.teacherId }).from(schema.lessons).where(inArray(schema.lessons.id, lessonIds))).map((l) => [l.id, l.teacherId]));
+    const summary = bundle?.summary ?? "";
+    summaries.push(summary);
+    news.push({
+      teacherIds: off.flatMap((o) => [lessonTeacher.get(o.lessonId), o.teacherId]).filter((x): x is number => x != null),
+      userIds: requesters,
+      title: "기본 시간표가 바뀌어 교체가 없어졌습니다",
+      body: `${endAt} 다음 날부터 기본 시간표가 바뀌어 아래 교체${left ? " 일부" : ""}는 적용되지 않습니다. 시간표를 확인하세요: ${summary}`,
+    });
+  }
+  return summaries;
+}
+
+/** 겹침 검사용 이름(번호만): 가져오기 전후를 같은 글로 견준다 */
+const ID_NAMES: Names = { teacher: (id) => `#${id}`, subject: (id) => `#${id}`, classes: (ids) => ids.join(",") };
+
+/**
+ * 시작일(endAt 다음 날) 뒤 교체가 걸린 날짜를 지금 DB 의 기본 시간표로 겹침 검사한다.
+ * 칸(날짜·교시)마다 겹침 글과, 그 칸에 교체로 들어와 있는 묶음들을 돌려준다.
+ */
+async function slotProblems(tx: Tx, endAt: string): Promise<Map<string, { errors: string[]; bundleIds: number[] }>> {
+  const O = schema.lessonOverrides;
+  const rows = await tx.select().from(O).where(and(eq(O.active, true), or(gt(O.date, endAt), gt(O.targetDate, endAt))));
+  const out = new Map<string, { errors: string[]; bundleIds: number[] }>();
+  if (!rows.length) return out;
+  const dates = [...new Set(rows.flatMap((r) => [r.date, r.targetDate]).filter((d): d is string => d != null && d > endAt))].sort();
+  const overrides: Override[] = rows.map((r) => ({ id: r.id, bundleId: r.bundleId, lessonId: r.lessonId, date: r.date, targetDate: r.targetDate, targetPeriod: r.targetPeriod, teacherId: r.teacherId, status: r.status, subjectId: r.subjectId, roomId: r.roomId, removed: r.removed }));
+  const lcRows = await tx.select().from(schema.lessonClasses);
+  const classIds = new Map<number, number[]>();
+  for (const r of lcRows) classIds.set(r.lessonId, [...(classIds.get(r.lessonId) ?? []), r.classId]);
+  const lessons: BaseLesson[] = (await tx.select().from(schema.lessons)).map((l) => ({ ...l, classIds: (classIds.get(l.id) ?? []).sort((a, b) => a - b) }));
+  for (const [slot, occs] of indexBySlot(buildOccurrences(lessons, overrides, dates))) {
+    const errors = slotConflicts(occs, ID_NAMES);
+    if (errors.length) out.set(slot, { errors, bundleIds: [...new Set(occs.map((o) => o.bundleId).filter((x): x is number => x != null))] });
+  }
+  return out;
+}
+
 /**
  * 계획을 한 번에(트랜잭션) 반영한다. 교사 순서·담임·비고, 요일별 교시 수도 파일대로 바꾼다.
  * @param from 새 시간표를 적용하기 시작하는 날. 없어지는 수업은 지우지 않고 그 전날로 끝내 지난 시간표와 교체 기록을 남긴다.
@@ -69,12 +146,15 @@ function subjectValues(label: string, fullNames: Record<string, string>) {
 /**
  * @param shorts 과목 정식 이름 → 짧은 이름(앱 양식 [과목] 시트). 그 이름의 과목(있던 것·새로 만든 것)의 짧은 이름을 바꾼다
  */
-export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, plan: ImportPlan, fullNames: Record<string, string>, from: string | null = null, shorts: Record<string, string> = {}) {
+export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, plan: ImportPlan, fullNames: Record<string, string>, from: string | null = null, shorts: Record<string, string> = {}): Promise<{ droppedSwaps: string[] }> {
   if (plan.errors.length) throw new Error(plan.errors[0]);
   const endAt = addDays(from ?? todayKST(), -1);
   /** 반영이 끝난 뒤 보낼 소식(없어진 교체·무효가 된 신청) */
-  const news: { teacherIds: number[]; userIds: number[]; title: string; body: string }[] = [];
+  const news: News[] = [];
+  const droppedSwaps: string[] = [];
   await db.transaction(async (tx) => {
+    // 가져오기 전 겹침(관리자가 경고를 무시하고 저장한 것 등): 가져온 뒤 새로 생긴 겹침만 교체를 없애 푼다
+    const before = await slotProblems(tx, endAt);
     const created = { teacher: new Map<string, number>(), subject: new Map<string, number>(), class: new Map<string, number>(), room: new Map<string, number>() };
     if (plan.newTeachers.length) {
       const rows = await tx.insert(schema.teachers).values(plan.newTeachers.map((name) => ({ name }))).returning();
@@ -131,37 +211,10 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
       if (drop.length) await tx.delete(schema.lessons).where(inArray(schema.lessons.id, drop));
       if (end.length) {
         await tx.update(schema.lessons).set({ validTo: endAt }).where(inArray(schema.lessons.id, end));
-        // 끝난 뒤 날짜의 교체는 끄고(묶음에 남은 것이 없으면 묶음도 취소), 진행 중 신청은 무효로
+        // 끝난 뒤 날짜의 교체는 짝까지 함께 없앤다(한쪽만 남으면 같은 반·선생님이 한 시간에 두 수업). 진행 중 신청은 무효로
         const ended = new Set(end);
-        const off = ovs.filter((o) => o.active && ended.has(o.lessonId) && o.date > endAt);
-        if (off.length) {
-          await tx.update(schema.lessonOverrides).set({ active: false }).where(inArray(schema.lessonOverrides.id, off.map((o) => o.id)));
-          const R = schema.changeRequests;
-          const lessonTeacher = new Map((await tx.select({ id: schema.lessons.id, teacherId: schema.lessons.teacherId }).from(schema.lessons).where(inArray(schema.lessons.id, [...new Set(off.map((o) => o.lessonId))]))).map((l) => [l.id, l.teacherId]));
-          for (const bundleId of new Set(off.map((o) => o.bundleId))) {
-            const mine = off.filter((o) => o.bundleId === bundleId);
-            const [bundle] = await tx.select({ summary: schema.changeBundles.summary }).from(schema.changeBundles).where(eq(schema.changeBundles.id, bundleId));
-            const left = await tx.select({ id: schema.lessonOverrides.id }).from(schema.lessonOverrides).where(and(eq(schema.lessonOverrides.bundleId, bundleId), eq(schema.lessonOverrides.active, true)));
-            let requesters: number[] = [];
-            if (!left.length) {
-              await tx.update(schema.changeBundles).set({ status: "cancelled", cancelledAt: new Date() }).where(eq(schema.changeBundles.id, bundleId));
-              // 이 교체로 반영됐던 신청도 취소로 맞추고, 그때 적은 복무를 지운다(교체 취소와 같은 뒷정리)
-              const done = await tx
-                .update(R)
-                .set({ status: "cancelled", decidedAt: new Date(), adminComment: appendNote(R.adminComment, "기본 시간표가 바뀌어 이 교체는 없어졌습니다.") })
-                .where(and(eq(R.bundleId, bundleId), eq(R.status, "applied")))
-                .returning({ requestedBy: R.requestedBy, absenceBatchId: R.absenceBatchId });
-              for (const r of done) if (r.absenceBatchId) await tx.delete(schema.absences).where(eq(schema.absences.batchId, r.absenceBatchId));
-              requesters = done.map((r) => r.requestedBy);
-            }
-            news.push({
-              teacherIds: mine.flatMap((o) => [lessonTeacher.get(o.lessonId), o.teacherId]).filter((x): x is number => x != null),
-              userIds: requesters,
-              title: "기본 시간표가 바뀌어 교체가 없어졌습니다",
-              body: `${endAt} 다음 날부터 기본 시간표가 바뀌어 아래 교체${left.length ? " 일부" : ""}는 적용되지 않습니다. 시간표를 확인하세요: ${bundle?.summary ?? ""}`,
-            });
-          }
-        }
+        const hit = ovs.filter((o) => o.active && ended.has(o.lessonId) && o.date > endAt).map((o) => o.bundleId);
+        droppedSwaps.push(...(await dropBundlesFrom(tx, hit, endAt, news)));
         const openIds = tied.filter((r) => (r.status === "pending" || r.status === "approved") && (ended.has(r.lessonId) || r.ops.some((op) => ended.has(op.lessonId)))).map((r) => r.id);
         if (openIds.length) {
           const expired = await tx
@@ -202,6 +255,19 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
     const startAt = addDays(endAt, 1);
     if (keptIds.length) await tx.update(schema.lessons).set({ validFrom: startAt }).where(and(inArray(schema.lessons.id, keptIds), gt(schema.lessons.validFrom, startAt)));
 
+    // 마지막 안전망: 새 기본 시간표와 남은 교체가 새로 겹치면 그 교체를 없앤다(가져오기는 막지 않는다).
+    // 하나를 없애면 그 교체가 다시 바꿔 둔 자리가 풀려 또 겹칠 수 있어 몇 번 되풀이한다
+    for (let round = 0; round < 5; round++) {
+      const after = await slotProblems(tx, endAt);
+      const bad = new Set<number>();
+      for (const [slot, p] of after) {
+        const was = new Set(before.get(slot)?.errors ?? []);
+        if (p.errors.some((e) => !was.has(e))) p.bundleIds.forEach((id) => bad.add(id));
+      }
+      if (!bad.size) break;
+      droppedSwaps.push(...(await dropBundlesFrom(tx, [...bad], endAt, news)));
+    }
+
     // 교사 순서·담임·비고: 파일에 있는 교사는 파일대로, 없는 교사는 순서만 비운다
     await tx.update(schema.teachers).set({ sortOrder: null }).where(isNotNull(schema.teachers.sortOrder));
     for (const t of parse.teachers) {
@@ -221,4 +287,5 @@ export async function applyImport(parse: Pick<TeacherSheetParse, "teachers">, pl
     for (let p = 1; p <= maxP; p++) await tx.insert(schema.periods).values({ number: p, startTime: "00:00", endTime: "00:00" }).onConflictDoNothing();
   });
   for (const n of news) await notifyUsers([...(await usersOfTeachers(n.teacherIds)), ...n.userIds], { title: n.title, body: n.body, url: "/requests" });
+  return { droppedSwaps };
 }

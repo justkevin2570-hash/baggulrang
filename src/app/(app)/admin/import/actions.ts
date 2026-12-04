@@ -32,7 +32,7 @@ export type PreviewState = {
   newSubjects?: string[];
   newClasses?: string[];
   counts?: { insert: number; update: number; delete: number; keep: number };
-  losses?: { overrides: number; requests: number };
+  losses?: { overrides: number; requests: number; swaps: string[] };
   payload?: string;
   /** grid: 전체 교사 시간표, list: 앱 양식 */
   format?: "grid" | "list";
@@ -197,13 +197,14 @@ export async function confirmImport(f: FormData) {
   const plan = await withChangeLock(async () => {
     const plan = await planImport(payload);
     if (plan.errors.length) redirect(`/admin/import?error=${encodeURIComponent(plan.errors[0])}`);
-    await applyImport(payload, plan, fullNames, from, payload.subjectShorts ?? {});
-    return plan;
+    const { droppedSwaps } = await applyImport(payload, plan, fullNames, from, payload.subjectShorts ?? {});
+    return { ...plan, droppedSwaps };
   });
   // 새 학기 시간표(학기 끝 뒤 날짜부터): 학기 날짜도 새 학기로 옮긴다. 그대로 두면 새 시간표가 모두 '방학'으로 보인다
   const termNote = await moveTermTo(from);
   revalidatePath("/", "layout");
-  const done = `${termNote}교사 ${payload.teachers.length}명 · 학급 ${payload.classes.length}개 · 새 수업 ${plan.insertCount} · 바뀐 수업 ${plan.updateIds.length} · 지운 수업 ${plan.deleteIds.length}`;
+  const dropped = plan.droppedSwaps.length ? ` · 새 시간표와 맞지 않아 없어진 교체 ${plan.droppedSwaps.length}건(관련 선생님께 알림): ${plan.droppedSwaps.slice(0, 5).join(" / ")}${plan.droppedSwaps.length > 5 ? " …" : ""}` : "";
+  const done = `${termNote}교사 ${payload.teachers.length}명 · 학급 ${payload.classes.length}개 · 새 수업 ${plan.insertCount} · 바뀐 수업 ${plan.updateIds.length} · 지운 수업 ${plan.deleteIds.length}${dropped}`;
   redirect(`/admin/import?done=${encodeURIComponent(done)}`);
 }
 
