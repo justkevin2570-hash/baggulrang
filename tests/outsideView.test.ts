@@ -196,6 +196,7 @@ describe("학교 밖 보기 사본", () => {
     expect(VIEWER_HTML).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
     // 내 시간표 고정(별)은 이 기기 브라우저에만
     expect(VIEWER_HTML).toContain('id="pin"');
-    expect(VIEWER_HTML).toContain('"bgpin"');
+    // 선생님·학급을 따로 고정하고, 열 때는 선생님 고정이 먼저
+    expect(VIEWER_HTML).toContain('find(load("bgpin.t")) || find(load("bgpin.c"))');
   });
 });

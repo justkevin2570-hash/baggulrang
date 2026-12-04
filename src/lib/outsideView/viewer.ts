@@ -99,7 +99,11 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   function weeks() { var out = []; for (var i = 0; i < D.dates.length; i += 5) out.push(D.dates.slice(i, i + 5)); return out; }
   function thisWeek() { var ws = weeks(); for (var i = 0; i < ws.length; i++) if (ws[i].indexOf(D.today) >= 0 || ws[i][0] > D.today) return i; return 0; }
   function list() { return view === "t" ? D.teachers : D.classes; }
-  // 주소 끝(#t=국어1 · #c=2-3)으로 보기를 나타낸다. 마지막으로 본 것은 bgv, 별(★)로 고정한 것은 bgpin 에(이 기기 브라우저에만)
+  // 고른 것은 이 기기 브라우저에만 적는다("#t=국어1" · "#c=2-3" 모양).
+  //   bgpin.t / bgpin.c : 별(★)로 고정한 선생님 · 학급(탭마다 하나)
+  //   bgv.t / bgv.c     : 탭마다 마지막으로 본 것,  bgv : 마지막으로 본 것
+  // 열 때: 고정한 선생님 → 고정한 학급 → (고정이 없을 때만) 주소 끝(#t=…, 받은 링크) → 마지막으로 본 것.
+  // 주소에는 고른 것을 적지 않는다(브라우저가 탭을 다시 불러와도 고정한 시간표가 먼저 나오게).
   function store(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
   function hashOf() {
@@ -108,30 +112,35 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   }
   function save() {
     var h = hashOf();
-    try { history.replaceState(null, "", h || location.pathname + location.search); } catch (e) {}
-    if (h) { store("bgv", h); last[view] = key; }
+    if (h) { store("bgv", h); store("bgv." + view, h); last[view] = key; }
     pinState();
   }
-  function apply(h) {
+  /** "#c=2-3" 을 보기로. 그 이름이 지금 없으면(공개 이름 바뀜 등) false */
+  function find(h) {
     var m = /^#([tc])=(.+)$/.exec(h || "");
-    if (!m) return false;
-    var label; try { label = decodeURIComponent(m[2]); } catch (e) { return false; }
-    var src = m[1] === "t" ? D.teachers : D.classes;
-    var it = src.filter(function (x) { return x.label === label; })[0];
-    if (!it) return false;
-    view = m[1]; key = it.k; last[view] = key;
-    return true;
+    if (!m) return null;
+    var label; try { label = decodeURIComponent(m[2]); } catch (e) { return null; }
+    var it = (m[1] === "t" ? D.teachers : D.classes).filter(function (x) { return x.label === label; })[0];
+    return it ? { v: m[1], k: it.k } : null;
   }
   function restore() {
-    // 주소에 적힌 것 → 고정한 것 → 마지막으로 본 것. 고정한 이름이 없어졌으면(공개 이름 바뀜 등) 고정을 푼다
-    if (apply(location.hash)) return;
-    var pin = load("bgpin");
-    if (pin && apply(pin)) return;
-    if (pin) store("bgpin", "");
-    apply(load("bgv"));
+    // 예전 방식(고정 하나, bgpin)은 그 탭의 고정으로 옮긴다
+    var old = load("bgpin");
+    if (old) { var o = find(old); if (o) store("bgpin." + o.v, old); store("bgpin", ""); }
+    // 탭마다 고정 · 마지막으로 본 것(이름이 없어졌으면 고정은 푼다)
+    ["t", "c"].forEach(function (v) {
+      var p = find(load("bgpin." + v));
+      if (!p && load("bgpin." + v)) store("bgpin." + v, "");
+      var l = p || find(load("bgv." + v));
+      if (l && l.v === v) last[v] = l.k;
+    });
+    var link = find(location.hash);
+    try { if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    var pick = find(load("bgpin.t")) || find(load("bgpin.c")) || link || find(load("bgv"));
+    if (pick) { view = pick.v; key = pick.k; last[view] = key; }
   }
   function pinState() {
-    var b = $("pin"), h = hashOf(), on = !!h && load("bgpin") === h;
+    var b = $("pin"), h = hashOf(), on = !!h && load("bgpin." + view) === h;
     b.disabled = !h;
     b.textContent = on ? "★" : "☆";
     b.setAttribute("aria-pressed", String(on));
@@ -215,11 +224,18 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     var h = t.getUTCHours(), mi = t.getUTCMinutes();
     return (t.getUTCMonth() + 1) + "월 " + t.getUTCDate() + "일 " + (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + "시" + (mi ? " " + mi + "분" : "") + " 기준";
   }
-  // 탭을 바꾸면 그 탭에서 마지막으로 본 것을 다시 보여 준다(고정·기억은 지우지 않음)
-  function switchTo(v) { if (view === v) return; view = v; key = last[v] || ""; fillSelect(); save(); render(); }
+  // 탭을 바꾸면 그 탭의 고정(없으면 마지막으로 본 것)을 보여 준다
+  function switchTo(v) {
+    if (view === v) return;
+    view = v;
+    var p = find(load("bgpin." + v));
+    key = p ? p.k : last[v] || "";
+    fillSelect(); save(); render();
+  }
   $("vt").onclick = function () { switchTo("t"); };
   $("vc").onclick = function () { switchTo("c"); };
-  $("pin").onclick = function () { var h = hashOf(); if (!h) return; store("bgpin", load("bgpin") === h ? "" : h); pinState(); };
+  // 별: 이 탭의 고정을 켜고 끈다(선생님·학급 따로)
+  $("pin").onclick = function () { var h = hashOf(); if (!h) return; store("bgpin." + view, load("bgpin." + view) === h ? "" : h); pinState(); };
   $("who").onchange = function () { key = this.value; save(); render(); };
   $("prev").onclick = function () { if (week > 0) { week--; render(); } };
   $("next").onclick = function () { if (week < weeks().length - 1) { week++; render(); } };
