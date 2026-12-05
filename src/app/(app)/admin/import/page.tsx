@@ -35,7 +35,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
             <b>앱 양식</b> <span className="text-muted">(권장)</span>
             <p className="text-slate-600">
               선생님 · 수업 · 설정 시트로 나뉜 엑셀입니다. 수업 하나를 한 줄에 적고(요일 · 교시 · 반 · 과목 · 선생님 · 세트 · 특별실), 선생님 교과와 특별실까지 함께 들어갑니다.
-              요일 · 선생님 칸은 엑셀에서 목록으로 고르고, 잘못 적은 곳은 미리보기에서 줄 번호로 알려 줍니다.
+              요일 · 선생님 칸은 엑셀에서 목록으로 고르고, 잘못 적은 곳은 올려서 확인할 때 줄 번호로 알려 줍니다.
               다른 프로그램에서 짠 시간표를 AI로 옮길 때는 양식 안 <b>AI에게 맡기기</b> 시트의 프롬프트를 그대로 붙여 넣으세요.
             </p>
           </div>

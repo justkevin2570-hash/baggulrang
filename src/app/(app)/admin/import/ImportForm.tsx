@@ -18,7 +18,7 @@ export default function ImportForm({ today, defaultAll }: { today: string; defau
           <label className="label" htmlFor="file">시간표 엑셀(.xlsx) — 앱 양식 또는 전체 교사 시간표 양식</label>
           <input id="file" name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="input py-1.5" required />
         </div>
-        <SubmitButton>미리보기</SubmitButton>
+        <SubmitButton>올려서 확인하기</SubmitButton>
       </form>
 
       {state.error && <div className="card border-red-300 bg-red-50 text-sm whitespace-pre-line text-red-800">{state.error}</div>}
@@ -39,7 +39,7 @@ function Preview({ state, today, defaultAll }: { state: PreviewState; today: str
   return (
     <div className="space-y-4">
       <div className="card space-y-3">
-        <div className="h2">미리보기</div>
+        <div className="h2">반영 전 확인</div>
         <p className="text-sm">
           {list ? "앱 양식" : "전체 교사 시간표 양식"} · {[state.term].filter(Boolean).join(" · ") || state.file} — 교사 <b>{state.teachers!.length}</b>명, 학급 <b>{state.classes!.length}</b>개, 요일별 교시 {state.periodsPerDay!.join("·")}
         </p>
