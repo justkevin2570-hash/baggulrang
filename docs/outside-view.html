@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>바꿀랑 학교 밖 보기 세팅 수첩</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+
+/* IDEA 따라 하며 체크하는 설치 수첩: 왼쪽 세로 노선(지금 읽는 곳·끝낸 곳), 오른쪽 정거장 한 장씩
+   COLOUR 종이 #f2f2ee, 먹 #111, 신호 주황 #ff6a3d, 교체 칸 초록·노랑(앱과 같은 뜻)
+   TYPE IBM Plex Sans KR 700/400, 명령·주소만 Mono */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2ee,#161614);--card:light-dark(#fff,#1f1f1c);--ink:light-dark(#111,#ececE6);--muted:light-dark(#55554f,#a8a8a0);--line:light-dark(#d4d4cc,#3a3a35);--sig:#ff6a3d;--sigsoft:light-dark(#fff4ef,#3a2118);--green:light-dark(#bbf7d0,#1f5135);--yellow:light-dark(#fef08a,#5a4d12);--pink:light-dark(#ffd6e0,#5a2232)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+code{background:var(--card);border:1px solid var(--line);padding:1px 5px}
+.sub{font-size:13px;color:var(--muted);line-height:1.4}
+.note{border-left:4px solid var(--sig);background:var(--sigsoft);padding:10px 14px;margin:12px 0;font-size:15px;max-width:66ch}
+
+/* 머리 */
+.top{border-bottom:2px solid var(--ink);padding:clamp(28px,4vw,56px) max(4vw,16px) 28px}
+.top .in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end}
+.lead{font-size:18px;color:var(--muted);max-width:56ch;margin:0}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--ink);background:var(--card)}
+.facts div{padding:12px 14px;border-right:1px solid var(--line)}
+.facts div:last-child{border-right:0}
+.facts b{display:block;font-size:22px;line-height:1.2}
+.facts span{font-size:13px;color:var(--muted)}
+
+/* 판 */
+.page{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px;padding:0 max(4vw,16px)}
+/* 왼쪽 노선 */
+.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:28px 0}
+.prog{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:6px}
+.prog b{font-size:20px}
+.bar{height:8px;border:1.5px solid var(--ink);background:var(--card);margin-bottom:18px}
+.bar i{display:block;height:100%;width:0;background:var(--sig);transition:width .4s}
+.line{list-style:none;margin:0;padding:0;position:relative}
+.line::before{content:"";position:absolute;left:17px;top:18px;bottom:18px;width:6px;background:var(--ink)}
+.line li a{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:7px 0;text-decoration:none}
+.line .d{width:40px;height:40px;border:4px solid var(--ink);background:var(--card);display:grid;place-items:center;font-weight:700;transition:background .25s,transform .25s}
+.line .t{font-weight:700;font-size:15px;line-height:1.25}
+.line .t small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+.line li.now .d{background:var(--sig);color:#111;transform:scale(1.1)}
+.line li.ok .d{background:var(--ink);color:var(--bg)}
+.line li.ok .d::after{content:"✓";position:absolute;font-size:20px}
+.line li.ok .d span{visibility:hidden}
+.line li a:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.apx{margin-top:22px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.apx b{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:4px}
+.apx a{display:block;padding:4px 0;text-decoration:none}
+.apx a:hover,.apx a.now{text-decoration:underline;text-decoration-color:var(--sig);text-decoration-thickness:3px}
+
+/* 정거장 한 장 */
+main{padding:28px 0 60px}
+.stop{border:2px solid var(--ink);background:var(--card);margin-bottom:28px;box-shadow:8px 8px 0 var(--line)}
+.stop>header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border-bottom:2px solid var(--ink);padding:14px 18px}
+.num{width:56px;height:56px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:26px;font-weight:700}
+.stop.ok .num{background:var(--sig);color:#111}
+.kick{font-size:13px;color:var(--muted);display:block}
+.time{font-size:13px;border:1px solid var(--ink);padding:2px 10px;white-space:nowrap}
+.stop .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;padding:20px 18px}
+.todo{list-style:none;margin:6px 0 0;padding:0}
+.todo li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px dashed var(--line);font-size:15.5px}
+.todo li::before{content:"";width:16px;height:16px;border:2px solid var(--ink);margin-top:4px}
+.stop.ok .todo li::before{background:var(--ink)}
+.stop footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 18px;background:var(--bg)}
+.done{font:inherit;font-size:15px;min-height:44px;padding:8px 18px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;font-weight:700}
+.done:hover{background:var(--ink);color:var(--bg)}
+.done:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.stop.ok .done{background:var(--sig);color:#111}
+.next{font-size:14px;text-decoration:none}
+.next:hover{text-decoration:underline}
+
+/* 그림 */
+.pics{display:grid;gap:14px;align-content:start}
+.win{border:2px solid var(--ink);background:var(--card);font-size:14px}
+.win .wb{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--ink);padding:5px 10px;font-weight:500;font-size:13px}
+.win .wb i{width:10px;height:10px;border:1.5px solid var(--ink);display:inline-block}
+.win .wb span{margin-left:6px}
+.win .wc{padding:12px 14px}
+.term{background:#111;color:#e8e8e2;font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.6}
+.term .ok{color:#7ee2a0}.term .sig{color:#ff9a78}
+.btnrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.fake{border:1.5px solid var(--ink);padding:5px 14px;font-size:13px;background:var(--card)}
+.fake.hl{background:var(--sig);color:#111;font-weight:700;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,106,61,.6)}50%{box-shadow:0 0 0 7px rgba(255,106,61,0)}}
+/* 주소 해부 */
+.addr{border:2px solid var(--ink);background:var(--card);padding:18px 14px 14px}
+.addr .row{display:flex;justify-content:center;white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:clamp(15px,1.7vw,22px)}
+.addr .row span{padding:4px 3px!important}
+.addr .row span{padding:4px 6px;border-bottom:4px solid}
+.addr .a1{border-color:var(--muted)!important}.addr .a2{border-color:var(--sig)!important;background:var(--sigsoft)}.addr .a3{border-color:var(--ink)!important}
+.addr .lbl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;font-size:13px;text-align:center}
+.addr .lbl div{border-top:2px solid var(--line);padding-top:6px}
+.addr .lbl b{display:block}
+.slip{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.slip div{border:1.5px dashed var(--ink);padding:10px;background:var(--card);font-size:13px;transform:rotate(-1deg)}
+.slip div:nth-child(2){transform:rotate(1.2deg)}
+.slip b{font-family:"IBM Plex Mono",monospace;font-size:14px}
+/* 설정 화면 흉내 */
+.form .f{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;padding:5px 0;font-size:13.5px}
+.form .in{border:1.5px solid var(--ink);padding:3px 8px;background:var(--bg)}
+.check{border:2px solid var(--ink);background:var(--sigsoft);padding:10px 12px;font-size:13.5px}
+.check ol{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:4px}
+.check li{display:flex;gap:8px;align-items:center}
+.check li i{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--card)}
+.check li.y i{background:var(--ink);color:var(--bg)}
+/* 엑셀 */
+.sheet{border:2px solid var(--ink);background:var(--card);font-size:12.5px;overflow:hidden}
+.sheet .sc{overflow-x:auto}
+.sheet table{border-collapse:collapse;width:100%}
+.sheet td,.sheet th{border:1px solid var(--line);padding:3px 6px;text-align:left;white-space:nowrap}
+.sheet th{background:var(--bg);font-weight:500}
+.tabs{display:flex;border-top:2px solid var(--ink);overflow-x:auto;font-size:12px}
+.tabs span{flex:none;padding:4px 10px;border-right:1px solid var(--line)}
+.tabs span.on{background:var(--ink);color:var(--bg)}.tabs span.ai{background:#ddebf7;color:#111}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13px;text-align:center}
+.flow div{border:2px solid var(--ink);padding:8px 4px;background:var(--card);position:relative}
+.flow div.hl{background:var(--sig);color:#111;font-weight:700}
+/* 계정 종이 */
+.paper{border:1px solid var(--line);background:#fff;color:#111;padding:14px 16px;font-size:13px;box-shadow:4px 4px 0 var(--line)}
+.paper table{border-collapse:collapse;width:100%}
+.paper td,.paper th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}
+.paper .mono{font-size:12.5px}
+/* 교체 데모 */
+.demo{border:2px solid var(--ink);background:var(--card)}
+.demo .head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding:7px 12px;flex-wrap:wrap;font-size:14px}
+.tt{display:grid;grid-template-columns:34px repeat(5,minmax(0,1fr));padding:10px;font-size:12.5px}
+.tt div{border:1px solid var(--line);min-height:42px;padding:3px 4px;line-height:1.2;position:relative;transition:background .35s}
+.tt .h{min-height:0;background:var(--bg);font-weight:500;text-align:center}
+.tt .p{display:grid;place-items:center;background:var(--bg);font-weight:500}
+.tt small{display:block;color:var(--muted);font-size:11.5px}
+.tt .src{outline:3px solid var(--sig);outline-offset:-3px;z-index:1}
+.tt .g{background:var(--green)}.tt .y{background:var(--yellow)}.tt .moved{background:var(--sigsoft)}
+.cursor{position:absolute;width:22px;height:22px;pointer-events:none;transition:left .7s ease,top .7s ease;z-index:3}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:0 12px 10px;font-size:12.5px}
+.legend span::before{content:"";display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+.legend .lg::before{background:var(--green)}.legend .ly::before{background:var(--yellow)}.legend .lp::before{background:var(--pink)}
+.demo .foot{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding:8px 12px}
+.btn{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.on{background:var(--sig);color:#111}
+/* 부록 */
+.apxsec{border-top:2px solid var(--ink);padding:30px 0 6px}
+.apxsec>.k{font-size:13px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:16px}
+.card{border:2px solid var(--ink);background:var(--card);padding:14px 16px}
+.card p{font-size:14.5px;margin:0}
+.tag{display:inline-block;font-size:12.5px;border:1px solid var(--ink);padding:0 8px;margin-bottom:6px}
+.net{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.3fr);gap:10px;align-items:center;margin-top:16px}
+.box{border:2px solid var(--ink);background:var(--card);padding:10px;text-align:center;font-size:13px}
+.box.server{background:var(--sigsoft)}
+.box .big{font-weight:700;font-size:16px}
+.wire{position:relative;width:60px;height:8px;background:var(--ink)}
+.wire::after{content:"";position:absolute;top:-4px;left:0;width:16px;height:16px;background:var(--sig);animation:packet 2.4s linear infinite}
+@keyframes packet{from{left:0}to{left:calc(100% - 16px)}}
+.pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;background:var(--card);font-size:15px;margin-top:14px}
+table.t th,table.t td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+table.t th{background:var(--bg)}
+table.t td:first-child{font-weight:500;width:30%}
+.end{border-top:2px solid var(--ink);margin-top:30px;padding-top:16px;font-size:14px;color:var(--muted)}
+
+/* 휴대폰·좁은 화면: 노선은 위에 붙는 가로 띠 */
+@media(max-width:900px){
+ .top .in{grid-template-columns:minmax(0,1fr)}
+ .page{grid-template-columns:minmax(0,1fr);gap:0}
+ .side{position:sticky;top:0;z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:2px solid var(--ink);padding:8px 0 6px;margin:0 calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}
+ .prog{margin-bottom:4px}.prog b{font-size:16px}
+ .bar{margin-bottom:6px;height:6px}
+ .line{display:flex;gap:6px;justify-content:space-between}
+ .line li{flex:none}
+ .line::before{display:none}
+ .line li a{display:block;padding:2px 0}
+ .line .d{width:34px;height:34px;border-width:3px;font-size:14px}
+ .line .t{display:none}
+ .line li.ok .d::after{font-size:15px}
+ .apx{display:none}
+ .stop .body{grid-template-columns:minmax(0,1fr)}
+ .net{grid-template-columns:minmax(0,1fr)}.wire{width:8px;height:40px;margin:0 auto}.wire::after{left:-4px;animation-name:packetv}
+}
+@keyframes packetv{from{top:0}to{top:calc(100% - 16px)}}
+@media(max-width:560px){.slip{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.facts div{border-right:0;border-bottom:1px solid var(--line)}.stop>header{grid-template-columns:auto minmax(0,1fr)}.stop>header .time{grid-column:2;justify-self:start}.num{width:46px;height:46px;font-size:22px}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* 학교 밖 보기 덧붙임 */
+.who{display:inline-block;font-weight:700;font-size:13px;letter-spacing:.06em;background:var(--sig);color:#111;padding:2px 10px;margin-bottom:10px}
+.k{display:inline-block;background:var(--ink);color:var(--bg);font-weight:500;font-size:.9em;padding:0 8px;white-space:nowrap}
+.warn{border:2px solid #b91c1c;background:light-dark(#fff1f1,#3a1616);padding:10px 14px;margin:12px 0;font-size:15px;max-width:66ch}
+.warn b:first-child{color:#b91c1c}
+/* 흐름 */
+.flow3{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;text-align:center;font-size:13px}
+.flow3 .n{border:2px solid var(--ink);background:var(--card);padding:12px 6px}
+.flow3 .n b{display:block;font-size:15px}
+.flow3 .n.hl{background:var(--sigsoft)}
+.flow3 .ar{font-size:22px;font-weight:700;color:var(--sig)}
+.vis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13.5px}
+.vis div{border:2px solid var(--ink);background:var(--card);padding:10px 12px}
+.vis b{display:block;margin-bottom:4px}
+.vis .no{background:var(--bg);border-style:dashed}
+.vis ul{margin:0;padding-left:18px}
+/* 웹 양식 흉내 */
+.gh{border:2px solid var(--ink);background:var(--card);font-size:13px}
+.gh .wb{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--ink);padding:5px 10px;font-weight:500}
+.gh .wb span{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
+.gh .row{display:grid;grid-template-columns:26px 9.5em minmax(0,1fr);gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line)}
+.gh .row:last-child{border-bottom:0}
+.gh .row i{width:22px;height:22px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;background:var(--ink);color:var(--bg)}
+.gh .row.hot i{background:var(--sig);color:#111}
+.gh .row.hot{background:var(--sigsoft)}
+.gh .lab{font-weight:500}
+.gh .val{border:1.5px solid var(--ink);padding:2px 8px;background:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:12.5px;overflow-wrap:anywhere}
+.gh .val.plain{font-family:inherit;font-size:13px}
+.gh .perm{display:grid;gap:3px}
+.gh .perm span{display:flex;justify-content:space-between;gap:6px;border:1.5px solid var(--ink);padding:1px 8px;background:var(--bg);font-size:12.5px}
+.gh .perm em{font-style:normal;font-weight:700;color:light-dark(#b45309,#ffd166)}
+.btn2{display:inline-block;border:2px solid var(--ink);background:#1f883d;color:#fff;font-weight:700;padding:4px 14px;font-size:13px}
+.urlpic{border:2px solid var(--ink);background:var(--card);padding:16px 12px;text-align:center}
+.urlpic .u{font-family:"IBM Plex Mono",monospace;font-size:clamp(14px,1.7vw,19px);white-space:nowrap;overflow-x:auto}
+.urlpic .u span{background:var(--sigsoft);border-bottom:4px solid var(--sig);padding:2px 4px}
+.urlpic .c{font-size:13px;color:var(--muted);margin-top:8px}
+/* 바꿀랑 칸 */
+.bk{border:2px solid var(--ink);background:var(--card);font-size:13.5px}
+.bk .wb{border-bottom:2px solid var(--ink);padding:6px 10px;font-weight:700}
+.bk .wc{padding:10px 12px;display:grid;gap:8px}
+.bk .f{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;align-items:center}
+.bk .in{border:1.5px solid var(--ink);padding:3px 8px;background:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+.bk .ok{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.qr{width:84px;height:84px;flex:none;border:2px solid var(--ink);background:#fff;padding:5px;display:grid;grid-template-columns:repeat(9,1fr);gap:1px}
+.qr i{background:#111}.qr i.o{background:#fff}
+/* 휴대폰 */
+.phone{width:210px;margin:0 auto;border:3px solid var(--ink);border-radius:26px;background:var(--card);padding:14px 10px 18px;font-size:12px}
+.phone .bar2{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:8px}
+.phone .top2{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:8px}
+.phone .top2 span{font-size:18px;color:var(--sig)}
+.phone .tabs2{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink);margin-bottom:8px;text-align:center}
+.phone .tabs2 span{padding:2px}.phone .tabs2 .on{background:var(--ink);color:var(--bg)}
+.phone .row{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;border-top:1px solid var(--line);padding:5px 0}
+.phone .row b{color:var(--muted)}
+.phone .row.ch span{background:light-dark(#fbf3e4,#3a3220);color:transparent}
+.tips{display:grid;gap:8px;font-size:13.5px}
+.tips div{border:2px solid var(--ink);background:var(--card);padding:8px 12px}
+.tips b{display:block}
+@media(max-width:700px){.flow3{grid-template-columns:minmax(0,1fr)}.flow3 .ar{transform:rotate(90deg)}.vis{grid-template-columns:minmax(0,1fr)}.gh .row{grid-template-columns:26px minmax(0,1fr)}.gh .row .val,.gh .row .perm{grid-column:2}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="in">
+ <div>
+  <span class="who">관리자용</span>
+  <h1>학교 밖 보기 세팅 수첩<br>휴대폰으로 시간표 보기</h1>
+  <p class="lead">학교 PC가 꺼져 있어도 선생님들이 휴대폰으로 시간표를 보는 주소를 만듭니다. 정거장을 하나씩 따라 하고 <b>끝냈어요</b>를 누르세요.</p>
+ </div>
+ <div class="facts">
+  <div><b>약 20분</b><span>처음 한 번만</span></div>
+  <div><b>무료</b><span>GitHub 계정 하나</span></div>
+  <div><b>실명 없음</b><span>공개 이름으로만 보임</span></div>
+ </div>
+</div></header>
+
+<div class="page">
+ <nav class="side" aria-label="정거장">
+  <div class="prog"><span id="pn">진행</span><b id="pc">0 / 7</b></div>
+  <div class="bar" aria-hidden="true"><i id="pb"></i></div>
+  <ol class="line" id="line"></ol>
+  <div class="apx"><b>찾아보기</b><a href="#names">공개 이름</a><a href="#trouble">문제가 생겼을 때</a><a href="#off">끄기 · 인수인계</a></div>
+ </nav>
+
+ <main>
+  <!-- 1 -->
+  <article class="stop" id="s1" data-k="알아보기" data-s="무엇이 보이나">
+   <header><div class="num">1</div><div><span class="kick">시작 전에</span><h2>학교 밖 보기는 이렇게 돌아갑니다</h2></div><span class="time">2분</span></header>
+   <div class="body">
+    <div>
+     <p>학교 PC가 <b>실명·복무를 뺀 시간표 사본</b>을 학교 GitHub 조직에 올려 둡니다. 휴대폰은 그 사본을 보므로 학교 PC가 꺼져 있어도 열립니다.</p>
+     <ul class="todo">
+      <li><span>관리자 선생님 본인 이메일 준비(GitHub 가입용)</span></li>
+      <li><span>바꿀랑에서 <b>관리 › 학교 설정 › 학교 밖 보기</b> 칸 찾아 두기</span></li>
+     </ul>
+     <div class="note">주소를 아는 사람은 누구나 볼 수 있습니다(로그인 없음, 검색에는 안 나옴). 그래서 실명과 복무는 처음부터 올리지 않습니다.</div>
+    </div>
+    <div class="pics">
+     <div class="flow3" role="img" aria-label="학교 PC에서 GitHub 조직으로, 다시 휴대폰으로">
+      <div class="n"><b>학교 PC</b>바꿀랑</div><div class="ar">→</div>
+      <div class="n hl"><b>GitHub 조직</b>시간표 사본</div><div class="ar">→</div>
+      <div class="n"><b>휴대폰</b>주소로 보기</div>
+     </div>
+     <div class="vis">
+      <div><b>보이는 것</b><ul><li>선생님·학급 시간표</li><li>지난주 ~ 4주 뒤</li><li>교체·대강·행사 반영</li><li>공개 이름(국어1 …)</li></ul></div>
+      <div class="no"><b>안 보이는 것</b><ul><li>선생님 실명·아이디</li><li>복무(출장·병가)</li><li>교체 신청·메모</li><li>학교 이름</li></ul></div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s2">다음: GitHub 가입 →</a></footer>
+  </article>
+
+  <!-- 2 -->
+  <article class="stop" id="s2" data-k="가입" data-s="GitHub 계정">
+   <header><div class="num">2</div><div><span class="kick">GitHub</span><h2>GitHub 가입</h2></div><span class="time">3분</span></header>
+   <div class="body">
+    <div>
+     <p>학교 밖 보기 칸의 <b>GitHub 가입</b> 링크(<code>github.com/signup</code>)에서 본인 이메일로 가입합니다. 이미 계정이 있으면 그 계정을 씁니다.</p>
+     <ul class="todo">
+      <li><span>본인 이메일로 가입, 이메일 인증 마치기</span></li>
+      <li><span>2단계 인증(휴대폰 앱) 켜 두기(권장)</span></li>
+     </ul>
+     <div class="note">계정은 한 사람에 하나입니다. 학교용 계정을 따로 만들지 말고, 다음 정거장의 <b>조직</b>을 학교용으로 씁니다.</div>
+    </div>
+    <div class="pics">
+     <div class="gh" role="img" aria-label="GitHub 가입 화면 예시">
+      <div class="wb">GitHub 가입 <span>github.com/signup</span></div>
+      <div class="row"><i>1</i><span class="lab">Email</span><span class="val">본인 이메일</span></div>
+      <div class="row"><i>2</i><span class="lab">Password</span><span class="val">●●●●●●●●●●</span></div>
+      <div class="row"><i>3</i><span class="lab">Username</span><span class="val">본인 아이디(영문)</span></div>
+      <div class="row"><i>4</i><span class="lab">이메일 인증</span><span class="val plain">메일로 온 코드 입력</span></div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s3">다음: 학교 조직 만들기 →</a></footer>
+  </article>
+
+  <!-- 3 -->
+  <article class="stop" id="s3" data-k="조직" data-s="학교 조직 만들기">
+   <header><div class="num">3</div><div><span class="kick">GitHub</span><h2>학교 조직 만들기</h2></div><span class="time">3분</span></header>
+   <div class="body">
+    <div>
+     <p>학교 밖 보기 칸의 <b>조직 만들기</b> 링크를 누릅니다. 조직 이름이 휴대폰 주소에 들어갑니다.</p>
+     <ul class="todo">
+      <li><span>요금제는 <b>Free</b></span></li>
+      <li><span><b>Organization name</b>: 영문·숫자·<code>-</code>로(예: <code>oo-high-timetable</code>)</span></li>
+      <li><span>Contact email은 본인 이메일, 소속은 <b>My personal account</b></span></li>
+      <li><span>다른 사람 초대 화면은 <b>Skip</b></span></li>
+     </ul>
+     <div class="note">학교 이름을 드러내고 싶지 않으면 알아보기 어려운 이름으로 정해도 됩니다. 이 이름은 5번에서 다시 적으니 적어 두세요.</div>
+    </div>
+    <div class="pics">
+     <div class="gh" role="img" aria-label="조직 만들기 화면 예시">
+      <div class="wb">Set up your organization</div>
+      <div class="row"><i>1</i><span class="lab">Plan</span><span class="val plain">Free</span></div>
+      <div class="row hot"><i>2</i><span class="lab">Organization name</span><span class="val">oo-high-timetable</span></div>
+      <div class="row"><i>3</i><span class="lab">Contact email</span><span class="val">본인 이메일</span></div>
+      <div class="row"><i>4</i><span class="lab">belongs to</span><span class="val plain">My personal account</span></div>
+     </div>
+     <div class="urlpic"><div class="u">https://<span>oo-high-timetable</span>.github.io/…</div><div class="c">조직 이름이 선생님들이 열 주소가 됩니다</div></div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s4">다음: 열쇠 만들기 →</a></footer>
+  </article>
+
+  <!-- 4 -->
+  <article class="stop" id="s4" data-k="열쇠" data-s="가장 꼼꼼히">
+   <header><div class="num">4</div><div><span class="kick">GitHub · 가장 꼼꼼히</span><h2>열쇠(토큰) 만들기</h2></div><span class="time">5분</span></header>
+   <div class="body">
+    <div>
+     <p>바꿀랑이 그 조직에만 시간표를 올릴 수 있게 하는 열쇠입니다. 학교 밖 보기 칸의 <b>열쇠 만들기</b> 링크를 누르고, 그림의 번호 순서대로 위에서부터 채웁니다.</p>
+     <ul class="todo">
+      <li><span><b>Resource owner를 조직으로, 가장 먼저</b>(내 계정이면 기간이 짧게만 나오고 켤 때 오류)</span></li>
+      <li><span>Token name은 영어로, 기간은 <b>366 days</b></span></li>
+      <li><span><b>Add permissions</b>에서 Administration · Contents · Pages를 체크하고 셋 다 <b>Read and write</b></span></li>
+      <li><span><b>Generate token</b>을 두 번 누르고, 나온 <code>github_pat_…</code>를 바로 복사</span></li>
+     </ul>
+     <div class="warn"><b>열쇠는 바꿀랑에만 붙여 넣으세요.</b> 메신저·메일·문서에 적거나 다른 사람에게 보내지 않습니다. 화면을 벗어나면 다시 볼 수 없으니 바로 5번으로 가세요.</div>
+     <div class="note">'Pending(승인 대기)'이 되면 조직 페이지 › Settings › Personal access tokens › <b>Pending requests</b>에서 승인합니다. 조직 주인이 본인이라 바로 됩니다.</div>
+    </div>
+    <div class="pics">
+     <div class="gh" role="img" aria-label="토큰 만들기 화면 예시">
+      <div class="wb">New fine-grained token</div>
+      <div class="row hot"><i>1</i><span class="lab">Resource owner</span><span class="val">oo-high-timetable</span></div>
+      <div class="row"><i>2</i><span class="lab">Token name</span><span class="val">baggulrang-outside-view</span></div>
+      <div class="row"><i>3</i><span class="lab">Expiration</span><span class="val plain">366 days</span></div>
+      <div class="row"><i>4</i><span class="lab">Repository access</span><span class="val plain">All repositories</span></div>
+      <div class="row hot"><i>5</i><span class="lab">Permissions</span><span class="perm"><span>Administration <em>Read and write</em></span><span>Contents <em>Read and write</em></span><span>Pages <em>Read and write</em></span></span></div>
+      <div class="row"><i>6</i><span class="lab">만들기</span><span><span class="btn2">Generate token</span> → 한 번 더</span></div>
+      <div class="row"><i>7</i><span class="lab">복사</span><span class="val">github_pat_••••••••••••</span></div>
+     </div>
+     <p class="sub" style="margin:0">Metadata(Read-only)는 저절로 들어갑니다. 조직·계정 권한은 필요 없습니다.</p>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s5">다음: 붙여 넣고 켜기 →</a></footer>
+  </article>
+
+  <!-- 5 -->
+  <article class="stop" id="s5" data-k="켜기" data-s="바꿀랑에 붙여 넣기">
+   <header><div class="num">5</div><div><span class="kick">바꿀랑</span><h2>바꿀랑에 붙여 넣고 켜기</h2></div><span class="time">2분</span></header>
+   <div class="body">
+    <div>
+     <p><b>관리 › 학교 설정 › 학교 밖 보기</b>의 <b>붙여 넣고 켜기</b> 칸에 적고 <span class="k">켜기</span>를 누릅니다.</p>
+     <ul class="todo">
+      <li><span><b>조직 이름</b>: 3번에서 정한 영문 이름(열쇠 이름이 아님)</span></li>
+      <li><span><b>열쇠</b>: 4번에서 복사한 <code>github_pat_…</code></span></li>
+      <li><span><span class="k">켜기</span> → 주소와 QR 코드가 나오면 성공</span></li>
+     </ul>
+     <div class="note">처음 열리기까지 1~2분 걸립니다. 그 사이 404가 보이면 잠시 뒤 다시 여세요. 열쇠는 학교 PC 자료 폴더에만 저장되고 화면·백업·올리는 시간표 어디에도 들어가지 않습니다.</div>
+    </div>
+    <div class="pics">
+     <div class="bk"><div class="wb">학교 밖 보기 · 붙여 넣고 켜기</div><div class="wc">
+      <div class="f"><span>조직 이름</span><span class="in">oo-high-timetable</span></div>
+      <div class="f"><span>열쇠</span><span class="in">github_pat_••••••••</span></div>
+      <div class="btnrow" style="margin:0"><span class="fake hl">켜기</span></div>
+     </div></div>
+     <div class="bk"><div class="wb">켠 뒤</div><div class="wc">
+      <div class="ok"><div class="qr" id="qr" aria-hidden="true"></div><div><b>https://oo-high-timetable.github.io/…</b><br><span class="sub">주소를 누르면 복사 · 마지막으로 올린 때 · 열쇠 만료일</span></div></div>
+     </div></div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s6">다음: 선생님께 알리기 →</a></footer>
+  </article>
+
+  <!-- 6 -->
+  <article class="stop" id="s6" data-k="알리기" data-s="주소 · QR 나눠 주기">
+   <header><div class="num">6</div><div><span class="kick">선생님께</span><h2>주소 나눠 주고 내 시간표 고정</h2></div><span class="time">5분</span></header>
+   <div class="body">
+    <div>
+     <p>주소를 메신저로 보내거나 QR 코드를 교무실에 붙입니다. 선생님께는 아래 두 가지만 안내하면 됩니다.</p>
+     <ul class="todo">
+      <li><span>주소 복사해 메신저로 보내기, 또는 QR 코드 인쇄</span></li>
+      <li><span>선생님: 내 이름(공개 이름)을 고르고 <b>☆</b>를 눌러 <b>★</b>로(다음부터 바로 내 시간표)</span></li>
+      <li><span>선생님: 브라우저 메뉴의 <b>홈 화면에 추가</b>로 앱처럼 열기</span></li>
+     </ul>
+     <div class="note">선생님 하나, 학급 하나를 따로 고정할 수 있습니다. 고정은 그 휴대폰에만 저장됩니다. 바뀐 칸은 글자 없이 아이보리색으로 보입니다.</div>
+    </div>
+    <div class="pics">
+     <div class="phone" role="img" aria-label="휴대폰으로 학교 밖 보기를 연 그림">
+      <div class="bar2"><span>9:41</span><span>12월 5일 08:10 기준</span></div>
+      <div class="tabs2"><span class="on">선생님</span><span>학급</span></div>
+      <div class="top2">국어1 · 목요일<span>★</span></div>
+      <div class="row"><b>1</b><span>공통국어2 · 1-3</span></div>
+      <div class="row"><b>2</b><span>공통국어2 · 1-1</span></div>
+      <div class="row ch"><b>3</b><span>바뀐 칸</span></div>
+      <div class="row"><b>4</b><span>독서와 작문 · 2-4</span></div>
+      <div class="row"><b>5</b><span>공통국어2 · 1-2</span></div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s7">다음: 그다음은 저절로 →</a></footer>
+  </article>
+
+  <!-- 7 -->
+  <article class="stop" id="s7" data-k="그다음" data-s="저절로 · 1년마다 열쇠">
+   <header><div class="num">7</div><div><span class="kick">켠 뒤</span><h2>그다음은 저절로, 열쇠만 1년마다</h2></div><span class="time">—</span></header>
+   <div class="body">
+    <div>
+     <p>시간표가 바뀌면 1~2분 안에 다시 올리고, 바뀐 것이 없어도 하루에 한 번 올립니다.</p>
+     <ul class="todo">
+      <li><span>학교 PC와 바꿀랑을 근무 시간에 켜 두기(꺼져 있으면 마지막 시간표와 '○시 기준'이 보임)</span></li>
+      <li><span>열쇠 만료 2주 전부터 <b>오늘</b> 화면에 알림 → 4번대로 새 열쇠를 만들어 <b>열쇠 바꾸기</b></span></li>
+      <li><span>올리기가 계속 실패하면 <b>오늘</b> 화면에 알림 → 아래 '문제가 생겼을 때'</span></li>
+     </ul>
+     <div class="note">바로 올리고 싶으면 학교 밖 보기 칸의 <b>지금 올리기</b>를 누르세요. 열쇠를 바꿔도 주소는 그대로입니다.</div>
+    </div>
+    <div class="pics">
+     <div class="tips">
+      <div><b>바뀌면 1~2분 안에</b>교체·대강·자습·행사</div>
+      <div><b>하루에 한 번</b>바뀐 게 없어도 날짜 범위를 넘김</div>
+      <div><b>1년마다</b>새 열쇠 → 열쇠 바꾸기(주소 그대로)</div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#names">부록: 공개 이름 →</a></footer>
+  </article>
+
+  <!-- 부록 -->
+  <section class="apxsec" id="names">
+   <span class="sub">부록 1</span><h2>공개 이름</h2>
+   <div class="cards">
+    <div class="card"><span class="tag">기본</span><h3>교과명 + 번호</h3><p>같은 교과가 여럿이면 국어1, 국어2 … 혼자인 교과는 번호 없이. 번호는 한 번 정해지면 바뀌지 않습니다.</p></div>
+    <div class="card"><span class="tag">바꾸기</span><h3>선생님 · 관리자 모두</h3><p>선생님은 <b>내 계정</b>, 관리자는 <b>교사 · 계정</b> 표의 공개 이름 칸. 5자까지, 실명이나 다른 선생님이 쓰는 이름은 안 됩니다.</p></div>
+    <div class="card"><span class="tag">교과가 빈 선생님</span><h3>목록에 안 나옴</h3><p>공개 이름도 비어 선생님 목록에서 빠집니다. 교사 · 계정에서 교과를 채우세요.</p></div>
+   </div>
+  </section>
+
+  <section class="apxsec" id="trouble">
+   <span class="sub">부록 2</span><h2>문제가 생겼을 때</h2>
+   <div class="scroll"><table class="t">
+    <tr><th>보이는 말</th><th>할 일</th></tr>
+    <tr><td>열쇠가 맞지 않거나 만료되었습니다</td><td>4번대로 새 열쇠를 만들어 <b>열쇠 바꾸기</b>에 붙여 넣기</td></tr>
+    <tr><td>조직이 아직 이 열쇠를 승인하지 않았습니다</td><td>조직 › Settings › Personal access tokens › Pending requests에서 승인</td></tr>
+    <tr><td>조직 '○○○'을(를) 찾지 못했습니다</td><td>조직 이름 칸에 열쇠 이름이 아니라 조직 이름(<code>github.com/○○○</code>의 ○○○)을 적었는지, 열쇠의 Resource owner가 그 조직인지</td></tr>
+    <tr><td>저장소를 만들 수 없습니다 / 권한이 없습니다</td><td>Resource owner가 조직인지, 권한 셋이 Read and write인지 보고 새로 만들기</td></tr>
+    <tr><td>GitHub에 연결하지 못했습니다</td><td>학교 PC 인터넷 확인. 학교 방화벽이 github.com을 막는지 정보부에 문의</td></tr>
+    <tr><td>주소가 404</td><td>켠 직후면 1~2분 기다리기. 계속되면 조직 › 저장소 › Settings › Pages의 Branch가 main / (root)인지</td></tr>
+    <tr><td>시간표가 옛날 것</td><td>학교 PC와 바꿀랑이 켜져 있는지, '마지막으로 올린 때' 확인 후 <b>지금 올리기</b></td></tr>
+   </table></div>
+  </section>
+
+  <section class="apxsec" id="off">
+   <span class="sub">부록 3</span><h2>끄기 · 인수인계</h2>
+   <div class="cards">
+    <div class="card"><span class="tag">끄기</span><h3>두 가지</h3><p><b>끄고 저장소도 지우기</b>: 주소가 더는 안 열림. <b>올리기만 멈추기</b>: 마지막 시간표가 남음. 열쇠는 GitHub 설정에서 Delete.</p></div>
+    <div class="card"><span class="tag">관리자가 바뀔 때</span><h3>조직 Owner 넘기기</h3><p>새 관리자 GitHub 가입 → 조직 People에서 초대 후 <b>Owner</b>로 → 새 관리자 본인 열쇠로 <b>열쇠 바꾸기</b>(주소 그대로) → 앞 관리자는 열쇠 지우고 조직에서 나가기.</p></div>
+    <div class="card"><span class="tag">학교 PC를 바꿀 때</span><h3>열쇠는 옛 PC에만</h3><p>새 PC에서 처음처럼 다시 켜거나, 옛 PC의 <code>C:\BaggulrangData\outside-view.json</code>을 새 PC 같은 자리에 복사하면 이어서 씁니다.</p></div>
+   </div>
+   <p class="end">화면 그림은 이해를 돕기 위한 예시입니다. 조직 이름·주소·열쇠는 지어낸 것이고, 실제 GitHub 화면은 영어이며 모양이 조금 다를 수 있습니다.</p>
+  </section>
+ </main>
+</div>
+
+<script>
+{
+const stops=[...document.querySelectorAll(".stop")];
+const L=document.getElementById("line");
+L.innerHTML=stops.map((s,i)=>`<li><a href="#${s.id}"><div class="d"><span>${i+1}</span></div><div class="t">${s.dataset.k}<small>${s.dataset.s}</small></div></a></li>`).join("");
+const lis=[...L.children];
+const KEY="baggulrang-outside-guide-done";
+let done=new Set();try{done=new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch{}
+const paint=()=>{stops.forEach((s,i)=>{const ok=done.has(s.id);s.classList.toggle("ok",ok);lis[i].classList.toggle("ok",ok);const b=s.querySelector(".done");b.textContent=ok?"끝냈어요 ✓":"끝냈어요";b.setAttribute("aria-pressed",ok)});
+ document.getElementById("pc").textContent=`${done.size} / ${stops.length}`;document.getElementById("pb").style.width=(done.size/stops.length*100)+"%";
+ try{localStorage.setItem(KEY,JSON.stringify([...done]))}catch{}};
+stops.forEach(s=>s.querySelector(".done").addEventListener("click",()=>{done.has(s.id)?done.delete(s.id):done.add(s.id);paint()}));
+paint();
+const apx=[...document.querySelectorAll(".apx a")];
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(!e.isIntersecting)return;const id=e.target.id;
+ lis.forEach((li,i)=>li.classList.toggle("now",stops[i].id===id));apx.forEach(a=>a.classList.toggle("now",a.getAttribute("href")==="#"+id));
+ const i=stops.findIndex(s=>s.id===id);document.getElementById("pn").textContent=i<0?"찾아보기":`지금 ${i+1}. ${stops[i].dataset.k}`})},{rootMargin:"-35% 0px -60% 0px"});
+[...stops,...document.querySelectorAll(".apxsec")].forEach(s=>io.observe(s));
+/* 장식용 QR 무늬(실제 주소 아님) */
+const Q=document.getElementById("qr");const pat="111111101100000101101110101101110101100000101111111101000000000110101011010011100101110110100110001011";
+Q.innerHTML=[...Array(81)].map((_,i)=>`<i class="${pat[i%pat.length]==="1"?"":"o"}"></i>`).join("");
+}
+</script>
+</body>
+</html>

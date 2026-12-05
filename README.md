@@ -44,7 +44,7 @@
 
 **자세한 안내**
 - 그림으로 보는 관리자 안내: 받은 폴더의 `docs/admin-guide.html`을 브라우저로 여세요.
-- 시간표 넣는 방법(원본별 길, AI로 옮기기, 반영 전 확인): `docs/timetable-setup.html`
+- 휴대폰으로 시간표 보기(학교 밖 보기) 설정: `docs/outside-view.html` (글로 된 설명서는 [docs/outside-view.md](docs/outside-view.md))
 - 손으로 설치하기, HTTPS(휴대폰 앱 설치 · 알림), 백업 · 되살리기, 문제 해결: [docs/school-install.md](docs/school-install.md)
 - 학교 밖에서 휴대폰으로 보기(학교 PC가 꺼져도, 실명·복무 제외): [docs/outside-view.md](docs/outside-view.md)
 
