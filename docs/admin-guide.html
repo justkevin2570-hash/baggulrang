@@ -35,8 +35,8 @@ b.k{background:var(--ink);color:var(--bg);padding:1px 7px;font-weight:500;white-
 .nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border:1px solid transparent}
 .nav a:hover,.nav a:focus-visible{border-color:var(--ink);outline:none}
 /* 노선 */
-.route{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:34px 0 0;padding:0;list-style:none}
-.route::before{content:"";position:absolute;left:7%;right:7%;top:23px;height:8px;background:var(--ink)}
+.route{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:34px 0 0;padding:0;list-style:none}
+.route::before{content:"";position:absolute;left:6%;right:6%;top:23px;height:8px;background:var(--ink)}
 .route li{position:relative;text-align:center;cursor:pointer;padding:0 4px}
 .route button{all:unset;cursor:pointer;display:block;width:100%}
 .route button:focus-visible .dot{outline:3px solid var(--sig);outline-offset:3px}
@@ -146,7 +146,7 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
    <div><span class="tag" id="pTag"></span><h3 id="pTitle"></h3><p id="pBody" style="margin:0"></p></div>
    <div class="who"><b>걸리는 시간</b><p id="pTime" style="margin:4px 0 10px"></p><b>자세히</b><p style="margin:4px 0 0"><a id="pLink" href="#install" style="color:var(--ink)">아래 설명으로 가기</a></p></div>
   </div>
-  <div class="chips"><span class="chip">자료는 이 PC에만 저장</span><span class="chip">인터넷망 PC · Windows 10/11</span><span class="chip">계정은 관리자가 만들어 나눠 줌</span><span class="chip">휴대폰·HTTPS는 나중에</span></div>
+  <div class="chips"><span class="chip">자료는 이 PC에만 저장</span><span class="chip">인터넷망 PC · Windows 10/11</span><span class="chip">계정은 관리자가 만들어 나눠 줌</span><span class="chip">PC가 꺼져도 휴대폰으로: 학교 밖 보기</span></div>
  </div>
 </header>
 
@@ -172,7 +172,7 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
    <tr><td>PC</td><td>인터넷망, 64비트 Windows 10/11, 메모리 4GB 이상 권장</td></tr>
    <tr><td>빈 공간</td><td>설치할 드라이브 3GB 이상(실제로 쓰는 것은 약 1GB), C: 1GB 이상</td></tr>
    <tr><td>권한</td><td>이 PC의 관리자 권한(설치 중 '예' 한 번)</td></tr>
-   <tr><td>프로그램 파일</td><td>받은 ZIP 파일(이름에 baggulrang이 들어감)</td></tr>
+   <tr><td>프로그램 파일</td><td><a href="https://github.com/justkevin2570-hash/baggulrang/releases/latest/download/baggulrang.zip" style="color:var(--ink)">바꿀랑 ZIP 내려받기</a>(로그인 필요 없음) 또는 USB로 받은 ZIP</td></tr>
    <tr><td>교내 IP</td><td>바뀌지 않는 IP면 좋습니다. 정보부에 고정 IP를 여쭤 보세요</td></tr>
   </table></div>
  </div>
@@ -180,19 +180,19 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
 
 <section class="band" id="install"><div class="wrap">
  <h2>설치: 한 번 더블클릭하고, 창 몇 개만 누르면 됩니다</h2>
- <p class="lead">처음에는 Node.js를 내려받고 앱을 만드느라 10~20분쯤 걸립니다. 재부팅은 없습니다. 중간에 멈춰도 <b>설치.cmd</b>를 다시 누르면 된 단계는 건너뜁니다.</p>
+ <p class="lead">처음에는 Node.js·Git을 설치하고 앱을 받느라 10~20분쯤 걸립니다. 재부팅은 없습니다. 중간에 멈춰도 <b>설치.cmd</b>를 다시 누르면 된 단계는 건너뜁니다.</p>
  <ol class="steps">
   <li><div><h3>ZIP을 아무 곳에나 풉니다</h3><p>다운로드 폴더도 됩니다. 설치하면 프로그램은 <code>C:\Baggulrang</code>으로 복사되어 설치되고, 받은 폴더는 그 뒤 지워도 됩니다. 시간표 자료(DB·백업)는 이 폴더가 아니라 <code>C:\BaggulrangData</code>에 따로 둡니다(OneDrive 같은 동기화 폴더 밖). 폴더를 연 채로 다음으로.</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>다운로드\baggulrang</span></div><div class="body mono" style="font-size:13px;line-height:2">▢ docs&nbsp;&nbsp;▢ scripts&nbsp;&nbsp;▢ src<br><b style="background:var(--sigsoft);padding:2px 6px">설치.cmd</b>&nbsp;&nbsp;제거.cmd<br>▤ package.json&nbsp;&nbsp;▤ README.md</div></div></li>
   <li><div><h3>설치.cmd 더블클릭 → '예'</h3><p>관리자 권한을 묻는 창에서 <b>예</b>.</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>사용자 계정 컨트롤</span></div><div class="body">이 앱이 디바이스를 변경하도록 허용하시겠어요?<br><span class="sub">Windows PowerShell · 확인된 게시자: Microsoft Windows</span><div class="btnrow"><span class="fake hl">예</span><span class="fake">아니요</span></div></div></div></li>
-  <li><div><h3>점검을 통과하면 '예' 입력</h3><p>먼저 이 PC에서 돌아갈 수 있는지 봅니다. 빨간 줄이 있으면 아무것도 바꾸지 않고 멈추니, 안내대로 고친 뒤 다시 누르세요. 통과하면 설치할 곳을 보여 주고 묻습니다. <b>예</b>를 입력하면 Node.js·Git 설치, 앱 만들기, 서버 등록(PC를 켜면 저절로 켜지게)까지 알아서 합니다. 예전 Docker 판을 쓰던 PC면 그 자료를 옮길지 묻습니다(<b>예</b>).</p></div>
+  <li><div><h3>점검을 통과하면 '예' 입력</h3><p>먼저 이 PC에서 돌아갈 수 있는지 봅니다. 빨간 줄이 있으면 아무것도 바꾸지 않고 멈추니, 안내대로 고친 뒤 다시 누르세요. 통과하면 설치할 곳을 보여 주고 묻습니다. 단추가 아니라 창에 <b>예</b>라고 직접 입력하고 Enter를 누릅니다. 그러면 Node.js·Git 설치, 앱 받기(GitHub이 만들어 둔 것을 받고, 받지 못하면 이 PC에서 5~10분 동안 직접 만듦), 서버 등록(PC를 켜면 저절로 켜지게)까지 알아서 합니다. 예전 Docker 판을 쓰던 PC면 그 자료를 옮길지 묻습니다(<b>예</b>).</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>설치</span></div><div class="body term">1. 이 PC 점검<br>&nbsp;&nbsp;Windows 빌드 26200 : <span class="ok">통과</span><br>&nbsp;&nbsp;메모리 16GB : <span class="ok">통과</span><br>&nbsp;&nbsp;남은 공간 (C:) 120GB : <span class="ok">통과</span><br>&nbsp;&nbsp;인터넷 연결 : <span class="ok">통과</span><br><span class="ok">점검을 통과했습니다.</span><br>설치할 곳: C:\Baggulrang<br>설치하려면 예 를 입력하세요: <span class="sig">예</span></div></div></li>
-  <li><div><h3>관리자 아이디·비밀번호 정하기</h3><p>앱이 뜨면(처음 5~10분) 관리자 아이디와 비밀번호를 묻습니다. <b>직접 하는 건 이것뿐</b>입니다. 비밀번호는 8자 이상, 잊지 않게 따로 적어 두세요. 관리자 아이디는 관리 전용이고, 본인 수업은 교사 아이디로 신청합니다.</p></div>
+  <li><div><h3>관리자 아이디·비밀번호 정하기</h3><p>설치가 진행되다가 한 번 멈추고 관리자 아이디와 비밀번호를 묻습니다. <b>직접 하는 건 이것뿐</b>입니다. 비밀번호는 8자 이상, 잊지 않게 따로 적어 두세요. 관리자 아이디는 관리 전용이고, 본인 수업은 교사 아이디로 신청합니다.</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>설치</span></div><div class="body term">6. 서버 켜기 … <span class="ok">열림</span><br>7. 관리자 계정<br>&nbsp;&nbsp;관리자 아이디: <span class="sig">admin</span><br>&nbsp;&nbsp;비밀번호(8자 이상): <span class="sig">●●●●●●●●●●</span><br>&nbsp;&nbsp;한 번 더: <span class="sig">●●●●●●●●●●</span><br>&nbsp;&nbsp;<span class="ok">관리자 계정 'admin'를 만들었습니다.</span></div></div></li>
   <li><div><h3>업데이트 연결은 저절로 됩니다</h3><p>새 버전을 알아서 받을 수 있게 이 폴더를 GitHub에 연결합니다. <b>GitHub 계정이나 로그인은 필요 없습니다.</b> 연결하지 못하면(학교 인터넷이 막는 경우 등) 업데이트는 새 ZIP으로 합니다(아래 '업데이트').</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>설치</span></div><div class="body term">9. 업데이트 받을 준비<br>&nbsp;&nbsp;이 폴더를 업데이트 받을 수 있게 연결합니다(GitHub 계정은 필요 없습니다).<br>&nbsp;&nbsp;<span class="ok">연결했습니다. 앞으로 바탕화면 '바꿀랑 업데이트'로 새 버전을 받습니다.</span></div></div></li>
-  <li><div><h3>끝: 선생님께 안내할 주소가 나옵니다</h3><p>마지막 화면의 주소(예: <code>http://192.168.1.16:3000</code>)를 선생님들께 안내하세요. 프로젝트 폴더의 <b>설치 결과.txt</b>에도 적혀 있습니다. 방화벽 열기, 절전 끄기, 매일 자동 백업(9시~19시 매시)도 이미 해 두었습니다.</p></div>
+  <li><div><h3>끝: 선생님께 안내할 주소가 나옵니다</h3><p>마지막 화면의 주소(예: <code>http://192.168.1.16:3000</code>)를 선생님들께 안내하세요. 주소는 <code>http://</code>로 시작하고, 가운데 숫자는 이 PC를 가리키는 번호라 학교마다 다르며, 끝에는 늘 <code>:3000</code>이 붙습니다. 프로젝트 폴더의 <b>설치 결과.txt</b>에도 적혀 있습니다. 방화벽 열기, 절전 끄기, 매일 자동 백업(9시~19시 매시)도 이미 해 두었습니다.</p></div>
    <div class="win"><div class="bar"><i></i><i></i><span>바탕화면</span></div><div class="body"><div class="note" style="margin:0 0 6px">선생님 안내 주소 <b class="mono">http://192.168.1.16:3000</b></div><div class="icons"><div class="ic"><div>▦</div>바꿀랑 (관리자)</div><div class="ic"><div>▦</div>바꿀랑 (교사)</div><div class="ic"><div>⟳</div>바꿀랑 업데이트</div></div></div></div></li>
  </ol>
  <div class="note">선생님 자리 PC에서 주소가 안 열리면 교내망이 나뉘어 있을 수 있습니다. 정보부에 "선생님 PC에서 교무실 PC <b>3000번</b>으로 접속되게 해 달라"고 요청하세요.</div>
@@ -200,7 +200,7 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
 
 <section class="band" id="setup"><div class="wrap">
  <h2>처음 준비: 학교 설정 → 시간표 → 계정 순서로</h2>
- <p class="lead">바탕화면 <b>바꿀랑 (관리자)</b>로 들어가 관리자로 로그인합니다. 본인 수업 교체는 <b>바꿀랑 (교사)</b>로 열어 교사 아이디로 로그인하세요. 주소가 달라 두 아이디가 한 브라우저에서 함께 로그인된 채로 있고, 관리자 창은 위쪽에 코랄색 <b>관리자</b> 표시가 붙습니다. 위 메뉴는 넷입니다. <b>오늘</b>(할 일), <b>시간표</b>(보기·바꾸기), <b>기록</b>, <b>관리</b>. 관리 화면 맨 위의 <b>처음 준비</b> 체크리스트를 따라가면 됩니다.</p>
+ <p class="lead">바탕화면 <b>바꿀랑 (관리자)</b>로 들어가 관리자로 로그인합니다. 본인 수업 교체는 <b>바꿀랑 (교사)</b>로 열어 교사 아이디로 로그인하세요. 주소가 달라 두 아이디가 한 브라우저에서 함께 로그인된 채로 있고, 관리자 창은 위쪽에 코랄색 <b>관리자</b> 표시가 붙습니다. 위 메뉴는 넷입니다. <b>오늘</b>(할 일), <b>시간표</b>(보기·바꾸기), <b>기록</b>, <b>관리</b>. <b>관리</b> 화면 맨 위의 <b>처음 준비</b> 체크리스트(학교 이름·학기 → 시간표 넣기 → 선생님 교과 → 계정 나눠 주기)를 따라가면 끝난 칸에 ✓가 붙습니다. 그 아래 카드는 <b>수시로</b>(학사 일정·교체 불가 시간·복무), <b>학기마다</b>(시간표 양식 가져오기·기본 시간표 편집·학기 날짜), <b>처음 한 번 · 가끔</b>(교사 · 계정, 학급 · 과목 · 특별실, 학교 설정)으로 묶여 있습니다.</p>
  <div class="cards">
   <div class="card"><span class="tag">관리 › 학교 설정</span><h3>학교 이름과 학기</h3><p>학교 이름, 학기 시작·끝, 요일별 교시 수, 교시 시간을 적습니다. 학기 밖 날짜는 저절로 방학으로 보입니다.</p></div>
   <div class="card"><span class="tag">관리 › 시간표 양식 가져오기</span><h3>기본 시간표 넣기</h3><p>엑셀 한 파일로 선생님·담임·수업이 한꺼번에 들어갑니다. 방법은 바로 아래 '시간표 넣기'에 자세히 있습니다.</p></div>
@@ -273,11 +273,11 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
  <h2>업데이트와 백업은 바탕화면 아이콘으로</h2>
  <div class="cards">
   <div class="card"><span class="tag">바꿀랑 업데이트</span><h3>새 버전 받기</h3><p><b>바꿀랑 업데이트</b>를 더블클릭하면 새 버전을 알아서 받습니다. 설치 때 GitHub에 연결하지 못한 PC는 새 버전 ZIP 파일(이름에 baggulrang)을 받아 <b>다운로드 폴더</b>에 넣고 누릅니다. 먼저 백업한 뒤 덮어쓰고 새 버전을 만들어 바꿔 끼웁니다(그동안 앱은 켜져 있고, 바꿔 끼울 때만 잠깐 멈춤). 새 버전이 열리지 않으면 옛 버전으로 저절로 되돌립니다. 자료(C:\BaggulrangData)는 건드리지 않습니다. 몇 분 걸립니다.</p></div>
-  <div class="card"><span class="tag">백업</span><h3>9시~19시 매시 자동</h3><p>근무 시간에 한 시간마다 합니다(한 번에 몇 초). 사고가 나도 잃는 것은 최대 한 시간입니다. 그 시간에 PC가 꺼져 있었으면 다음에 켤 때 따라잡습니다. <b>C:\BaggulrangData\backups</b>(관리 화면 맨 아래에도 나옵니다)에 날짜 붙은 파일이 쌓입니다(최근 2일은 모두, 30일까지는 하루 하나, 그 전은 달마다 하나 남김). <b>바꿀랑 업데이트</b>를 누를 때도 먼저 백업합니다. PC 고장에 대비해 관리 화면 맨 아래 <b>USB 백업</b>에서 USB를 한 번 골라 두세요. 그 USB가 꽂혀 있을 때마다 저절로 복사합니다(일주일에 한 번은 꽂아 두세요).</p></div>
+  <div class="card"><span class="tag">백업</span><h3>9시~19시 매시 자동</h3><p>근무 시간에 한 시간마다 합니다(한 번에 몇 초). 백업이 며칠 밀리거나 USB 백업이 일주일 넘게 없으면 <b>오늘</b> 화면에 알려 줍니다. 사고가 나도 잃는 것은 최대 한 시간입니다. 그 시간에 PC가 꺼져 있었으면 다음에 켤 때 따라잡습니다. <b>C:\BaggulrangData\backups</b>(관리 화면 맨 아래에도 나옵니다)에 날짜 붙은 파일이 쌓입니다(최근 2일은 모두, 30일까지는 하루 하나, 그 전은 달마다 하나 남김). <b>바꿀랑 업데이트</b>를 누를 때도 먼저 백업합니다. PC 고장에 대비해 관리 화면 맨 아래 <b>USB 백업</b>에서 USB를 한 번 골라 두세요. 그 USB가 꽂혀 있을 때마다 저절로 복사합니다(일주일에 한 번은 꽂아 두세요).</p></div>
   <div class="card"><span class="tag">되살리기</span><h3>업데이트 뒤 이상하면</h3><p>프로젝트 폴더에서 <code>scripts\restore.ps1</code>을 실행하면 가장 최근 백업으로 돌아갑니다.</p></div>
   <div class="card"><span class="tag">지우기</span><h3>제거.cmd 한 번으로</h3><p>폴더의 <b>제거.cmd</b>를 더블클릭하면 서버 · 자동 백업 · 방화벽 규칙 · 바탕화면 아이콘 · 설치 폴더를 지웁니다. 자료(C:\BaggulrangData)는 기본으로 남기고, <b>삭제</b>를 입력했을 때만 지웁니다(그때도 바탕화면에 마지막 자료를 하나 남김).</p></div>
   <div class="card"><span class="tag">켜 두기</span><h3>근무 시간에는 항상 켜기</h3><p>설치할 때 절전은 꺼 두었습니다. 화면은 꺼져도 됩니다. Windows 업데이트의 '사용 시간'을 근무 시간으로 맞춰 두면 수업 중에 재시작하지 않습니다.</p></div>
-  <div class="card"><span class="tag">학교 밖 보기</span><h3>PC가 꺼져도 휴대폰으로</h3><p>관리 › 학교 설정 › <b>학교 밖 보기</b>를 켜면 선생님 실명·복무를 뺀 시간표 사본을 학교 GitHub 조직(무료)에 올려, 학교 밖에서도 열리는 주소가 생깁니다. 선생님은 공개 이름(국어1 등)으로만 보입니다. 처음 설정(가입 → 조직 → 열쇠 → 켜기)은 <b>docs/outside-view.md</b> 설명서를 따라 하세요.</p></div>
+  <div class="card"><span class="tag">학교 밖 보기</span><h3>PC가 꺼져도 휴대폰으로</h3><p>관리 › 학교 설정 › <b>학교 밖 보기</b>를 켜면 선생님 실명·복무를 뺀 시간표 사본을 학교 GitHub 조직(무료)에 올려, 학교 밖에서도 열리는 주소가 생깁니다. 선생님은 공개 이름(국어1 등)으로만 보입니다. 공개 이름에 실명을 넣으면 받지 않습니다. 열쇠(GitHub 토큰)는 이 PC에만 저장되고 화면·백업에는 나오지 않습니다. 처음 설정(가입 → 조직 → 열쇠 → 켜기)은 <b>docs/outside-view.md</b> 설명서를 따라 하세요. 열쇠가 만료되기 전에 <b>오늘</b> 화면에 알려 줍니다.</p></div>
  </div>
 </div></section>
 
@@ -288,24 +288,25 @@ footer{border-top:2px solid var(--ink);font-size:14px;color:var(--muted)}
   <tr><td>아무 화면도 안 열림</td><td>교무실 PC가 켜져 있는지. 프로젝트 폴더에서 <code>scripts\restart-server.ps1</code>로 서버 다시 켜기. 기록은 <code>C:\BaggulrangData\logs</code></td></tr>
   <tr><td>교무실 PC에서는 되는데 선생님 PC에서 안 됨</td><td>인터넷 쪽 브라우저로 열었는지. 그래도 안 되면 정보부에 3000번 접속 허용 요청. 네트워크가 '공용'으로 잡혀 있으면 '개인'으로 바꾸기</td></tr>
   <tr><td>설치가 중간에 멈춤</td><td>설치.cmd를 다시 더블클릭(된 단계는 건너뜀)</td></tr>
-  <tr><td>선생님 계정이 잠김</td><td>비밀번호를 5번 틀리면 그 PC에서 10분 잠깁니다. 관리 › 교사 · 계정에서 '잠금 풀기'</td></tr>
+  <tr><td>선생님 계정이 잠김</td><td>한 PC에서 비밀번호를 5번 틀리면 그 PC에서만 10분 잠깁니다. 여러 PC에서 한 아이디로 계속 틀리면 그 아이디가 잠기고(10분 → 1시간 → 하루) <b>오늘</b> 화면에 소식이 옵니다. 늘 쓰던 PC에서는 잠기지 않습니다. 관리 › 교사 · 계정에서 '잠금 풀기'</td></tr>
   <tr><td>관리자 비밀번호를 잊음</td><td>프로젝트 폴더에서 PowerShell을 열고 <code>$env:DB_FILE="C:\BaggulrangData\baggulrang.db"; node runtime\scripts\setup.cjs admin 새비밀번호</code></td></tr>
   <tr><td>선생님이 휴직·전출</td><td>교사 · 계정의 '수업 넘기기'로 고른 날부터 다른 선생님께 넘기고 재직 체크를 끕니다. 지난 기록은 원래 이름으로 남습니다</td></tr>
  </table></div>
 </div></section>
 
 <footer class="band"><div class="wrap">
- <p>휴대폰으로 쓰기(앱 설치·알림)는 HTTPS 주소가 있어야 해서, 교내 PC로 먼저 써 본 뒤 정보부와 상의해 켭니다. 교무실 공용 PC에서는 로그인할 때 '여럿이 함께 쓰는 PC입니다'에 체크하도록 안내해 주세요.</p>
+ <p>휴대폰으로 로그인해 쓰기(앱 설치·알림)는 HTTPS 주소가 있어야 해서, 교내 PC로 먼저 써 본 뒤 정보부와 상의해 켭니다(방법은 앱의 도움말 › https). http로 쓰는 동안은 <b>오늘</b> 화면에 https 권장 안내가 뜹니다. 교무실 공용 PC에서는 로그인할 때 '여럿이 함께 쓰는 PC입니다'에 체크하도록 안내해 주세요.</p>
  <p style="margin:0">이 안내의 화면 그림은 이해를 돕기 위한 예시이고, 이름은 지어낸 것입니다.</p>
 </div></footer>
 
 <script>
 {
 const stops=[
- {n:"설치",s:"설치.cmd",tag:"설치",t:"더블클릭하고 '예'",b:"ZIP을 아무 곳에나 풀고 설치.cmd를 더블클릭합니다. 먼저 이 PC에서 돌아가는지 점검하고, 통과하면 설치할지 묻습니다. Node.js·Git 설치, 앱 만들기, 서버 등록까지 자동이고 재부팅은 없습니다.",time:"10~20분",a:"#install"},
- {n:"관리자",s:"아이디 정하기",tag:"설치",t:"관리자 아이디·비밀번호",b:"설치 끝 무렵 묻습니다. 직접 하는 건 이것뿐입니다. 마지막 화면의 주소를 선생님께 안내합니다.",time:"1분",a:"#install"},
+ {n:"설치",s:"설치.cmd",tag:"설치",t:"더블클릭하고 '예'",b:"ZIP을 아무 곳에나 풀고 설치.cmd를 더블클릭합니다. 먼저 이 PC에서 돌아가는지 점검하고, 통과하면 창에 '예'를 직접 입력합니다. Node.js·Git 설치, 앱 받기, 서버 등록까지 자동이고 재부팅은 없습니다.",time:"10~20분",a:"#install"},
+ {n:"관리자",s:"아이디 정하기",tag:"설치",t:"관리자 아이디·비밀번호",b:"설치가 한 번 멈추고 묻습니다. 직접 정해 적는 건 이것뿐입니다. 비밀번호는 8자 이상, 따로 적어 두세요.",time:"1분",a:"#install"},
+ {n:"주소",s:"선생님께 알리기",tag:"설치",t:"선생님 안내 주소",b:"마지막 화면과 설치 결과.txt에 나오는 주소(예: http://192.168.1.16:3000)를 선생님들께 알립니다. 선생님 PC에서 안 열리면 정보부에 3000번 접속을 요청합니다.",time:"5분",a:"#install"},
  {n:"학교",s:"학교 설정",tag:"처음 준비",t:"학교 이름·학기·교시",b:"관리 › 학교 설정에서 학기 시작·끝, 요일별 교시 수, 교시 시간을 적습니다.",time:"5분",a:"#setup"},
- {n:"시간표",s:"엑셀 올리기",tag:"처음 준비",t:"기본 시간표 넣기",b:"원본 시간표와 빈 양식을 AI에 함께 올려 양식으로 옮긴 뒤 올려서 확인한 뒤 반영합니다.",time:"30분 안팎",a:"#import"},
+ {n:"시간표",s:"엑셀 올리기",tag:"처음 준비",t:"기본 시간표 넣기",b:"원본 시간표와 빈 양식을 AI에 함께 올려 양식으로 옮기고, 올려서 확인한 뒤 반영합니다.",time:"30분 안팎",a:"#import"},
  {n:"계정",s:"나눠 주기",tag:"처음 준비",t:"교과 적고 계정 만들기",b:"교사 · 계정에서 교과를 적고, 계정 한꺼번에 만들기로 아이디·임시 비밀번호를 만들어 나눠 줍니다.",time:"15분",a:"#setup"},
  {n:"매일",s:"교체·승인",tag:"매일",t:"교체 확정과 신청 승인",b:"시간표 › 바꾸기에서 두 번 누르면 교체, 오늘 화면에서 신청 승인과 대강 넣기, 복무는 관리 › 복무에서. 업데이트·백업은 바탕화면 아이콘으로.",time:"건마다 1분",a:"#daily"}];
 const R=document.getElementById("route");
