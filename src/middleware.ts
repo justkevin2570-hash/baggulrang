@@ -3,7 +3,8 @@ import { httpsOrigin, isPlainHttp, movedPage } from "@/lib/httpsOnly";
 
 // /api/notify: PC 알림 프로그램이 연결 코드로 묻는다(쿠키 없음, 주소 안에서 코드를 따로 확인)
 // 앱 정보(manifest)·아이콘은 로그인 전에도 열려야 휴대폰이 홈 화면 앱으로 만들 수 있다
-const PUBLIC = ["/login", "/api/notify", "/icon.svg", "/favicon.ico", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"];
+// /guide: 사용 설명서(수첩). 로그인이 안 될 때도 볼 수 있어야 한다(학교 자료는 없음)
+const PUBLIC = ["/login", "/guide", "/api/notify", "/icon.svg", "/favicon.ico", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

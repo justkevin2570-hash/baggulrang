@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>바꿀랑 학교 밖 보기 세팅 수첩</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -251,12 +252,19 @@ table.t td:first-child{font-weight:500;width:30%}
 .tips div{border:2px solid var(--ink);background:var(--card);padding:8px 12px}
 .tips b{display:block}
 @media(max-width:700px){.flow3{grid-template-columns:minmax(0,1fr)}.flow3 .ar{transform:rotate(90deg)}.vis{grid-template-columns:minmax(0,1fr)}.gh .row{grid-template-columns:26px minmax(0,1fr)}.gh .row .val,.gh .row .perm{grid-column:2}}
+/* 앱 안 덧붙임 */
+.back{display:inline-block;color:var(--muted);font-size:14px;text-decoration:none;margin-bottom:14px}
+.back:hover{color:var(--ink);text-decoration:underline}
+.who{display:inline-block;font-weight:700;font-size:13px;letter-spacing:.06em;background:var(--sig);color:#111;padding:2px 10px;margin-bottom:10px}
+@media print{.back{display:none}}
 </style>
 </head>
 <body>
 
 <header class="top"><div class="in">
  <div>
+  <a class="back" href="admin.html">← 관리자 수첩</a><br>
+  <span class="who">관리자용</span>
   <span class="who">관리자용</span>
   <h1>학교 밖 보기 세팅 수첩<br>휴대폰으로 시간표 보기</h1>
   <p class="lead">학교 PC가 꺼져 있어도 선생님들이 휴대폰으로 시간표를 보는 주소를 만듭니다. 정거장을 하나씩 따라 하고 <b>끝냈어요</b>를 누르세요.</p>

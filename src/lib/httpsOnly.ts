@@ -17,6 +17,11 @@ export function hostName(host: string | null | undefined): string {
   return h.replace(/:\d+$/, "");
 }
 
+/** 교무실 PC 자기 자신(localhost)으로 연 주소인가: 바탕화면 '바꿀랑 (관리자)' 아이콘이 여는 주소 */
+export function isLocalHost(host: string | null | undefined): boolean {
+  return LOCAL.has(hostName(host));
+}
+
 /** HTTPS 를 켰는데 http 로 바로 들어온 요청인가 */
 export function isPlainHttp(host: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
   const origin = httpsOrigin(env);

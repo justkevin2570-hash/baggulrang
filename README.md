@@ -43,8 +43,7 @@
 **지우기**: 폴더의 **`제거.cmd`** 를 더블클릭합니다. 서버 · 자동 백업 · 방화벽 규칙 · 바탕화면 바로가기 · 설치 폴더를 지웁니다. 자료(`C:\BaggulrangData`)는 기본으로 남기고, `삭제`를 입력했을 때만 지웁니다(그때도 바탕화면에 마지막 자료 복사본을 남김). 새로 받은 ZIP을 풀어 그 안의 `제거.cmd`를 실행해도 이미 설치된 폴더(예: 예전 이름 `C:\timetable-app`)를 찾아 지웁니다. Node.js · Git은 남깁니다.
 
 **자세한 안내**
-- 그림으로 보는 관리자 안내: 받은 폴더의 `docs/admin-guide.html`을 브라우저로 여세요.
-- 휴대폰으로 시간표 보기(학교 밖 보기) 설정: `docs/outside-view.html` (글로 된 설명서는 [docs/outside-view.md](docs/outside-view.md))
+- 그림으로 보는 설명서(수첩): 받은 폴더의 `public/guide/admin.html`(관리자 설치) · `teacher.html`(선생님) · `outside-view.html`(학교 밖 보기)을 브라우저로 여세요. 설치한 뒤에는 바꿀랑 로그인 화면 아래 링크로도 열립니다(로그인 없이).
 - 손으로 설치하기, HTTPS(휴대폰 앱 설치 · 알림), 백업 · 되살리기, 문제 해결: [docs/school-install.md](docs/school-install.md)
 - 학교 밖에서 휴대폰으로 보기(학교 PC가 꺼져도, 실명·복무 제외): [docs/outside-view.md](docs/outside-view.md)
 

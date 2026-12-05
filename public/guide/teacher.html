@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>바꿀랑 교사 설명서</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+
+/* IDEA 따라 하며 체크하는 설치 수첩: 왼쪽 세로 노선(지금 읽는 곳·끝낸 곳), 오른쪽 정거장 한 장씩
+   COLOUR 종이 #f2f2ee, 먹 #111, 신호 주황 #ff6a3d, 교체 칸 초록·노랑(앱과 같은 뜻)
+   TYPE IBM Plex Sans KR 700/400, 명령·주소만 Mono */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2ee,#161614);--card:light-dark(#fff,#1f1f1c);--ink:light-dark(#111,#ececE6);--muted:light-dark(#55554f,#a8a8a0);--line:light-dark(#d4d4cc,#3a3a35);--sig:#ff6a3d;--sigsoft:light-dark(#fff4ef,#3a2118);--green:light-dark(#bbf7d0,#1f5135);--yellow:light-dark(#fef08a,#5a4d12);--pink:light-dark(#ffd6e0,#5a2232)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+code{background:var(--card);border:1px solid var(--line);padding:1px 5px}
+.sub{font-size:13px;color:var(--muted);line-height:1.4}
+.note{border-left:4px solid var(--sig);background:var(--sigsoft);padding:10px 14px;margin:12px 0;font-size:15px;max-width:66ch}
+
+/* 머리 */
+.top{border-bottom:2px solid var(--ink);padding:clamp(28px,4vw,56px) max(4vw,16px) 28px}
+.top .in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end}
+.lead{font-size:18px;color:var(--muted);max-width:56ch;margin:0}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--ink);background:var(--card)}
+.facts div{padding:12px 14px;border-right:1px solid var(--line)}
+.facts div:last-child{border-right:0}
+.facts b{display:block;font-size:22px;line-height:1.2}
+.facts span{font-size:13px;color:var(--muted)}
+
+/* 판 */
+.page{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px;padding:0 max(4vw,16px)}
+/* 왼쪽 노선 */
+.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:28px 0}
+.prog{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:6px}
+.prog b{font-size:20px}
+.bar{height:8px;border:1.5px solid var(--ink);background:var(--card);margin-bottom:18px}
+.bar i{display:block;height:100%;width:0;background:var(--sig);transition:width .4s}
+.line{list-style:none;margin:0;padding:0;position:relative}
+.line::before{content:"";position:absolute;left:17px;top:18px;bottom:18px;width:6px;background:var(--ink)}
+.line li a{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:7px 0;text-decoration:none}
+.line .d{width:40px;height:40px;border:4px solid var(--ink);background:var(--card);display:grid;place-items:center;font-weight:700;transition:background .25s,transform .25s}
+.line .t{font-weight:700;font-size:15px;line-height:1.25}
+.line .t small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+.line li.now .d{background:var(--sig);color:#111;transform:scale(1.1)}
+.line li.ok .d{background:var(--ink);color:var(--bg)}
+.line li.ok .d::after{content:"✓";position:absolute;font-size:20px}
+.line li.ok .d span{visibility:hidden}
+.line li a:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.apx{margin-top:22px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.apx b{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:4px}
+.apx a{display:block;padding:4px 0;text-decoration:none}
+.apx a:hover,.apx a.now{text-decoration:underline;text-decoration-color:var(--sig);text-decoration-thickness:3px}
+
+/* 정거장 한 장 */
+main{padding:28px 0 60px}
+.stop{border:2px solid var(--ink);background:var(--card);margin-bottom:28px;box-shadow:8px 8px 0 var(--line)}
+.stop>header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border-bottom:2px solid var(--ink);padding:14px 18px}
+.num{width:56px;height:56px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:26px;font-weight:700}
+.stop.ok .num{background:var(--sig);color:#111}
+.kick{font-size:13px;color:var(--muted);display:block}
+.time{font-size:13px;border:1px solid var(--ink);padding:2px 10px;white-space:nowrap}
+.stop .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;padding:20px 18px}
+.todo{list-style:none;margin:6px 0 0;padding:0}
+.todo li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px dashed var(--line);font-size:15.5px}
+.todo li::before{content:"";width:16px;height:16px;border:2px solid var(--ink);margin-top:4px}
+.stop.ok .todo li::before{background:var(--ink)}
+.stop footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 18px;background:var(--bg)}
+.done{font:inherit;font-size:15px;min-height:44px;padding:8px 18px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;font-weight:700}
+.done:hover{background:var(--ink);color:var(--bg)}
+.done:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.stop.ok .done{background:var(--sig);color:#111}
+.next{font-size:14px;text-decoration:none}
+.next:hover{text-decoration:underline}
+
+/* 그림 */
+.pics{display:grid;gap:14px;align-content:start}
+.win{border:2px solid var(--ink);background:var(--card);font-size:14px}
+.win .wb{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--ink);padding:5px 10px;font-weight:500;font-size:13px}
+.win .wb i{width:10px;height:10px;border:1.5px solid var(--ink);display:inline-block}
+.win .wb span{margin-left:6px}
+.win .wc{padding:12px 14px}
+.term{background:#111;color:#e8e8e2;font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.6}
+.term .ok{color:#7ee2a0}.term .sig{color:#ff9a78}
+.btnrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.fake{border:1.5px solid var(--ink);padding:5px 14px;font-size:13px;background:var(--card)}
+.fake.hl{background:var(--sig);color:#111;font-weight:700;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,106,61,.6)}50%{box-shadow:0 0 0 7px rgba(255,106,61,0)}}
+/* 주소 해부 */
+.addr{border:2px solid var(--ink);background:var(--card);padding:18px 14px 14px}
+.addr .row{display:flex;justify-content:center;white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:clamp(15px,1.7vw,22px)}
+.addr .row span{padding:4px 3px!important}
+.addr .row span{padding:4px 6px;border-bottom:4px solid}
+.addr .a1{border-color:var(--muted)!important}.addr .a2{border-color:var(--sig)!important;background:var(--sigsoft)}.addr .a3{border-color:var(--ink)!important}
+.addr .lbl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;font-size:13px;text-align:center}
+.addr .lbl div{border-top:2px solid var(--line);padding-top:6px}
+.addr .lbl b{display:block}
+.slip{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.slip div{border:1.5px dashed var(--ink);padding:10px;background:var(--card);font-size:13px;transform:rotate(-1deg)}
+.slip div:nth-child(2){transform:rotate(1.2deg)}
+.slip b{font-family:"IBM Plex Mono",monospace;font-size:14px}
+/* 설정 화면 흉내 */
+.form .f{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;padding:5px 0;font-size:13.5px}
+.form .in{border:1.5px solid var(--ink);padding:3px 8px;background:var(--bg)}
+.check{border:2px solid var(--ink);background:var(--sigsoft);padding:10px 12px;font-size:13.5px}
+.check ol{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:4px}
+.check li{display:flex;gap:8px;align-items:center}
+.check li i{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--card)}
+.check li.y i{background:var(--ink);color:var(--bg)}
+/* 엑셀 */
+.sheet{border:2px solid var(--ink);background:var(--card);font-size:12.5px;overflow:hidden}
+.sheet .sc{overflow-x:auto}
+.sheet table{border-collapse:collapse;width:100%}
+.sheet td,.sheet th{border:1px solid var(--line);padding:3px 6px;text-align:left;white-space:nowrap}
+.sheet th{background:var(--bg);font-weight:500}
+.tabs{display:flex;border-top:2px solid var(--ink);overflow-x:auto;font-size:12px}
+.tabs span{flex:none;padding:4px 10px;border-right:1px solid var(--line)}
+.tabs span.on{background:var(--ink);color:var(--bg)}.tabs span.ai{background:#ddebf7;color:#111}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13px;text-align:center}
+.flow div{border:2px solid var(--ink);padding:8px 4px;background:var(--card);position:relative}
+.flow div.hl{background:var(--sig);color:#111;font-weight:700}
+/* 계정 종이 */
+.paper{border:1px solid var(--line);background:#fff;color:#111;padding:14px 16px;font-size:13px;box-shadow:4px 4px 0 var(--line)}
+.paper table{border-collapse:collapse;width:100%}
+.paper td,.paper th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}
+.paper .mono{font-size:12.5px}
+/* 교체 데모 */
+.demo{border:2px solid var(--ink);background:var(--card)}
+.demo .head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--ink);padding:7px 12px;flex-wrap:wrap;font-size:14px}
+.tt{display:grid;grid-template-columns:34px repeat(5,minmax(0,1fr));padding:10px;font-size:12.5px}
+.tt div{border:1px solid var(--line);min-height:42px;padding:3px 4px;line-height:1.2;position:relative;transition:background .35s}
+.tt .h{min-height:0;background:var(--bg);font-weight:500;text-align:center}
+.tt .p{display:grid;place-items:center;background:var(--bg);font-weight:500}
+.tt small{display:block;color:var(--muted);font-size:11.5px}
+.tt .src{outline:3px solid var(--sig);outline-offset:-3px;z-index:1}
+.tt .g{background:var(--green)}.tt .y{background:var(--yellow)}.tt .moved{background:var(--sigsoft)}
+.cursor{position:absolute;width:22px;height:22px;pointer-events:none;transition:left .7s ease,top .7s ease;z-index:3}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:0 12px 10px;font-size:12.5px}
+.legend span::before{content:"";display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+.legend .lg::before{background:var(--green)}.legend .ly::before{background:var(--yellow)}.legend .lp::before{background:var(--pink)}
+.demo .foot{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding:8px 12px}
+.btn{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.on{background:var(--sig);color:#111}
+/* 부록 */
+.apxsec{border-top:2px solid var(--ink);padding:30px 0 6px}
+.apxsec>.k{font-size:13px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:16px}
+.card{border:2px solid var(--ink);background:var(--card);padding:14px 16px}
+.card p{font-size:14.5px;margin:0}
+.tag{display:inline-block;font-size:12.5px;border:1px solid var(--ink);padding:0 8px;margin-bottom:6px}
+.net{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.3fr);gap:10px;align-items:center;margin-top:16px}
+.box{border:2px solid var(--ink);background:var(--card);padding:10px;text-align:center;font-size:13px}
+.box.server{background:var(--sigsoft)}
+.box .big{font-weight:700;font-size:16px}
+.wire{position:relative;width:60px;height:8px;background:var(--ink)}
+.wire::after{content:"";position:absolute;top:-4px;left:0;width:16px;height:16px;background:var(--sig);animation:packet 2.4s linear infinite}
+@keyframes packet{from{left:0}to{left:calc(100% - 16px)}}
+.pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;background:var(--card);font-size:15px;margin-top:14px}
+table.t th,table.t td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+table.t th{background:var(--bg)}
+table.t td:first-child{font-weight:500;width:30%}
+.end{border-top:2px solid var(--ink);margin-top:30px;padding-top:16px;font-size:14px;color:var(--muted)}
+
+/* 휴대폰·좁은 화면: 노선은 위에 붙는 가로 띠 */
+@media(max-width:900px){
+ .top .in{grid-template-columns:minmax(0,1fr)}
+ .page{grid-template-columns:minmax(0,1fr);gap:0}
+ .side{position:sticky;top:0;z-index:5;max-height:none;overflow:visible;background:var(--bg);border-bottom:2px solid var(--ink);padding:8px 0 6px;margin:0 calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}
+ .prog{margin-bottom:4px}.prog b{font-size:16px}
+ .bar{margin-bottom:6px;height:6px}
+ .line{display:flex;gap:6px;justify-content:space-between}
+ .line li{flex:none}
+ .line::before{display:none}
+ .line li a{display:block;padding:2px 0}
+ .line .d{width:34px;height:34px;border-width:3px;font-size:14px}
+ .line .t{display:none}
+ .line li.ok .d::after{font-size:15px}
+ .apx{display:none}
+ .stop .body{grid-template-columns:minmax(0,1fr)}
+ .net{grid-template-columns:minmax(0,1fr)}.wire{width:8px;height:40px;margin:0 auto}.wire::after{left:-4px;animation-name:packetv}
+}
+@keyframes packetv{from{top:0}to{top:calc(100% - 16px)}}
+@media(max-width:560px){.slip{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.facts div{border-right:0;border-bottom:1px solid var(--line)}.stop>header{grid-template-columns:auto minmax(0,1fr)}.stop>header .time{grid-column:2;justify-self:start}.num{width:46px;height:46px;font-size:22px}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* 교사용 덧붙임 */
+.back{display:inline-block;color:var(--muted);font-size:14px;text-decoration:none;margin-bottom:14px}
+.back:hover{color:var(--ink);text-decoration:underline}
+.who{display:inline-block;font-weight:700;font-size:13px;letter-spacing:.06em;background:var(--sig);color:#111;padding:2px 10px;margin-bottom:10px}
+.k{display:inline-block;background:var(--ink);color:var(--bg);font-weight:500;font-size:.9em;padding:0 8px;white-space:nowrap}
+/* 브라우저 */
+.brow .url{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--ink);padding:6px 10px;font-size:13px}
+.brow .url span{flex:1;border:1.5px solid var(--ink);padding:2px 10px;font-family:"IBM Plex Mono",monospace;background:var(--bg);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.login{max-width:300px;margin:14px auto;display:grid;gap:8px;font-size:13.5px}
+.login .logo{font-weight:700;font-size:20px;text-align:center}
+.login .in{border:1.5px solid var(--ink);padding:5px 10px;background:var(--bg)}
+.login .cb{display:flex;gap:8px;align-items:center}
+.login .cb i{width:16px;height:16px;border:2px solid var(--ink);display:grid;place-items:center;font-style:normal;font-size:12px;background:var(--sig);color:#111}
+.login .go{background:var(--ink);color:var(--bg);text-align:center;padding:6px;font-weight:700}
+/* 칸 색 */
+.mini{display:grid;grid-template-columns:30px repeat(5,minmax(0,1fr));gap:3px;padding:10px;font-size:12.5px}
+.mini div{border:1px solid var(--line);min-height:40px;padding:3px 4px;line-height:1.2;background:var(--card)}
+.mini .h{min-height:0;background:var(--bg);text-align:center;font-weight:500}
+.mini .p{display:grid;place-items:center;background:var(--bg);font-weight:500}
+.mini small{display:block;color:var(--muted);font-size:11px}
+.mini .pk{background:var(--pink)}.mini .bl{background:light-dark(#fdeceb,#3b2422)}.mini .tl{background:light-dark(#b5ebe4,#16504a)}
+.mini .rq b{display:block;font-size:10.5px;color:light-dark(#92400e,#ffd166)}
+.lg2{list-style:none;margin:0;padding:0 12px 12px;display:grid;gap:6px;font-size:13.5px}
+.lg2 li{display:flex;gap:8px;align-items:center}
+.lg2 .sw{width:30px;height:20px;border:1px solid var(--line);flex:none}
+/* 우클릭 메뉴 */
+.ctx{position:relative;height:285px}
+.ctx .cell{position:absolute;left:14px;top:16px;width:120px;height:52px;border:3px solid var(--sig);background:var(--card);padding:4px 6px;font-size:13px}
+.ctx .menu{position:absolute;left:70px;top:62px;border:2px solid var(--ink);background:var(--card);font-size:13.5px;box-shadow:4px 4px 0 var(--line);min-width:150px}
+.ctx .menu div{padding:5px 12px}
+.ctx .menu .on{background:var(--ink);color:var(--bg);font-weight:700}
+.ctx .dlg{position:absolute;right:10px;top:118px;width:min(250px,62%);border:2px solid var(--ink);background:var(--card);font-size:13px}
+.ctx .dlg .wb{border-bottom:2px solid var(--ink);padding:4px 8px;font-weight:700}
+.ctx .dlg .f{display:grid;grid-template-columns:3.5em minmax(0,1fr);gap:6px;padding:5px 8px;align-items:center}
+.ctx .dlg .in{border:1.5px solid var(--ink);padding:1px 6px;background:var(--bg)}
+.ctx .dlg .res{margin:4px 8px 8px;background:var(--green);padding:3px 8px;font-weight:700;text-align:center}
+.rule{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rule div{border:2px solid var(--ink);padding:10px 12px;background:var(--card);font-size:14px}
+.rule b{display:block;font-size:17px}
+/* 상태 */
+.states{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px;border:2px solid var(--ink);background:var(--card);padding:12px}
+.states i{font-style:normal;color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:2px 11px;font-weight:700;color:#111;white-space:nowrap;border:1.5px solid var(--ink)}
+.pill.w{background:#fff1ea}.pill.a{background:#d6ecfb}.pill.d{background:#bbf7d0}.pill.x{background:#e9e9e4}
+.news{border:2px solid var(--ink);background:var(--sigsoft);display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;font-size:13.5px;flex-wrap:wrap}
+.news .fake{background:var(--card)}
+/* 알림 상자 */
+.desk{position:relative;height:210px;border:2px solid var(--ink);background:light-dark(#dfe7ee,#22303a);overflow:hidden}
+.toast{position:absolute;right:12px;bottom:46px;width:min(250px,80%);border:2px solid var(--ink);background:var(--card);padding:10px 12px;font-size:13px;box-shadow:4px 4px 0 rgba(0,0,0,.15);animation:toast 4s ease-in-out infinite}
+.toast b{display:block}
+@keyframes toast{0%,10%{transform:translateY(130%);opacity:0}20%,85%{transform:none;opacity:1}100%{opacity:0}}
+.task{position:absolute;left:0;right:0;bottom:0;height:34px;background:#111;display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:0 12px;color:#ddd;font-size:12px}
+.task .ico{width:20px;height:20px;border-radius:5px;background:var(--sig);display:grid;place-items:center;color:#111;font-weight:700;font-size:12px}
+/* 휴대폰 */
+.phone{width:200px;margin:0 auto;border:3px solid var(--ink);border-radius:26px;background:var(--card);padding:16px 10px 18px;font-size:12px}
+.phone .top2{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:8px}
+.phone .top2 span{font-size:18px;color:var(--sig)}
+.phone .row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;border-top:1px solid var(--line);padding:5px 0}
+.phone .row b{color:var(--muted)}
+.dt{position:relative;border:2px solid var(--ink);background:light-dark(#dfe7ee,#22303a);height:150px}
+.dt .ic{position:absolute;left:18px;top:16px;width:84px;text-align:center;font-size:12.5px;line-height:1.3;padding:6px 2px;border:1.5px dashed var(--ink);background:rgba(255,255,255,.55);color:#111}
+.dt .ic i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 5px;background:var(--card);border:2px solid var(--ink);font-style:normal;font-size:20px;color:var(--ink)}
+.dt .tip{position:absolute;left:116px;top:40px;font-weight:700;font-size:14px;color:#111}
+.dt .tip::before{content:"← ";color:var(--sig)}
+.dt .ic2{left:auto;right:18px;opacity:.5}
+.sidebyside{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:center;margin-top:14px}
+@media(max-width:700px){.sidebyside,.rule{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="in">
+ <div>
+  <a class="back" href="/">← 바꿀랑으로</a><br>
+  <span class="who">교사용</span>
+  <h1>바꿀랑 처음 쓰기<br>선생님 수첩</h1>
+  <p class="lead">정거장을 하나씩 따라 하고 <b>끝냈어요</b>를 누르세요.</p>
+ </div>
+ <div class="facts">
+  <div><b>약 15분</b><span>로그인부터 PC 알림까지</span></div>
+  <div><b>아이콘 또는 주소</b><span>더블클릭하거나 주소 열기</span></div>
+  <div><b>교체는 PC</b><span>휴대폰은 보기만</span></div>
+ </div>
+</div></header>
+
+<div class="page">
+ <nav class="side" aria-label="정거장">
+  <div class="prog"><span id="pn">진행</span><b id="pc">0 / 7</b></div>
+  <div class="bar" aria-hidden="true"><i id="pb"></i></div>
+  <ol class="line" id="line"></ol>
+  <div class="apx"><b>찾아보기</b><a href="#phone">휴대폰 · 학교 밖 보기</a><a href="#event">행사 (권한 받은 선생님)</a><a href="#limit">안 되는 경우 · 문제 해결</a></div>
+ </nav>
+
+ <main>
+  <!-- 1 접속 -->
+  <article class="stop" id="s1" data-k="열기" data-s="아이콘 · 주소">
+   <header><div class="num">1</div><div><span class="kick">처음 한 번</span><h2>바꿀랑 열기와 로그인</h2></div><span class="time">2분</span></header>
+   <div class="body">
+    <div>
+     <p><b>방법 ① 아이콘(권장)</b> 관리자에게 받은 <b>바꿀랑 (교사)</b> 아이콘을 바탕화면에 두고 더블클릭합니다. 아이콘 모양은 PC마다 다를 수 있습니다.</p>
+     <p><b>방법 ② 주소</b> 크롬·엣지에서 관리자가 알려 준 주소(예: <code>http://192.168.1.16:3000</code>)를 열고 즐겨찾기에 넣습니다. 학교 PC가 두 대라면 <b>인터넷망</b> 쪽입니다.</p>
+     <ul class="todo">
+      <li><span>아이콘 더블클릭 또는 주소 열기</span></li>
+      <li><span>받은 아이디·임시 비밀번호로 로그인</span></li>
+      <li><span>교무실 공용 PC라면 <b>여럿이 함께 쓰는 PC입니다</b>에 체크</span></li>
+     </ul>
+     <div class="note">공용 PC로 체크하면 브라우저를 닫을 때 로그아웃됩니다.</div>
+    </div>
+    <div class="pics">
+     <div class="dt" role="img" aria-label="바탕화면의 바꿀랑 (교사) 아이콘을 더블클릭하는 그림"><div class="ic"><i>↻</i>바꿀랑 (교사)</div><span class="tip">더블클릭</span><div class="ic ic2"><i>▤</i>휴지통</div></div>
+     <div class="win brow"><div class="url"><i></i><span>http://192.168.1.16:3000</span>☆</div>
+      <div class="login"><div class="logo">바꿀랑</div><div class="in">아이디 · 김하늘</div><div class="in">비밀번호 · ●●●●●●●●</div><div class="cb"><i>✓</i>여럿이 함께 쓰는 PC입니다</div><div class="go">로그인</div></div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s2">다음: 비밀번호 바꾸기 →</a></footer>
+  </article>
+
+  <!-- 2 비밀번호 -->
+  <article class="stop" id="s2" data-k="비밀번호" data-s="내 것으로 바꾸기">
+   <header><div class="num">2</div><div><span class="kick">처음 한 번</span><h2>내 비밀번호로 바꾸기</h2></div><span class="time">1분</span></header>
+   <div class="body">
+    <div>
+     <p>처음 로그인하면 비밀번호를 바꾸는 화면이 먼저 나옵니다. 나중에 바꿀 때는 위쪽 내 이름(<b>내 계정</b>) › <b>비밀번호 바꾸기</b>입니다.</p>
+     <ul class="todo">
+      <li><span>8자 이상, 아이디와 다르게, 앞뒤 띄어쓰기 없이</span></li>
+      <li><span>새 비밀번호 두 번 입력하고 저장</span></li>
+     </ul>
+     <div class="note">비밀번호를 잊었으면 관리자에게 다시 정해 달라고 하세요.</div>
+    </div>
+    <div class="pics">
+     <div class="win form"><div class="wb"><i></i><i></i><span>내 계정 › 비밀번호 바꾸기</span></div><div class="wc">
+      <div class="f"><span>지금 비밀번호</span><span class="in">●●●●●●●●</span></div>
+      <div class="f"><span>새 비밀번호</span><span class="in">●●●●●●●●●●</span></div>
+      <div class="f"><span>한 번 더</span><span class="in">●●●●●●●●●●</span></div>
+      <div class="btnrow"><span class="fake hl">바꾸기</span></div>
+     </div></div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s3">다음: 시간표 보기 →</a></footer>
+  </article>
+
+  <!-- 3 시간표 -->
+  <article class="stop" id="s3" data-k="시간표" data-s="보기 · 칸 색">
+   <header><div class="num">3</div><div><span class="kick">매일</span><h2>시간표 보기와 칸 색</h2></div><span class="time">3분</span></header>
+   <div class="body">
+    <div>
+     <p><b>시간표</b>에 들어가면 내 한 주 시간표가 나옵니다. 위에서 <b>선생님 / 학급</b>을 바꾸거나 다른 선생님·반을 고릅니다.</p>
+     <ul class="todo">
+      <li><span>날짜를 골라 다음 주로 가 보기</span></li>
+      <li><span>선생님 칸에 이름 몇 글자를 적고 Enter → 그 선생님 시간표</span></li>
+      <li><span><b>바뀐 수업</b>: 하루치 바뀐 수업을 반별로(띄워 두면 5분마다 새로 고침)</span></li>
+      <li><span>PC에서 <b>인쇄</b>로 종이·PDF 뽑기</span></li>
+     </ul>
+     <div class="note">연한 붉은 칸에 마우스를 올리면 그 수업이 어디로 갔는지 나옵니다.</div>
+    </div>
+    <div class="pics">
+     <div class="win"><div class="wb"><i></i><i></i><span>시간표 · 김하늘 선생님</span></div>
+      <div class="mini">
+       <div class="h"></div><div class="h">월</div><div class="h">화</div><div class="h">수</div><div class="h">목</div><div class="h">금</div>
+       <div class="p">1</div><div>공통국어2<small>1-1</small></div><div></div><div class="bl"><small>목 3교시로</small></div><div></div><div>공통국어2<small>1-3</small></div>
+       <div class="p">2</div><div></div><div class="pk">공통국어2<small>1-2 · 출장</small></div><div>독서와 작문<small>2-4</small></div><div class="rq">공통국어2<small>1-1</small><b>신청 중</b></div><div></div>
+       <div class="p">3</div><div class="tl">체육대회<small>행사</small></div><div class="tl">체육대회</div><div></div><div>공통국어2<small>1-1</small></div><div>자율활동<small>1-1</small></div>
+      </div>
+      <ul class="lg2">
+       <li><span class="sw" style="background:var(--pink)"></span>진한 분홍: 대강이 필요한 수업</li>
+       <li><span class="sw" style="background:light-dark(#fdeceb,#3b2422)"></span>연한 붉은: 수업이 옮겨 간 원래 자리</li>
+       <li><span class="sw" style="background:light-dark(#b5ebe4,#16504a)"></span>청록: 행사</li>
+       <li><span class="sw" style="background:var(--card)"></span><b style="color:light-dark(#92400e,#ffd166)">신청 중</b>: 교체 신청이 걸린 수업</li>
+      </ul>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s4">다음: 교체 신청 →</a></footer>
+  </article>
+
+  <!-- 4 교체 -->
+  <article class="stop" id="s4" data-k="교체 신청" data-s="두 번 누르기">
+   <header><div class="num">4</div><div><span class="kick">필요할 때 · PC에서</span><h2>교체 신청은 두 번 누르고 복무 고르기</h2></div><span class="time">건마다 1분</span></header>
+   <div class="body">
+    <div>
+     <p>위쪽 <b>교체</b> 화면에서, 또는 시간표에서 <b>›</b> 표시가 있는 내 수업을 누르면 시작합니다.</p>
+     <ul class="todo">
+      <li><span><b>바꿀 수업</b> 누르기</span></li>
+      <li><span><b>옮길 칸</b> 누르기(초록·노랑)</span></li>
+      <li><span>아래 <b>바꾸는 내용</b> 확인, <b>복무</b> 하나 고르기(상관없으면 맨 아래 '없음 · 수업만 바꾸기')</span></li>
+      <li><span><span class="k">교체 신청</span> 누르기 → 관리자가 승인하면 시간표에 반영</span></li>
+     </ul>
+     <div class="note">잘못 눌렀으면 <b>하나 되돌리기</b>, <b>전체 취소</b>, 또는 Esc. 하루 수업이 너무 많아지면 <b>주의</b>로 알려 주지만 신청은 됩니다.</div>
+    </div>
+    <div class="pics">
+     <div class="demo" id="demo">
+      <div class="head"><b id="cap">1. 바꿀 수업을 누릅니다</b><span class="sub">움직이는 예시 · 김하늘 선생님</span></div>
+      <div style="position:relative"><div class="tt" id="tt"></div><svg class="cursor" id="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l17 9-7.5 2L9 21z" fill="#111" stroke="#fff" stroke-width="1.5"/></svg></div>
+      <div class="legend"><span class="lg">초록: 1:1 맞바꾸기</span><span class="ly">노랑: 세 명 이상 함께</span><span>회색: 안 되는 칸(이유가 나옴)</span></div>
+      <div class="foot"><button class="btn" id="again" type="button">처음부터</button><button class="btn on" id="confirm" type="button" disabled>교체 신청</button></div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s5">다음: 대강 · 자습 →</a></footer>
+  </article>
+
+  <!-- 5 대강 -->
+  <article class="stop" id="s5" data-k="대강 · 자습" data-s="오른쪽 클릭">
+   <header><div class="num">5</div><div><span class="kick">필요할 때 · PC에서</span><h2>대강 · 자습은 오른쪽 클릭</h2></div><span class="time">건마다 1분</span></header>
+   <div class="body">
+    <div>
+     <p>시간을 옮기지 않고 그 시간에 다른 선생님이 들어가게 할 때입니다.</p>
+     <ul class="todo">
+      <li><span>교체 화면에서 수업 칸 <b>오른쪽 클릭</b> → <b>과목/교사 수정</b></span></li>
+      <li><span>과목과 들어갈 선생님을 하나씩 고르기</span></li>
+      <li><span>복무 고르고 <span class="k">교체 신청</span></span></li>
+     </ul>
+     <div class="note">신청에는 <b>내 수업이 하나 이상</b> 들어 있어야 합니다.</div>
+    </div>
+    <div class="pics">
+     <div class="win"><div class="wb"><i></i><i></i><span>교체 화면</span></div>
+      <div class="ctx" role="img" aria-label="수업 칸을 오른쪽 클릭해 과목/교사 수정을 고르는 그림">
+       <div class="cell">공통국어2<br><small class="sub">1-2 · 화 2교시</small></div>
+       <div class="menu"><div class="on">과목/교사 수정</div><div>교체 취소</div></div>
+       <div class="dlg"><div class="wb">과목/교사 수정</div><div class="f"><span>과목</span><span class="in">공통국어2</span></div><div class="f"><span>선생님</span><span class="in">정민지</span></div><div class="res">국어끼리 → 대강</div></div>
+      </div>
+     </div>
+     <div class="rule"><div><b>대강</b>과목의 교과와 선생님의 교과가 같을 때(사회 쪽끼리, 과학 쪽끼리도 같음)</div><div><b>자습</b>교과가 다르거나, 과목에서 '자습'을 고를 때. 시간표에 '자습'으로 나옴</div></div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s6">다음: 신청 내역 →</a></footer>
+  </article>
+
+  <!-- 6 신청 내역 -->
+  <article class="stop" id="s6" data-k="신청 내역" data-s="결과 · 새 소식">
+   <header><div class="num">6</div><div><span class="kick">신청한 뒤</span><h2>신청 내역과 새 소식</h2></div><span class="time">1분</span></header>
+   <div class="body">
+    <div>
+     <p>위쪽 <b>신청 내역</b>에서 내 신청이 어디까지 왔는지 봅니다.</p>
+     <ul class="todo">
+      <li><span>상태 보기: 기다리는 중 → 승인됨 → 반영됨, 또는 안 됨</span></li>
+      <li><span>반영되기 전이면 <b>신청 취소</b> 가능(PC에서)</span></li>
+      <li><span>시간표 위 <b>새 소식</b> 띠를 읽고 <b>확인했어요</b></span></li>
+     </ul>
+     <div class="note">처리되기 전에 수업 시간이 지나면 신청은 저절로 <b>무효</b>가 됩니다.</div>
+    </div>
+    <div class="pics">
+     <div class="states"><span class="pill w">기다리는 중</span><i>→</i><span class="pill a">승인됨</span><i>→</i><span class="pill d">반영됨</span><i>또는</i><span class="pill x">안 됨</span></div>
+     <div class="news"><span><b>새 소식</b> · 이도윤 선생님이 내 수업(수 2교시 1-1)이 든 교체를 신청했습니다</span><span class="fake">확인했어요</span></div>
+     <div class="win"><div class="wb"><i></i><i></i><span>신청 내역</span></div><div class="wc" style="font-size:13.5px;display:grid;gap:8px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>월 1교시 1-1 ↔ 수 2교시</span><span class="pill w">기다리는 중</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>화 2교시 1-2 대강(정민지)</span><span class="pill d">반영됨</span></div>
+     </div></div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#s7">다음: PC 알림 →</a></footer>
+  </article>
+
+  <!-- 7 알림 -->
+  <article class="stop" id="s7" data-k="PC 알림" data-s="브라우저 닫아도">
+   <header><div class="num">7</div><div><span class="kick">처음 한 번</span><h2>PC 알림 받기</h2></div><span class="time">3분</span></header>
+   <div class="body">
+    <div>
+     <p>신청이 승인되거나 내 수업이 바뀌면, 브라우저를 닫아 두어도 화면 오른쪽 아래에 알림 상자가 뜹니다(누를 때까지 남음).</p>
+     <ul class="todo">
+      <li><span>위쪽 내 이름(<b>내 계정</b>) › <b>PC 알림 받기</b>에서 내려받기</span></li>
+      <li><span>압축을 풀고 <b>install.cmd</b> 더블클릭. 'Windows의 PC 보호' 창이 뜨면 추가 정보 › 실행</span></li>
+      <li><span>시계 옆에 코랄색 바꿀랑 아이콘이 생기면 끝(다음부터 PC를 켜면 저절로)</span></li>
+     </ul>
+     <div class="note">내려받은 파일에는 <b>내 계정 전용</b> 연결 코드가 들어 있으니 다른 사람에게 주지 마세요. 비밀번호를 바꾸면 연결이 끊기니 다시 내려받아 설치합니다.</div>
+    </div>
+    <div class="pics">
+     <div class="desk" role="img" aria-label="작업 표시줄 위로 바꿀랑 알림 상자가 뜨는 그림">
+      <div class="toast"><b>바꿀랑 · 교체 승인</b>월 1교시 1-1 ↔ 수 2교시 신청이 승인되어 시간표에 반영되었습니다.</div>
+      <div class="task"><span class="ico">↻</span><span>오후 2:10</span></div>
+     </div>
+    </div>
+   </div>
+   <footer><button class="done" type="button">끝냈어요</button><a class="next" href="#phone">부록: 휴대폰 · 학교 밖 보기 →</a></footer>
+  </article>
+
+  <!-- 부록 -->
+  <section class="apxsec" id="phone">
+   <span class="k2 sub">부록 1</span><h2>휴대폰 · 학교 밖 보기</h2>
+   <div class="sidebyside">
+    <div>
+     <p><b>휴대폰은 보기만 합니다.</b> 교체 신청·취소는 PC에서 합니다.</p>
+     <p><b>학교 밖 보기</b>가 켜져 있으면, 관리자가 알려 준 주소로 학교 밖에서도 로그인 없이 시간표를 봅니다.</p>
+     <ul class="todo">
+      <li><span>내 시간표를 열고 <b>☆</b>를 누르면 다음부터 바로 내 시간표가 열립니다</span></li>
+      <li><span>선생님은 실명 대신 <b>공개 이름</b>(예: 국어1)으로 보입니다. 내 계정에서 바꿀 수 있습니다(실명은 안 됨)</span></li>
+     </ul>
+    </div>
+    <div class="phone" role="img" aria-label="휴대폰으로 학교 밖 보기를 연 그림">
+     <div class="top2">국어1 · 목요일<span>★</span></div>
+     <div class="row"><b>1</b><span>공통국어2 · 1-3</span></div>
+     <div class="row"><b>2</b><span>공통국어2 · 1-1</span></div>
+     <div class="row"><b>3</b><span>—</span></div>
+     <div class="row"><b>4</b><span>독서와 작문 · 2-4</span></div>
+     <div class="row"><b>5</b><span>공통국어2 · 1-2</span></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="apxsec" id="event">
+   <span class="sub">부록 2</span><h2>행사 (권한 받은 선생님)</h2>
+   <div class="cards">
+    <div class="card"><span class="tag">행사 메뉴</span><h3>등록 · 고치기 · 취소</h3><p>관리자에게 권한을 받으면 위쪽에 <b>행사</b> 메뉴가 생깁니다.</p></div>
+    <div class="card"><span class="tag">제한</span><h3>오늘 이후, 14일까지</h3><p>지난 날짜나 더 긴 행사, 이미 승인된 신청이 걸린 행사는 관리자에게 부탁합니다.</p></div>
+   </div>
+  </section>
+
+  <section class="apxsec" id="limit">
+   <span class="sub">부록 3</span><h2>안 되는 경우 · 문제 해결</h2>
+   <div class="scroll"><table class="t">
+    <tr><th>상황</th><th>이렇게 됩니다</th></tr>
+    <tr><td>어제까지의 수업</td><td>바꿀 수 없습니다. 오늘 수업은 이미 시작했어도 오늘이 끝날 때까지 됩니다</td></tr>
+    <tr><td>세트수업</td><td>시간을 옮길 수 없고 대강·자습만 됩니다</td></tr>
+    <tr><td>신청 중인 수업</td><td>다른 교체에 다시 쓸 수 없습니다. 먼저 신청을 취소하거나 결과를 기다립니다</td></tr>
+    <tr><td>교체 불가 시간</td><td>관리자가 정한 시간(겸임 등)으로 옮기면 <b>경고</b>가 나오고, 신청에 '주의'로 붙어 관리자가 보고 정합니다</td></tr>
+    <tr><td>내 수업이 없는 신청</td><td>신청에는 내 수업이 하나 이상 들어 있어야 합니다</td></tr>
+    <tr><td>주소가 안 열림</td><td>교무실 PC가 꺼져 있거나, 업무망 쪽 브라우저일 수 있습니다. 관리자에게 알려 주세요</td></tr>
+    <tr><td>아이콘이 안 열림</td><td>교무실 PC 주소가 바뀌었을 수 있습니다. 관리자에게 새 아이콘을 받으세요</td></tr>
+    <tr><td>계정이 잠김</td><td>한 PC에서 5번 틀리면 그 PC만 10분 잠깁니다. 늘 쓰던 PC는 남이 틀려도 잠기지 않습니다. 관리자가 풀어 줄 수 있습니다</td></tr>
+    <tr><td>PC 알림이 설치 안 됨</td><td>학교 보안 프로그램이 막을 수 있습니다. 정보부에 문의하세요</td></tr>
+   </table></div>
+   <p class="end">화면 그림은 이해를 돕기 위한 예시이고, 이름은 지어낸 것입니다. 바꿀랑 · 교사용 설명서 · <a href="https://forms.gle/wweJmB8y38NeY2dt6" target="_blank" rel="noopener">의견 보내기 ↗</a></p>
+  </section>
+ </main>
+</div>
+
+<script>
+{
+const stops=[...document.querySelectorAll(".stop")];
+const L=document.getElementById("line");
+L.innerHTML=stops.map((s,i)=>`<li><a href="#${s.id}"><div class="d"><span>${i+1}</span></div><div class="t">${s.dataset.k}<small>${s.dataset.s}</small></div></a></li>`).join("");
+const lis=[...L.children];
+const KEY="baggulrang-teacher-guide-done";
+let done=new Set();try{done=new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch{}
+const paint=()=>{stops.forEach((s,i)=>{const ok=done.has(s.id);s.classList.toggle("ok",ok);lis[i].classList.toggle("ok",ok);const b=s.querySelector(".done");b.textContent=ok?"끝냈어요 ✓":"끝냈어요";b.setAttribute("aria-pressed",ok)});
+ document.getElementById("pc").textContent=`${done.size} / ${stops.length}`;document.getElementById("pb").style.width=(done.size/stops.length*100)+"%";
+ try{localStorage.setItem(KEY,JSON.stringify([...done]))}catch{}};
+stops.forEach(s=>s.querySelector(".done").addEventListener("click",()=>{done.has(s.id)?done.delete(s.id):done.add(s.id);paint()}));
+paint();
+const apx=[...document.querySelectorAll(".apx a")];
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(!e.isIntersecting)return;const id=e.target.id;
+ lis.forEach((li,i)=>li.classList.toggle("now",stops[i].id===id));apx.forEach(a=>a.classList.toggle("now",a.getAttribute("href")==="#"+id));
+ const i=stops.findIndex(s=>s.id===id);document.getElementById("pn").textContent=i<0?"찾아보기":`지금 ${i+1}. ${stops[i].dataset.k}`})},{rootMargin:"-35% 0px -60% 0px"});
+[...stops,...document.querySelectorAll(".apxsec")].forEach(s=>io.observe(s));
+
+/* 교체 신청 예시 */
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const days=["월","화","수","목","금"],P=5;
+const base={"0-0":["공통국어2","1-1"],"1-1":["공통국어2","1-3"],"2-0":["공통국어2","1-2"],"3-2":["공통국어2","1-1"],"0-3":["공통국어2","1-2"],"4-1":["공통국어2","1-3"],"2-3":["독서와 작문","2-4"],"1-4":["공통국어2","1-1"],"4-4":["자율활동","1-1"]};
+const greens=["2-1","3-3","4-2"],yellows=["1-2","0-4"];
+const TT=document.getElementById("tt"),C=document.getElementById("cur"),cap=document.getElementById("cap"),btn=document.getElementById("confirm");
+const cid=(d,p)=>`c${d}-${p}`;
+const draw=c=>{let h=`<div class="h"></div>`+days.map(d=>`<div class="h">${d}</div>`).join("");for(let p=0;p<P;p++){h+=`<div class="p">${p+1}</div>`;for(let d=0;d<5;d++){const v=c[`${d}-${p}`];h+=`<div id="${cid(d,p)}">${v?`${v[0]}<small>${v[1]}</small>`:""}</div>`}}TT.innerHTML=h};
+const el=k=>document.getElementById(cid(...k.split("-").map(Number)));
+const point=k=>{const c=el(k),box=TT.parentElement.getBoundingClientRect(),r=c.getBoundingClientRect();C.style.left=(r.left-box.left+r.width*.55)+"px";C.style.top=(r.top-box.top+r.height*.45)+"px"};
+let run=0;const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+const play=async()=>{const my=++run,ok=()=>my===run;const cells=JSON.parse(JSON.stringify(base));draw(cells);btn.disabled=true;btn.textContent="교체 신청";
+ C.style.left="12px";C.style.top="12px";cap.textContent="1. 바꿀 수업을 누릅니다";await wait(700);if(!ok())return;point("0-0");await wait(900);if(!ok())return;
+ el("0-0").classList.add("src");cap.textContent="2. 옮길 수 있는 칸이 색으로";greens.forEach(k=>{el(k).classList.add("g");if(!cells[k])el(k).innerHTML="<small>비어 있음</small>"});yellows.forEach(k=>el(k).classList.add("y"));
+ await wait(1500);if(!ok())return;point("2-1");await wait(1000);if(!ok())return;
+ cap.textContent="3. 칸을 누르고 복무 고르기";el("2-1").style.outline="3px solid #111";await wait(1100);if(!ok())return;
+ const b=btn.getBoundingClientRect(),box=TT.parentElement.getBoundingClientRect();C.style.left=(b.left-box.left+b.width*.5)+"px";C.style.top=(b.top-box.top+b.height*.4)+"px";btn.disabled=false;await wait(1100);if(!ok())return;
+ el("0-0").innerHTML+='<small style="color:#92400e;font-weight:700">신청 중</small>';
+ btn.textContent="신청함";btn.disabled=true;cap.textContent="4. 관리자가 승인하면 시간표에 반영"};
+document.getElementById("again").addEventListener("click",play);
+const io2=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){play();io2.disconnect()}},{threshold:.4});
+draw(base);io2.observe(document.getElementById("demo"));
+}
+</script>
+</body>
+</html>
