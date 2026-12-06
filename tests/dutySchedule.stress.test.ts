@@ -94,6 +94,7 @@ beforeAll(async () => {
     views: await import("@/lib/server/views"),
     data: await import("@/lib/server/data"),
     rec: await import("@/lib/timetable/recommend"),
+    board: await import("@/lib/timetable/board"),
     eff: await import("@/lib/timetable/effective"),
     dates: await import("@/lib/timetable/dates"),
     blocks: await import("@/lib/server/teacherBlocks"),
@@ -199,20 +200,47 @@ async function candidates(target: { lessonId: number; origDate: string }) {
   return M.rec.recommend(ctx, target, { includeNextWeek: true, limit: 30 }) as any[];
 }
 
-/** 대강이 필요한 수업 하나에 대강·자습·교체를 넣는다(관리자 확정) */
+/**
+ * 화면과 같은 길: 대강 넣기 창(수업 편집)에서 그 시간 빈 선생님(재직 중, 수업·복무 없음)을 골라 대강·자습을 넣는다.
+ * SwapBoard 의 coverChange·freeTeachers 와 같은 함수를 쓴다(이미 옮겨진 수업은 옮긴 시간을 그대로 둔다).
+ */
+function boardCovers(d: any, o: any): { kind: "substitute" | "self_study"; tid: number | null; ops: any[] }[] {
+  const active = d.m.teachers.filter((t: any) => t.active).map((t: any) => t.id);
+  const free: number[] = M.board.freeTeachers(d.occs, { absences: d.absences } as any, active, o.date, o.period);
+  const out: { kind: "substitute" | "self_study"; tid: number | null; ops: any[] }[] = [];
+  for (const tid of free) out.push({ kind: "substitute", tid, ops: [M.board.coverChange(o, {}, "substitute", tid).op] });
+  out.push({ kind: "self_study", tid: free[0] ?? null, ops: [M.board.coverChange(o, {}, "self_study", free[0] ?? null).op] });
+  return out;
+}
+
+/** 대강이 필요한 수업 하나에 대강·자습을 넣는다(관리자 확정, 화면의 '대강 넣기'와 같은 길) */
 async function opCoverVacancy(r: R) {
   const d = await M.views.loadDays(DATES);
   if (!d.vacancies.length) return;
   const v = r.pick(d.vacancies) as any;
-  const cs = await candidates({ lessonId: v.lessonId, origDate: v.origDate });
-  if (!cs.length) {
-    note("대강이 필요한 수업에 추천 후보가 하나도 없음(자습 감독할 선생님도 없음)");
+  const changed = !!v.overrideId;
+  const cs = boardCovers(d, v);
+  // 빈 선생님이 있으면 대강을 더 자주 고른다
+  const c = cs.length > 1 && r.chance(0.8) ? r.pick(cs.slice(0, -1)) : cs.at(-1)!;
+  if (cs.length === 1) note(`그 시간 빈 선생님이 없어 자습(감독 없음)만 가능${changed ? " · 이미 바뀐 수업" : ""}`);
+  const res = await M.changes.commitChange({ ops: c.ops, kind: c.kind, user: ADMIN, notify: false });
+  count(`대강 넣기(${c.kind === "substitute" ? "대강" : "자습"}${changed ? " · 이미 바뀐 수업" : ""})`, res.ok, res.ok ? undefined : res.errors?.join(" "));
+  if (!res.ok) {
+    problems.push({ round: cur.round, step: cur.step, op: "대강 넣기", detail: `${changed ? "이미 바뀐 수업 " : ""}${v.date} ${v.period}교시 → ${c.kind} ${JSON.stringify(c.ops)} → ${res.errors.join(" ")}` });
     return;
   }
-  const c = r.pick(cs);
-  const res = await M.changes.commitChange({ ops: c.ops, kind: c.kind, user: ADMIN, notify: false });
-  count(`대강 처리(${c.kind})`, res.ok, res.ok ? undefined : res.errors?.join(" "));
-  if (!res.ok) problems.push({ round: cur.round, step: cur.step, op: "대강 처리", detail: `추천 후보가 확정에서 거절됨: ${c.kind} ${JSON.stringify(c.ops)} → ${res.errors.join(" ")}` });
+  // 넣은 뒤: 같은 시간에 그대로 있고(옮긴 시간 유지), 고른 선생님이 맡고, 더는 결원이 아니어야 한다
+  const after = await M.views.loadDays(DATES);
+  const now = after.occs.find((o: any) => o.key === v.key);
+  const bad: string[] = [];
+  if (!now) bad.push("수업이 사라짐");
+  else {
+    if (now.date !== v.date || now.period !== v.period) bad.push(`시간이 바뀜(${v.date} ${v.period} → ${now.date} ${now.period})`);
+    if (c.kind === "substitute" && now.teacherId !== c.tid) bad.push(`맡은 선생님이 다름(${now.teacherId}, 고른 ${c.tid})`);
+    if (c.kind === "self_study" && now.status !== "self_study") bad.push("자습으로 안 바뀜");
+    if (after.vacantKeys.has(v.key)) bad.push("아직 결원");
+  }
+  if (bad.length) problems.push({ round: cur.round, step: cur.step, op: "대강 넣기 뒤", detail: `${changed ? "이미 바뀐 수업 " : ""}${v.key}: ${bad.join(", ")}` });
 }
 
 /** 병가 전화를 받고 바로 대강을 넣는 경우: 수업 하나를 골라 복무와 함께 확정 */
