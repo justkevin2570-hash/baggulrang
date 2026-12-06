@@ -8,7 +8,7 @@ import { subjectHint } from "@/lib/import/subjectNames";
 
 const DAYS = ["월", "화", "수", "목", "금"];
 
-export default function ImportForm({ today, defaultAll }: { today: string; defaultAll: boolean }) {
+export default function ImportForm({ today, defaultAll, defaultFrom }: { today: string; defaultAll: boolean; defaultFrom: string }) {
   const [state, action] = useActionState<PreviewState, FormData>(safeStateAction(previewImport), {});
 
   return (
@@ -22,12 +22,12 @@ export default function ImportForm({ today, defaultAll }: { today: string; defau
       </form>
 
       {state.error && <div className="card border-red-300 bg-red-50 text-sm whitespace-pre-line text-red-800">{state.error}</div>}
-      {state.lessons && <Preview state={state} today={today} defaultAll={defaultAll} />}
+      {state.lessons && <Preview state={state} today={today} defaultAll={defaultAll} defaultFrom={defaultFrom} />}
     </div>
   );
 }
 
-function Preview({ state, today, defaultAll }: { state: PreviewState; today: string; defaultAll: boolean }) {
+function Preview({ state, today, defaultAll, defaultFrom }: { state: PreviewState; today: string; defaultAll: boolean; defaultFrom: string }) {
   const c = state.counts!;
   const blocked = state.errors!.length > 0;
   const list = state.format === "list";
@@ -150,10 +150,10 @@ function Preview({ state, today, defaultAll }: { state: PreviewState; today: str
             <legend className="font-semibold">언제부터 바꿀까요?</legend>
             <label className="flex flex-wrap items-center gap-2">
               <input type="radio" name="mode" value="from" defaultChecked={!defaultAll} />
-              <input type="date" name="from" defaultValue={today} min={today} className="input min-h-8 py-1" />
+              <input type="date" name="from" defaultValue={defaultFrom} min={today} className="input min-h-8 py-1" />
               <span>부터 바꾸기 — 그 전 시간표와 교체 기록은 그대로 남습니다(학기 중에 시간표가 바뀔 때).</span>
             </label>
-            <p className="pl-6 text-xs text-muted">새 학기 시간표면 새 학기 첫날을 고르세요. 지금 학기 끝 뒤 날짜면 학기 시작도 그 날로 바뀌고, 지난 학기 시간표는 그대로 볼 수 있습니다.</p>
+            <p className="pl-6 text-xs text-muted">새 학기 시간표면 <b>새 학기 첫날</b>을 고르세요(새 학기가 시작되기 전에 해야 합니다). 지금 학기 끝 뒤 날짜면 학기 시작도 그 날로 바뀌니, 반영한 뒤 관리 › 학교 설정에서 학기 끝을 적고, 방학은 행사에 &lsquo;수업 하지 않음&rsquo;으로 넣으세요. 지난 학기 시간표와 기록은 그대로 남습니다.</p>
             <label className="flex items-center gap-2">
               <input type="radio" name="mode" value="all" defaultChecked={defaultAll} />
               <span>처음부터 통째로 바꾸기 — 지난 주 시간표도 새 내용으로 보입니다(학기 시작 전 준비, 잘못 올린 것 고치기). 교체 기록이 있는 수업은 남깁니다.</span>

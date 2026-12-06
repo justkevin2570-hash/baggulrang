@@ -5,6 +5,7 @@ import { todayKST } from "@/lib/timetable/dates";
 import AdminHead, { Notice } from "@/components/AdminHead";
 import ImportForm from "./ImportForm";
 import { readFlash } from "@/lib/server/flash";
+import { db, schema } from "@/db";
 
 export const metadata = { title: "시간표 양식 가져오기" };
 
@@ -15,8 +16,16 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const fl = readFlash(sp);
   const m = await getMaster();
   const today = todayKST();
-  // 수업이 아직 없거나 학기 시작 전이면 '처음부터 통째로'가 기본
-  const defaultAll = m.currentLessons.length === 0 || !m.settings.termStart || m.settings.termStart >= today;
+  // 이미 쓴 기록(교체·복무)이 있으면 '날짜부터 바꾸기'가 기본이다. 학기 날짜를 먼저 새 학기로 바꿔 두었어도
+  // 지난 학기 시간표와 기록을 덮지 않게(처음 준비할 때 고쳐 올리는 경우만 '처음부터 통째로')
+  const [ovs, abs] = await Promise.all([
+    db.select({ id: schema.lessonOverrides.id }).from(schema.lessonOverrides).limit(1),
+    db.select({ id: schema.absences.id }).from(schema.absences).limit(1),
+  ]);
+  const hasRecords = ovs.length > 0 || abs.length > 0;
+  const defaultAll = m.currentLessons.length === 0 || (!hasRecords && (!m.settings.termStart || m.settings.termStart >= today));
+  // 새 학기 날짜를 미리 적어 두었으면 그 첫날을 채워 둔다
+  const defaultFrom = m.settings.termStart && m.settings.termStart > today ? m.settings.termStart : today;
   return (
     <div className="space-y-4">
       <AdminHead title="시간표 양식 가져오기" />
@@ -69,7 +78,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       <p className="text-sm text-slate-600">
         어느 양식이든 파일에 있는 반의 기본 시간표만 바꿉니다. 시간·과목·교사가 같은 수업은 그대로 두어 걸린 교체가 유지됩니다. 없어지는 수업은 지우지 않고 끝낸 것으로 두어, 지난 시간표와 교체 기록이 남습니다.
       </p>
-      <ImportForm today={today} defaultAll={defaultAll} />
+      <ImportForm today={today} defaultAll={defaultAll} defaultFrom={defaultFrom} />
     </div>
   );
 }
