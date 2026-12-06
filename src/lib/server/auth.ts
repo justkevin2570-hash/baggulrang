@@ -112,6 +112,17 @@ async function rememberDevice(user: { id: number; passwordHash: string }) {
   });
 }
 
+/**
+ * 이 브라우저로 마지막에 로그인한(공용 PC 체크 없이) 사람이 관리자인가. 로그인 화면의 설명서 안내에만 쓴다.
+ * 기기 표식(tt_dev)의 서명을 확인하므로 손으로 고친 쿠키로는 바뀌지 않는다.
+ */
+export async function rememberedAdmin(): Promise<boolean> {
+  const uid = Number(((await cookies()).get(DEVICE_COOKIE)?.value ?? "").split(".")[0]);
+  if (!Number.isInteger(uid) || uid <= 0) return false;
+  const [user] = await db.select({ id: schema.users.id, passwordHash: schema.users.passwordHash, role: schema.users.role }).from(schema.users).where(eq(schema.users.id, uid));
+  return !!user && user.role === "admin" && (await knownDevice(user)) !== null;
+}
+
 /** 없는 아이디도 같은 시간만큼 걸리게 견줄 가짜 해시(응답 시간으로 아이디가 있는지 알 수 없게) */
 const DUMMY_HASH = bcrypt.hashSync("-", 10);
 

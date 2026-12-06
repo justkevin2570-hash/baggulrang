@@ -5,23 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>바꿀랑 교사 설명서</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 
 /* IDEA 따라 하며 체크하는 설치 수첩: 왼쪽 세로 노선(지금 읽는 곳·끝낸 곳), 오른쪽 정거장 한 장씩
    COLOUR 종이 #f2f2ee, 먹 #111, 신호 주황 #ff6a3d, 교체 칸 초록·노랑(앱과 같은 뜻)
-   TYPE IBM Plex Sans KR 700/400, 명령·주소만 Mono */
+   TYPE IBM Plex Sans KR(fonts/ 에 줄여 넣은 Guide Sans) 700/400, 명령·주소만 Mono */
 :root{color-scheme:light dark;--bg:light-dark(#f2f2ee,#161614);--card:light-dark(#fff,#1f1f1c);--ink:light-dark(#111,#ececE6);--muted:light-dark(#55554f,#a8a8a0);--line:light-dark(#d4d4cc,#3a3a35);--sig:#ff6a3d;--sigsoft:light-dark(#fff4ef,#3a2118);--green:light-dark(#bbf7d0,#1f5135);--yellow:light-dark(#fef08a,#5a4d12);--pink:light-dark(#ffd6e0,#5a2232)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:20px}
-body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.65 "Guide Sans","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 h1{font-size:clamp(30px,4.2vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
 h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h3{font-size:18px;margin:0 0 6px}
 p{margin:0 0 12px;max-width:66ch}
-code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+code,.mono{font-family:"Guide Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
 code{background:var(--card);border:1px solid var(--line);padding:1px 5px}
 .sub{font-size:13px;color:var(--muted);line-height:1.4}
 .note{border-left:4px solid var(--sig);background:var(--sigsoft);padding:10px 14px;margin:12px 0;font-size:15px;max-width:66ch}
@@ -88,7 +87,7 @@ main{padding:28px 0 60px}
 .win .wb i{width:10px;height:10px;border:1.5px solid var(--ink);display:inline-block}
 .win .wb span{margin-left:6px}
 .win .wc{padding:12px 14px}
-.term{background:#111;color:#e8e8e2;font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.6}
+.term{background:#111;color:#e8e8e2;font-family:"Guide Mono",monospace;font-size:13px;line-height:1.6}
 .term .ok{color:#7ee2a0}.term .sig{color:#ff9a78}
 .btnrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fake{border:1.5px solid var(--ink);padding:5px 14px;font-size:13px;background:var(--card)}
@@ -96,7 +95,7 @@ main{padding:28px 0 60px}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,106,61,.6)}50%{box-shadow:0 0 0 7px rgba(255,106,61,0)}}
 /* 주소 해부 */
 .addr{border:2px solid var(--ink);background:var(--card);padding:18px 14px 14px}
-.addr .row{display:flex;justify-content:center;white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:clamp(15px,1.7vw,22px)}
+.addr .row{display:flex;justify-content:center;white-space:nowrap;font-family:"Guide Mono",monospace;font-size:clamp(15px,1.7vw,22px)}
 .addr .row span{padding:4px 3px!important}
 .addr .row span{padding:4px 6px;border-bottom:4px solid}
 .addr .a1{border-color:var(--muted)!important}.addr .a2{border-color:var(--sig)!important;background:var(--sigsoft)}.addr .a3{border-color:var(--ink)!important}
@@ -106,7 +105,7 @@ main{padding:28px 0 60px}
 .slip{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
 .slip div{border:1.5px dashed var(--ink);padding:10px;background:var(--card);font-size:13px;transform:rotate(-1deg)}
 .slip div:nth-child(2){transform:rotate(1.2deg)}
-.slip b{font-family:"IBM Plex Mono",monospace;font-size:14px}
+.slip b{font-family:"Guide Mono",monospace;font-size:14px}
 /* 설정 화면 흉내 */
 .form .f{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;padding:5px 0;font-size:13.5px}
 .form .in{border:1.5px solid var(--ink);padding:3px 8px;background:var(--bg)}
@@ -200,7 +199,7 @@ table.t td:first-child{font-weight:500;width:30%}
 .k{display:inline-block;background:var(--ink);color:var(--bg);font-weight:500;font-size:.9em;padding:0 8px;white-space:nowrap}
 /* 브라우저 */
 .brow .url{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--ink);padding:6px 10px;font-size:13px}
-.brow .url span{flex:1;border:1.5px solid var(--ink);padding:2px 10px;font-family:"IBM Plex Mono",monospace;background:var(--bg);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.brow .url span{flex:1;border:1.5px solid var(--ink);padding:2px 10px;font-family:"Guide Mono",monospace;background:var(--bg);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .login{max-width:300px;margin:14px auto;display:grid;gap:8px;font-size:13.5px}
 .login .logo{font-weight:700;font-size:20px;text-align:center}
 .login .in{border:1.5px solid var(--ink);padding:5px 10px;background:var(--bg)}

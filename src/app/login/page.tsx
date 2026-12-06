@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { IconArrowRight, IconNotebook } from "@tabler/icons-react";
-import { getUser } from "@/lib/server/auth";
+import { getUser, rememberedAdmin } from "@/lib/server/auth";
 import { getMaster } from "@/lib/server/data";
 import { isLocalHost } from "@/lib/httpsOnly";
 import LoginForm from "./LoginForm";
@@ -13,9 +13,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await getUser()) redirect("/");
   const m = await getMaster();
   // 바탕화면 '바꿀랑 (관리자)' 는 localhost, '바꿀랑 (교사)'·선생님 PC 는 교무실 PC 주소로 연다.
-  // 어느 쪽으로 열었는지에 따라 설명서 안내만 바꾼다(로그인·권한과는 상관없음)
+  // 어느 쪽으로 열었는지(또는 이 브라우저로 관리자가 로그인한 적이 있는지)에 따라 설명서 안내만 바꾼다.
+  // 로그인·권한과는 상관없다. '관리자 PC' 표시는 관리자 아이콘(localhost)으로 열었을 때만
   const adminPc = isLocalHost((await headers()).get("host"));
-  const guide = adminPc
+  const guide = adminPc || (await rememberedAdmin())
     ? { href: "/guide/admin.html", title: "관리자 수첩", sub: "설치 · 처음 준비 · 매일 관리", note: "본인 교사 아이디로 쓰는 법은", other: "선생님 수첩", otherHref: "/guide/teacher.html" }
     : { href: "/guide/teacher.html", title: "처음 쓰시나요? 선생님 수첩", sub: "시간표 보기 · 교체 신청", note: "관리자이신가요?", other: "관리자 수첩", otherHref: "/guide/admin.html" };
   return (

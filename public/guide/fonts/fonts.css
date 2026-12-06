@@ -1,0 +1,10 @@
+/*
+ * 설명서(수첩) 글꼴: IBM Plex Sans KR · IBM Plex Mono 를 설명서에 쓰는 글자(영문·기호·한글 2,350자)만 남겨 줄인 것.
+ * 인터넷이 막힌 학교 PC에서도 같은 모양으로 보이도록 바꿀랑 안에 함께 넣는다(바깥 글꼴 서버에 묻지 않음).
+ * 고친 글꼴에는 원래 이름(Plex)을 쓸 수 없어(SIL OFL 1.1 예약 이름) Guide Sans / Guide Mono 로 이름을 바꿨다. 라이선스: OFL.txt
+ * 2,350자 밖의 한글은 다음 글꼴(맑은 고딕 등)로 보인다.
+ */
+@font-face{font-family:"Guide Sans";font-weight:400;font-style:normal;font-display:swap;src:url(guide-sans-400.woff2) format("woff2")}
+@font-face{font-family:"Guide Sans";font-weight:500;font-style:normal;font-display:swap;src:url(guide-sans-500.woff2) format("woff2")}
+@font-face{font-family:"Guide Sans";font-weight:700;font-style:normal;font-display:swap;src:url(guide-sans-700.woff2) format("woff2")}
+@font-face{font-family:"Guide Mono";font-weight:500;font-style:normal;font-display:swap;src:url(guide-mono-500.woff2) format("woff2")}
