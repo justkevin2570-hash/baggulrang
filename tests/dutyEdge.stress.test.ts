@@ -312,7 +312,7 @@ describe("복무·일정 특이 상황", () => {
     const t = m.teachers.find((x: any) => x.active && m.lessons.some((l: any) => l.teacherId === x.id));
     await M.client.execute({ sql: "update teachers set active = 0 where id = ?", args: [t.id] });
     const r = await addAbs(t.id, W[1], W[1]);
-    report("D1", "재직 해제한 선생님에게 복무 넣기", r.ok ? "넣어짐" : r.error, "판단 필요");
+    report("D1", "재직 해제한 선생님에게 복무 넣기", r.ok ? "넣어짐" : r.error, r.ok ? "문제" : "통과");
     // D2 재직 해제 선생님은 대강 후보에 안 나와야
     const v = (await days()).vacancies.find((x: any) => x.teacherId !== t.id);
     const cs = v ? await candidates(v.lessonId, v.origDate) : [];

@@ -772,8 +772,10 @@ async function addAbsenceRun(f: FormData): Promise<FormResult> {
   const [from, toRaw] = [str(f, "dateFrom"), str(f, "dateTo")];
   const to = toRaw || from;
   if (!teacherId) fail(back, "선생님을 고르세요.");
-  const [who] = await db.select({ id: schema.teachers.id }).from(schema.teachers).where(eq(schema.teachers.id, teacherId));
+  const [who] = await db.select({ id: schema.teachers.id, name: schema.teachers.name, active: schema.teachers.active }).from(schema.teachers).where(eq(schema.teachers.id, teacherId));
   if (!who) fail(back, "없는 선생님입니다. 새로고침해 주세요.");
+  // 재직을 해제한 선생님(휴직·전출)에게는 새 복무를 넣지 않는다(이미 있는 복무는 고치거나 지울 수 있다)
+  if (!who!.active) fail(back, `${who!.name} 선생님은 재직을 해제한 선생님이라 복무를 넣을 수 없습니다.`);
   if (!ABSENCE_TYPES.includes(type as AbsenceType)) fail(back, "복무 종류를 고르세요.");
   if (!isDateStr(from) || !isDateStr(to) || from > to) fail(back, "날짜를 확인하세요(시작이 끝보다 늦을 수 없습니다).");
   const days = dateRange(from, to).filter(isSchoolDay);

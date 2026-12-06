@@ -160,6 +160,8 @@ async function commitChangeNow(input: {
   // 교체 불가 시간에 걸리면 기록에 남긴다(관리자는 교체 화면에서 미리 본다)
   const blockWarns = blockWarningsOf(m, checked.events, before, input.ops);
   const lessonById = new Map(m.lessons.map((l) => [l.id, l]));
+  if (input.absence && m.teachers.find((t) => t.id === input.absence!.teacherId)?.active === false)
+    return { ok: false, errors: [`${m.names.teacher(input.absence.teacherId)} 선생님은 재직을 해제한 선생님이라 복무를 적을 수 없습니다. 복무를 '없음'으로 두세요.`] };
   const allAbsent = input.absence ? absenceSlots(before, input.ops, lessonById, input.absence.teacherId) : [];
   if (input.absence && !allAbsent.length)
     return { ok: false, errors: [`${m.names.teacher(input.absence.teacherId)} 선생님 수업이 빠지는 시간이 없어 복무를 적을 수 없습니다. 복무를 '없음'으로 두거나 복무인 선생님을 다시 고르세요.`] };
