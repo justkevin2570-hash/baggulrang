@@ -676,7 +676,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
 
   /** 관리자 '이 칸 삭제': 그 날 그 교시의 수업과 행사를 지우는 확인 창 */
   function openDelete(occs: Occurrence[], d: string, p: number, evs: SchoolEvent[]) {
-    evs = evs.filter((ev) => ev.id > 0); // 방학(학기 밖) 표시는 지울 수 없다
+    evs = evs.filter((ev) => ev.id > 0); // 저장되지 않은 행사(id 음수)는 지울 수 없다
     setMenu(null);
     if (occs.some((o) => draft[o.key])) return setNotice("바꾸는 내용에 들어 있는 수업입니다. 먼저 오른쪽 클릭 → 교체 취소를 하거나 확정한 뒤 지우세요.");
     setDelDlg({ d, p, occs, evs, offOccs: [], offEvs: [], note: "", notify: true, busy: false, error: null });

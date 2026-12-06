@@ -46,6 +46,7 @@ export default function SettingsForm({ s, maxP, periods }: { s: Settings; maxP: 
           <label className="label" htmlFor="termEnd">학기 끝</label>
           <input id="termEnd" type="date" name="termEnd" className="input w-full" defaultValue={text("termEnd", s.termEnd)} />
         </div>
+        <p className="text-[13px] text-muted sm:col-span-2 sm:col-start-2">교체 화면·기록에서 볼 기간입니다. 방학은 행사에 &lsquo;수업 하지 않음&rsquo;으로 넣으세요.</p>
       </div>
       <div>
         <label className="label">요일별 교시 수</label>

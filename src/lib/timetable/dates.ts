@@ -109,18 +109,3 @@ export function formatDateLong(date: string): string {
   const [, m, d] = date.split("-");
   return `${Number(m)}월 ${Number(d)}일 ${weekdayName(weekdayOf(date))}요일`;
 }
-
-/** from~to 가운데 어느 학기에도 들지 않는 기간들(학기 시작·끝이 비어 있으면 그쪽으로 끝없이 이어진 것으로 본다) */
-export function outsideTerms(from: string, to: string, terms: { start: string | null; end: string | null }[]): { from: string; to: string }[] {
-  const list = terms.map((t) => ({ start: t.start ?? "0000-01-01", end: t.end ?? "9999-12-31" })).filter((t) => t.start <= t.end).sort((a, b) => a.start.localeCompare(b.start));
-  const out: { from: string; to: string }[] = [];
-  let cur = from;
-  for (const t of list) {
-    if (cur > to) break;
-    if (t.end < cur) continue;
-    if (t.start > cur) out.push({ from: cur, to: t.start > to ? to : addDays(t.start, -1) });
-    if (t.end >= cur) cur = t.end >= to ? addDays(to, 1) : addDays(t.end, 1);
-  }
-  if (cur <= to) out.push({ from: cur, to });
-  return out;
-}

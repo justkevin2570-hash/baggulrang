@@ -73,7 +73,7 @@ export const settings = sqliteTable("settings", {
   schoolName: varchar("school_name", { length: 100 }).notNull().default("우리고등학교"),
   termStart: date("term_start"),
   termEnd: date("term_end"),
-  /** 지난 학기들(학기 날짜를 새 학기로 바꿀 때 남겨 둔다): 이 기간은 '방학'으로 보지 않아 지난 학기 시간표를 계속 볼 수 있다 */
+  /** 쓰지 않음(예전에 학기 밖 '방학' 계산을 피하려고 지난 학기를 남겨 두던 칸). DB를 고치지 않으려고 칸만 남겨 둔다 */
   pastTerms: json("past_terms").$type<{ start: string; end: string }[]>().notNull().default([]),
   /** 요일별 교시 수 [월,화,수,목,금] */
   periodsPerDay: json("periods_per_day").$type<number[]>().notNull().default([7, 7, 7, 7, 7]),

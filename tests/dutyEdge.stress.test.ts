@@ -165,7 +165,12 @@ describe("복무·일정 특이 상황", () => {
     const m = await M.data.getMaster();
     const vac = M.dates.nextSchoolDay(M.dates.addDays(m.settings.termEnd, 1));
     const rv = await addAbs(t1.tid, vac, vac);
-    report("A9a", `방학 날짜(${vac}, 학기 끝 다음 수업일)에 복무`, rv.ok ? "넣어짐(방학이라 수업은 없음)" : rv.error, "판단 필요");
+    // 학기 밖이라고 저절로 '방학'이 되지 않는다: 행사가 없고 수업이 그대로 보여 결원이 생긴다
+    const vacEvents = await M.events.loadEvents(vac, vac);
+    const vacDay = await days([vac]);
+    const vacLessons = vacDay.occs.filter((o: any) => o.teacherId === t1.tid && !o.eventOff).length;
+    const vacGaps = vacDay.vacancies.filter((v: any) => v.teacherId === t1.tid).length;
+    report("A9a", `학기 끝 다음 수업일(${vac})에 복무`, `${rv.ok ? "넣어짐" : rv.error} · 저절로 생긴 행사 ${vacEvents.length}개 · 그날 수업 ${vacLessons}개 중 결원 ${vacGaps}칸`, rv.ok && vacEvents.length === 0 && vacLessons > 0 && vacGaps === vacLessons ? "통과" : "문제");
     let sat = W[4];
     while (M.dates.weekdayOf(sat) !== 6) sat = M.dates.addDays(sat, 1);
     const rs = await addAbs(t1.tid, sat, M.dates.addDays(sat, 1));

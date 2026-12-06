@@ -74,7 +74,7 @@ async function writeSettings(f: FormData) {
   const maxP = Math.max(...periodsPerDay);
   const [termStart, termEnd] = [str(f, "termStart") || null, str(f, "termEnd") || null];
   if ((termStart && !isDateStr(termStart)) || (termEnd && !isDateStr(termEnd))) stop("학기 시작·끝 날짜를 다시 골라 주세요.");
-  if (termStart && termEnd && termStart > termEnd) stop("학기 시작이 학기 끝보다 늦습니다. 날짜를 확인해 주세요(이대로 저장하면 모든 날이 방학으로 보입니다).");
+  if (termStart && termEnd && termStart > termEnd) stop("학기 시작이 학기 끝보다 늦습니다. 날짜를 확인해 주세요.");
   // 교시 수를 줄일 때: 그 교시에 아직 수업·옮겨 둔 교체가 있으면 막는다
   const today = todayKST();
   const [current] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
@@ -120,8 +120,6 @@ async function writeSettings(f: FormData) {
     showAbsenceType: f.get("showAbsenceType") === "1",
     autoApply: f.get("autoApply") === "1",
     ...(approvalLine.length ? { approvalLine } : {}),
-    // 학기를 새 학기로 바꾸면 지난 학기 기간을 남겨 둔다(그 기간은 '방학'으로 보지 않아 지난 시간표를 계속 볼 수 있다)
-    pastTerms: keepPastTerm(current?.pastTerms ?? [], current ?? null, termStart),
   };
   await db.insert(schema.settings).values({ id: 1, ...values }).onConflictDoUpdate({ target: schema.settings.id, set: values });
   for (const t of times) {
@@ -129,27 +127,6 @@ async function writeSettings(f: FormData) {
   }
   // 줄어든 교시의 시간 줄은 지운다
   await db.delete(schema.periods).where(sql`${schema.periods.number} > ${maxP}`);
-}
-
-/** 학기 시작을 지난 학기 끝보다 뒤로 옮기면 지난 학기(시작~끝)를 목록에 남긴다 */
-function keepPastTerm(past: { start: string; end: string }[], old: { termStart: string | null; termEnd: string | null } | null, newStart: string | null) {
-  if (!old?.termStart || !old.termEnd || !newStart || newStart <= old.termEnd) return past;
-  const term = { start: old.termStart, end: old.termEnd };
-  return [...past.filter((t) => !(t.start === term.start && t.end === term.end)), term].sort((a, b) => a.start.localeCompare(b.start)).slice(-12);
-}
-
-/** 남겨 둔 지난 학기 하나를 지운다(그 기간은 다시 '방학'으로 보인다) */
-async function removePastTermImpl(f: FormData): Promise<FormResult> {
-  return guard(() => removePastTermRun(f));
-}
-
-async function removePastTermRun(f: FormData): Promise<FormResult> {
-  await requireAdmin();
-  const [s] = await db.select({ pastTerms: schema.settings.pastTerms }).from(schema.settings).where(eq(schema.settings.id, 1));
-  const start = str(f, "start");
-  await db.update(schema.settings).set({ pastTerms: (s?.pastTerms ?? []).filter((t) => t.start !== start) }).where(eq(schema.settings.id, 1));
-  revalidatePath("/", "layout");
-  return done("지난 학기 기간을 지웠습니다.");
 }
 
 /* 교사 */
@@ -944,7 +921,6 @@ function rowsFailed(error: string) {
 
 // DB 잠김·디스크 오류는 오류 화면 대신 { ok: false, error } 로(10차 점검 AE5)
 export const saveSettings = guardDb(saveSettingsImpl);
-export const removePastTerm = guardDb(removePastTermImpl);
 export const saveTeacher = guardDb(saveTeacherImpl);
 export const saveTeacherRows = guardDb(saveTeacherRowsImpl, rowsFailed);
 export const deleteTeacherAccount = guardDb(deleteTeacherAccountImpl);

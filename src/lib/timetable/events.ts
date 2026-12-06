@@ -37,7 +37,7 @@ export type EventInput = Pick<SchoolEvent, "name" | "dateFrom" | "dateTo" | "per
 
 /** 행사를 고치거나 취소할 수 있는 사람: 관리자는 모든 행사, 행사 권한 교사는 본인이 등록한 행사 */
 export function canEditEvent(user: { id: number; role: "admin" | "teacher"; canManageEvents: boolean }, ev: { createdBy: number | null }): boolean {
-  // id 가 음수인 것은 학기 밖 표시(방학)처럼 저장되지 않은 행사라 고칠 수 없다
+  // id 가 음수인 것은 저장되지 않은 행사라 고칠 수 없다
   if ("id" in ev && typeof (ev as { id?: number }).id === "number" && (ev as { id: number }).id < 0) return false;
   return user.role === "admin" || (user.canManageEvents && ev.createdBy === user.id);
 }

@@ -202,7 +202,7 @@ async function confirmImportImpl(f: FormData) {
     const { droppedSwaps } = await applyImport(payload, plan, fullNames, from, payload.subjectShorts ?? {});
     return { ...plan, droppedSwaps };
   });
-  // 새 학기 시간표(학기 끝 뒤 날짜부터): 학기 날짜도 새 학기로 옮긴다. 그대로 두면 새 시간표가 모두 '방학'으로 보인다
+  // 새 학기 시간표(학기 끝 뒤 날짜부터): 학기 날짜도 새 학기로 옮긴다(교체 화면에서 넘겨 볼 수 있는 주가 학기 안이라서)
   const termNote = await moveTermTo(from);
   revalidatePath("/", "layout");
   const dropped = plan.droppedSwaps.length ? ` · 새 시간표와 맞지 않아 없어진 교체 ${plan.droppedSwaps.length}건(관련 선생님께 알림): ${plan.droppedSwaps.slice(0, 5).join(" / ")}${plan.droppedSwaps.length > 5 ? " …" : ""}` : "";
@@ -210,14 +210,13 @@ async function confirmImportImpl(f: FormData) {
   redirect(flashUrl("/admin/import", { done }));
 }
 
-/** 가져온 시간표의 시작 날짜가 지금 학기 끝 뒤면 학기 시작을 그 날로, 끝은 비운다(지난 학기는 남겨 둔다). 바꿨으면 알려 줄 말 */
+/** 가져온 시간표의 시작 날짜가 지금 학기 끝 뒤면 학기 시작을 그 날로, 끝은 비운다. 바꿨으면 알려 줄 말 */
 async function moveTermTo(from: string | null): Promise<string> {
   if (!from) return "";
   const [s] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
   if (!s?.termEnd || from <= s.termEnd) return "";
-  const pastTerms = s.termStart ? [...s.pastTerms.filter((t) => t.start !== s.termStart), { start: s.termStart, end: s.termEnd }].slice(-12) : s.pastTerms;
-  await db.update(schema.settings).set({ termStart: from, termEnd: null, pastTerms }).where(eq(schema.settings.id, 1));
-  return `학기 시작을 ${formatDateShort(from)}로 바꿨습니다(지난 학기 시간표는 그대로 볼 수 있습니다). 관리 › 학교 설정에서 학기 끝을 적어 주세요. `;
+  await db.update(schema.settings).set({ termStart: from, termEnd: null }).where(eq(schema.settings.id, 1));
+  return `학기 시작을 ${formatDateShort(from)}로 바꿨습니다. 관리 › 학교 설정에서 학기 끝을 적어 주세요. `;
 }
 
 function importFailed(error: string): never {

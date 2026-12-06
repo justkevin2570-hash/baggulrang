@@ -38,8 +38,6 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
   const noDept = m.teachers.filter((t) => t.active && teaching.has(t.id) && !t.department);
   // 재직을 해제했는데 맡은 수업이 남은 선생님(그 수업은 학급 시간표에만 보인다)
   const gone = m.teachers.filter((t) => !t.active && teaching.has(t.id));
-  // 가장 늦게 시작하는 기본 수업(새 학기 시간표를 미리 가져온 경우)
-  const newest = m.lessons.reduce<string | null>((x, l) => (l.validFrom && (!x || l.validFrom > x) ? l.validFrom : x), null);
   // 확인할 것: 짧은 한 줄 + 고치러 가는 단추
   const todo: { text: string; href: string; label: string }[] = [
     untimed.length ? { text: `${untimed.join("·")}교시 시간이 비어 있습니다(시간표 왼쪽에 시작 시각이 안 나옴)`, href: "/admin/settings/school", label: "교시 시간 적기" } : null,
@@ -47,7 +45,6 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
     gone.length ? { text: `재직을 해제한 선생님에게 수업이 남아 있습니다(${gone.slice(0, 3).map((t) => t.name).join(", ")}${gone.length > 3 ? " …" : ""})`, href: "/admin/lessons", label: "수업 옮기기" } : null,
     !s.termStart || !s.termEnd ? { text: "학기 시작·끝 날짜가 비어 있습니다", href: "/admin/settings/school", label: "학기 적기" } : null,
     s.termEnd && today > s.termEnd ? { text: `학기가 끝났습니다(학기 끝 ${formatDateShort(s.termEnd)}). 새 학기 날짜를 적어 주세요`, href: "/admin/settings/school", label: "학기 적기" } : null,
-    s.termEnd && newest && newest > s.termEnd ? { text: `${formatDateShort(newest)}부터 쓰는 시간표가 학기 끝 뒤라 '방학'으로 보입니다`, href: "/admin/settings/school", label: "학기 고치기" } : null,
   ].filter((x): x is { text: string; href: string; label: string } => !!x);
 
   // 마지막 백업: scripts/backup.ps1 이 성공할 때 적는다. 사흘 넘게 없으면 알린다
