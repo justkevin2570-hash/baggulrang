@@ -380,13 +380,14 @@ table.t td:first-child{font-weight:500;width:30%}
       <li><span>아래 <b>바꾸는 내용</b> 확인, <b>복무</b> 하나 고르기(상관없으면 맨 아래 '없음 · 수업만 바꾸기')</span></li>
       <li><span><span class="k">교체 신청</span> 누르기 → 관리자가 승인하면 시간표에 반영</span></li>
      </ul>
+     <div class="note"><b>노랑 칸</b>을 누르면 시간이 겹쳐 이어서 옮길 수업을 알려 줍니다. 그 선생님 시간표로 넘어가 다시 칸을 고르거나, <b>시간표 추천</b>으로 함께 옮길 방법을 고르세요.</div>
      <div class="note">잘못 눌렀으면 <b>하나 되돌리기</b>, <b>전체 취소</b>, 또는 Esc. 하루 수업이 너무 많아지면 <b>주의</b>로 알려 주지만 신청은 됩니다.</div>
     </div>
     <div class="pics">
      <div class="demo" id="demo">
       <div class="head"><b id="cap">1. 바꿀 수업을 누릅니다</b><span class="sub">움직이는 예시 · 김하늘 선생님</span></div>
       <div style="position:relative"><div class="tt" id="tt"></div><svg class="cursor" id="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l17 9-7.5 2L9 21z" fill="#111" stroke="#fff" stroke-width="1.5"/></svg></div>
-      <div class="legend"><span class="lg">초록: 1:1 맞바꾸기</span><span class="ly">노랑: 세 명 이상 함께</span><span>회색: 안 되는 칸(이유가 나옴)</span></div>
+      <div class="legend"><span class="lg">초록: 바로 바꾸기</span><span class="ly">노랑: 여러 번 바꾸기</span><span>회색: 안 되는 칸(이유가 나옴)</span></div>
       <div class="foot"><button class="btn" id="again" type="button">처음부터</button><button class="btn on" id="confirm" type="button" disabled>교체 신청</button></div>
      </div>
     </div>

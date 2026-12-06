@@ -222,16 +222,24 @@ export function slotChanges(cur: Occurrence[], draft: Draft, source: Occurrence[
  * 이 수업을 다른 시간으로 옮기면 1:1:1 교환이 완성된다.
  */
 export function needsMove(cur: Occurrence[], draft: Draft): Occurrence[] {
-  const out: Occurrence[] = [];
-  const seen = new Set<string>();
+  const out = new Map<string, Occurrence>();
+  for (const [, x] of overlapPairs(cur, draft)) out.set(x.key, x);
+  return [...out.values()];
+}
+
+/**
+ * 작성 중 교체로 생긴 교사 시간 겹침을 [옮긴 수업, 그 시간에 원래 있던 수업] 짝으로.
+ * "여러 번 바꾸기" 안내에서 어느 수업을 이어서 옮길지 고를 때 쓴다.
+ */
+export function overlapPairs(cur: Occurrence[], draft: Draft): [Occurrence, Occurrence][] {
+  const out: [Occurrence, Occurrence][] = [];
   for (const o of cur) {
     if (!draft[o.key] || o.teacherId == null || o.status === "cancel") continue;
     for (const x of cur) {
       if (x.key === o.key || x.teacherId !== o.teacherId || x.date !== o.date || x.period !== o.period || x.status === "cancel") continue;
       if (x.groupName && x.groupName === o.groupName) continue;
-      if (draft[x.key] || seen.has(x.key)) continue;
-      seen.add(x.key);
-      out.push(x);
+      if (draft[x.key]) continue;
+      out.push([o, x]);
     }
   }
   return out;
