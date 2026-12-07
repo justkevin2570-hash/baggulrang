@@ -7,11 +7,59 @@
  */
 import path from "node:path";
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createClient } from "@libsql/client";
 import { backupsToDelete } from "../src/lib/backupFiles";
 import { copyToReadyUsb } from "../src/lib/usbBackup";
 
+/** 만든 백업이 온전한지 연다(따로 띄운 node 에서: 아래 checkInChild). 문제가 있으면 throw */
+async function checkFile(f: string) {
+  const check = createClient({ url: "file:" + f.split("\\").join("/") });
+  try {
+    const r = await check.execute("PRAGMA quick_check");
+    if (String(Object.values(r.rows[0])[0]) !== "ok") throw new Error("백업 파일 검사에 실패했습니다.");
+    await check.execute("select count(*) from settings");
+  } finally {
+    check.close();
+  }
+}
+
+/**
+ * 검사는 새 node 에서 한다: libsql 은 close() 뒤에도 파일을 바로 놓지 않아(GC 때 놓음),
+ * Windows 에서는 검사한 파일의 이름을 바꾸거나 지울 수 없다(EPERM). 따로 띄운 node 는 끝나면 파일을 놓는다.
+ */
+function checkInChild(f: string) {
+  const r = spawnSync(process.execPath, [...process.execArgv, process.argv[1], "--check", f], { encoding: "utf8", windowsHide: true });
+  if (r.status !== 0) throw new Error((r.stderr || r.stdout || "").trim() || "백업 파일 검사에 실패했습니다.");
+}
+
+/** Windows 보안(백신)이 새 파일을 잠깐 잡고 있을 수 있어 몇 번 다시 하고, 그래도 안 되면 복사한다 */
+function moveInto(from: string, to: string) {
+  for (let i = 0; i < 10; i++) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
+  fs.copyFileSync(from, to);
+}
+
+/** 지우지 못해도(잠겨 있음) 백업은 성공: 남은 .partial 은 다음 백업 때 지운다 */
+function removeQuietly(f: string) {
+  try {
+    fs.rmSync(f, { force: true });
+  } catch {}
+}
+
 async function main() {
+  if (process.argv[2] === "--check") {
+    await checkFile(process.argv[3]);
+    return;
+  }
   const file = path.resolve(process.env.DB_FILE || path.join(process.cwd(), "data", "timetable.db"));
   const out = process.argv[2];
   if (!out) throw new Error("사용법: node scripts/backup.cjs <백업 파일 경로>");
@@ -21,7 +69,7 @@ async function main() {
   fs.mkdirSync(dir, { recursive: true });
   // 임시 이름(.partial)에 만들고 검사를 통과하면 정식 이름으로 바꾼다: 도중에 PC 가 꺼져도 반쪽 파일이
   // 백업 이름으로 남아 '가장 최근 백업'으로 뽑히거나 정리 때 좋은 백업을 밀어내지 않게(10차 점검 AE13)
-  for (const n of fs.readdirSync(dir)) if (n.endsWith(".partial")) fs.rmSync(path.join(dir, n), { force: true });
+  for (const n of fs.readdirSync(dir)) if (n.endsWith(".partial")) removeQuietly(path.join(dir, n));
   const partial = `${target}.partial`;
 
   const client = createClient({ url: "file:" + file.split("\\").join("/") });
@@ -29,15 +77,8 @@ async function main() {
     await client.execute("PRAGMA busy_timeout = 30000");
     await client.execute({ sql: "VACUUM INTO ?", args: [partial] });
     // 만든 백업이 온전한지 한 번 열어 본다
-    const check = createClient({ url: "file:" + partial.split("\\").join("/") });
-    try {
-      const r = await check.execute("PRAGMA quick_check");
-      if (String(Object.values(r.rows[0])[0]) !== "ok") throw new Error("백업 파일 검사에 실패했습니다.");
-      await check.execute("select count(*) from settings");
-    } finally {
-      check.close();
-    }
-    fs.renameSync(partial, target);
+    checkInChild(partial);
+    moveInto(partial, target);
     try {
       await client.execute({ sql: "update settings set last_backup_at = ? where id = 1", args: [Date.now()] });
     } catch {
@@ -45,7 +86,7 @@ async function main() {
     }
   } finally {
     client.close();
-    fs.rmSync(partial, { force: true });
+    removeQuietly(partial);
   }
   console.log(`백업했습니다: ${target} (${Math.round(fs.statSync(target).size / 1024)}KB)`);
 
