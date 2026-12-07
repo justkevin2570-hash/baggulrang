@@ -58,13 +58,18 @@ describe("백업 검사(checkdb)", () => {
 });
 
 describe("백업 만들기(backup)", () => {
-  it("검사를 통과한 백업만 정식 이름으로 남기고, 지난번에 남은 .partial 은 치운다", () => {
+  it("검사를 통과한 백업만 정식 이름으로 남기고, 오래된 .partial 만 치운다", () => {
     const out = path.join(dir, "backups");
     fs.mkdirSync(out);
-    fs.writeFileSync(path.join(out, "baggulrang-20270101-000000.db.partial"), "half");
+    const stale = path.join(out, "baggulrang-20270101-000000.db.partial");
+    fs.writeFileSync(stale, "half");
+    const hourAgo = new Date(Date.now() - 3_600_000);
+    fs.utimesSync(stale, hourAgo, hourAgo);
+    // 방금 생긴 .partial 은 같은 때 도는 다른 백업의 것일 수 있어 건드리지 않는다
+    fs.writeFileSync(path.join(out, "baggulrang-20270302-075959.db.partial"), "other backup in progress");
     const target = path.join(out, "baggulrang-20270302-080000.db");
     execFileSync("node_modules/.bin/tsx", ["scripts/backup.ts", target], { env: { ...process.env, DB_FILE: good }, encoding: "utf8" });
-    expect(fs.readdirSync(out)).toEqual(["baggulrang-20270302-080000.db"]);
+    expect(fs.readdirSync(out).sort()).toEqual(["baggulrang-20270302-075959.db.partial", "baggulrang-20270302-080000.db"]);
     return checkDb(target).then((r) => expect(r).toBeNull());
   });
 

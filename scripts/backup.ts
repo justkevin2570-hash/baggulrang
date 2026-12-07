@@ -12,6 +12,9 @@ import { createClient } from "@libsql/client";
 import { backupsToDelete } from "../src/lib/backupFiles";
 import { copyToReadyUsb } from "../src/lib/usbBackup";
 
+/** 이보다 오래된 .partial 만 지운다(백업 하나는 몇 초면 끝난다) */
+const PARTIAL_KEEP_MS = 10 * 60_000;
+
 /** 만든 백업이 온전한지 연다(따로 띄운 node 에서: 아래 checkInChild). 문제가 있으면 throw */
 async function checkFile(f: string) {
   const check = createClient({ url: "file:" + f.split("\\").join("/") });
@@ -69,7 +72,13 @@ async function main() {
   fs.mkdirSync(dir, { recursive: true });
   // 임시 이름(.partial)에 만들고 검사를 통과하면 정식 이름으로 바꾼다: 도중에 PC 가 꺼져도 반쪽 파일이
   // 백업 이름으로 남아 '가장 최근 백업'으로 뽑히거나 정리 때 좋은 백업을 밀어내지 않게(10차 점검 AE13)
-  for (const n of fs.readdirSync(dir)) if (n.endsWith(".partial")) removeQuietly(path.join(dir, n));
+  // 남은 임시 파일은 10분 넘게 지난 것만 지운다: 같은 때 도는 다른 백업(매시 자동 백업 · 업데이트)이 만들고 있는 것은 건드리지 않게
+  for (const n of fs.readdirSync(dir)) {
+    if (!n.endsWith(".partial")) continue;
+    try {
+      if (Date.now() - fs.statSync(path.join(dir, n)).mtimeMs > PARTIAL_KEEP_MS) removeQuietly(path.join(dir, n));
+    } catch {}
+  }
   const partial = `${target}.partial`;
 
   const client = createClient({ url: "file:" + file.split("\\").join("/") });
