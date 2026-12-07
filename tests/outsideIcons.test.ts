@@ -26,6 +26,8 @@ describe("학교 밖 보기 아이콘", () => {
       "favicon.ico": "src/app/favicon.ico",
       "apple-touch-icon.png": "public/apple-touch-icon.png",
       "icon-192.png": "public/icon-192.png",
+      "icon-square-192.png": "public/icon-square-192.png",
+      "icon-maskable-512.png": "public/icon-maskable-512.png",
     };
     for (const [name, file] of Object.entries(src)) expect((OUTSIDE_ICONS[name] as { base64: string }).base64).toBe(fs.readFileSync(file).toString("base64"));
     expect(OUTSIDE_ICONS["icon.svg"]).toBe(fs.readFileSync("public/icon.svg", "utf8"));
@@ -33,6 +35,7 @@ describe("학교 밖 보기 아이콘", () => {
 
   it("보기 화면이 아이콘·홈 화면 정보를 가리킨다(상대 주소)", () => {
     expect(VIEWER_HTML).toContain('<link rel="icon" href="favicon.ico"');
+    expect(VIEWER_HTML).toContain('<link rel="icon" type="image/png" sizes="192x192" href="icon-square-192.png">');
     expect(VIEWER_HTML).toContain('<link rel="apple-touch-icon" href="apple-touch-icon.png">');
     expect(VIEWER_HTML).toContain('<link rel="manifest" href="manifest.webmanifest">');
   });
@@ -49,11 +52,11 @@ describe("학교 밖 보기 아이콘", () => {
     expect(await uploadIfNeeded(true)).toBe(true);
     vi.unstubAllGlobals();
     const blobs = calls.filter((c) => c.url.endsWith("/git/blobs"));
-    expect(blobs.length).toBe(3);
+    expect(blobs.length).toBe(5);
     expect(blobs.every((b) => (b.body as { encoding: string }).encoding === "base64")).toBe(true);
     const tree = (calls.find((c) => c.url.endsWith("/git/trees"))!.body as { tree: { path: string; sha?: string; content?: string }[] }).tree;
     const byPath = new Map(tree.map((t) => [t.path, t]));
-    for (const p of ["favicon.ico", "apple-touch-icon.png", "icon-192.png"]) expect(byPath.get(p)?.sha).toMatch(/^sha/);
+    for (const p of ["favicon.ico", "apple-touch-icon.png", "icon-192.png", "icon-square-192.png", "icon-maskable-512.png"]) expect(byPath.get(p)?.sha).toMatch(/^sha/);
     expect(byPath.get("icon.svg")?.content).toContain("<svg");
     const manifest = JSON.parse(byPath.get("manifest.webmanifest")!.content!);
     expect(manifest.name).toBe("바꿀랑 시간표");

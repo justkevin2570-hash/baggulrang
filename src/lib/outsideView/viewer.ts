@@ -12,6 +12,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
 <meta name="referrer" content="no-referrer">
 <title>바꿀랑 시간표</title>
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-square-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#FF6F61">
