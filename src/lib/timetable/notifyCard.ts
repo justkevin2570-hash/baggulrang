@@ -82,7 +82,11 @@ export function notifyCard(title: string, body: string, me: string | null, short
     const [, date, period, cls, subject, teacher, after] = m;
     const mv = after.match(MOVED);
     const to = mv ? `${mv[1]} ${mv[2]}교시${mv[3] ? ` · ${mv[3]}` : ""}` : after;
-    all.push({ what: `${cls} ${shortOf(subject.trim())}`, from: `${date} ${period}교시`, to, mine: !!me && teacher.split("·").includes(me) });
+    const line = { what: `${cls} ${shortOf(subject.trim())}`, from: `${date} ${period}교시`, to, mine: !!me && teacher.split("·").includes(me) };
+    // 코티칭: 같은 반·과목이 같은 자리에서 같은 곳으로 가는 줄은 한 번만(선생님은 아래 '… 선생님 수업 포함'에 모두 적힌다)
+    const same = all.find((l) => l.what === line.what && l.from === line.from && l.to === line.to);
+    if (same) same.mine ||= line.mine;
+    else all.push(line);
     if (teacher && !teachers.includes(teacher)) teachers.push(teacher);
   });
 

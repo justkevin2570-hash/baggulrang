@@ -21,6 +21,22 @@ describe("PC 알림 상자 모양", () => {
     expect(c.text).toBeNull();
   });
 
+  it("코티칭: 같은 수업이 선생님만 달라 두 번 나오면 한 줄로", () => {
+    const body = [
+      "12/11(금) 2교시 2-4 대수(한지수) → 12/14(월) 4교시로 이동",
+      "12/14(월) 4교시 2-4 영어 I(김유진) → 12/11(금) 2교시로 이동",
+      "12/14(월) 4교시 2-4 영어 I(박서연) → 12/11(금) 2교시로 이동",
+    ].join(" / ");
+    const c = notifyCard("수업이 바뀌었습니다", body, "한지수");
+    expect(c.lines.map((l) => l.what)).toEqual(["2-4 대수", "2-4 영어 I"]);
+    expect(c.heading).toBe("수업 2개가 옮겨졌습니다");
+    expect(c.note).toBe("김유진·박서연 선생님 수업 포함");
+    // 받는 사람이 코티칭 선생님 중 한 분이면 그 줄이 내 수업
+    const d = notifyCard("수업이 바뀌었습니다", body, "박서연");
+    expect(d.lines[0]).toEqual({ what: "2-4 영어 I", from: "12/14(월) 4교시", to: "12/11(금) 2교시", mine: true });
+    expect(d.lines).toHaveLength(2);
+  });
+
   it("약칭이 있으면 약칭으로", () => {
     const c = notifyCard("수업이 바뀌었습니다", "12/3(목) 2교시 3-2 인공지능 기초(박하늘) → 12/4(금) 1교시로 이동", "박하늘", (s) => (s === "인공지능 기초" ? "인공지능" : s));
     expect(c.lines[0].what).toBe("3-2 인공지능");
