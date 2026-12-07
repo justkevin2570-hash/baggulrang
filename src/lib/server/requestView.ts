@@ -14,9 +14,9 @@ export type RequestLine = {
   teacher: string;
   /** 신청한 선생님이 아닌 다른 선생님 수업 */
   other: boolean;
-  /** 원래 자리 */
+  /** 원래 자리(이미 옮겨 둔 수업이면 옮기기 전 자리) */
   from: string;
-  /** 옮길 자리(옮기지 않으면 null) */
+  /** 바뀐 뒤 자리(원래 자리와 같으면 null) */
   to: string | null;
   /** 옮기기 말고 바뀌는 것(대강·자습·결강 등) */
   change: string | null;
@@ -66,8 +66,10 @@ export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, 
         change.push("원래대로");
         if (o.substituted) change.push(`${m.names.teacher(o.origTeacherId)} 선생님`);
       } else if (op.status === "self_study") {
+        if (op.targetDate || op.targetPeriod) to = { date: op.targetDate ?? o.date, period: op.targetPeriod ?? o.period };
         change.push(op.teacherId ? `자습 · ${m.names.teacher(op.teacherId)} 감독` : "자습");
       } else if (op.status === "cancel") {
+        if (op.targetDate || op.targetPeriod) to = { date: op.targetDate ?? o.date, period: op.targetPeriod ?? o.period };
         change.push(op.removed ? "삭제" : "결강");
       } else {
         if (op.targetDate || op.targetPeriod) to = { date: op.targetDate ?? o.date, period: op.targetPeriod ?? o.period };
@@ -76,15 +78,20 @@ export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, 
         if (op.subjectId && op.subjectId !== o.subjectId) change.push(`과목 ${m.names.subject(op.subjectId)}`);
         if (op.roomId && op.roomId !== o.roomId) change.push(`특별실 ${m.roomById.get(op.roomId)?.name ?? op.roomId}`);
       }
-      const moved = !!to && (to.date !== o.date || to.period !== o.period);
+      // '원래' 칸은 처음 자리(이미 옮겨 둔 수업이면 옮기기 전 자리), '바뀐 뒤'는 이 신청 뒤의 자리.
+      // 되돌리기는 지금 자리 → 원래 자리로 보여 준다.
+      const revert = isRevertOp(op);
+      const from = revert ? { date: o.date, period: o.period } : { date: o.origDate, period: o.origPeriod };
+      const end = revert ? to! : (to ?? { date: o.date, period: o.period });
+      const moved = end.date !== from.date || end.period !== from.period;
       lines.push({
         key: o.key,
         cls,
         subj: m.names.subject(o.subjectId),
         teacher: m.names.teacher(o.teacherId),
         other: o.teacherId !== r.teacherId,
-        from: slot(o.date, o.period),
-        to: moved ? slot(to!.date, to!.period) : null,
+        from: slot(from.date, from.period),
+        to: moved ? slot(end.date, end.period) : null,
         change: change.join(", ") || (moved ? null : "변경 없음"),
       });
     }

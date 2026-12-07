@@ -43,10 +43,14 @@ export function describeChange(m: Master, before: Occurrence[], ops: Op[]): stri
     if (!o) return "알 수 없는 수업";
     const label = `${occLabel(m, o)}(${m.names.teacher(o.teacherId)})`;
     if (isRevertOp(op)) return `${label} → 원래대로(${formatDateShort(o.origDate)} ${o.origPeriod}교시 ${m.names.teacher(o.origTeacherId)})`;
-    if (op.status === "self_study") return `${label} → 자습${op.teacherId ? `(${m.names.teacher(op.teacherId)})` : ""}`;
-    if (op.status === "cancel") return `${label} → ${op.removed ? "삭제" : "결강"}`;
+    // 옮길 시간: 이미 옮겨 둔 수업에 대강·자습만 넣을 때는 지금 자리와 같으므로 '이동'을 적지 않는다
+    const td = op.targetDate ?? o.date;
+    const tp = op.targetPeriod ?? o.period;
+    const move = (op.targetDate || op.targetPeriod) && (td !== o.date || tp !== o.period) ? `${formatDateShort(td)} ${tp}교시로 이동` : null;
+    if (op.status === "self_study") return `${label} → ${move ? `${move}, ` : ""}자습${op.teacherId ? `(${m.names.teacher(op.teacherId)})` : ""}`;
+    if (op.status === "cancel") return `${label} → ${move ? `${move}, ` : ""}${op.removed ? "삭제" : "결강"}`;
     const parts: string[] = [];
-    if (op.targetDate || op.targetPeriod) parts.push(`${formatDateShort(op.targetDate ?? o.date)} ${op.targetPeriod ?? o.period}교시로 이동`);
+    if (move) parts.push(move);
     if (op.teacherId && op.teacherId !== o.teacherId) parts.push(`${m.names.teacher(op.teacherId)} 대강`);
     // 대강이 들어가 있던 수업을 원래 선생님 수업으로
     if (!op.teacherId && o.substituted) parts.push(`${m.names.teacher(o.origTeacherId)} 선생님이 다시 수업`);
