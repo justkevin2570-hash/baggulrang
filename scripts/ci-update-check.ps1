@@ -58,7 +58,6 @@ try {
   Check ((Test-Path -LiteralPath $b) -and (Get-Item -LiteralPath $b).Length -ge 4096) "백업 파일 크기"
   Check ((Db-Tool $b) -eq $before) "백업 내용이 지금 자료와 같다"
   Check (@(Get-ChildItem $BackupDir -Filter "*.partial").Count -eq 0) "임시 파일이 남지 않았다"
-  Start-Sleep -Seconds 2 # 백업 이름은 초까지라, 같은 초에 만들면 앞의 것을 덮는다
   $b0 = Backup-WithRuntimes @((Join-Path $work "no-such-folder"), $rt)
   Check ([bool]$b0) "실행 폴더가 없으면 건너뛰고 다음 것으로 백업"
 

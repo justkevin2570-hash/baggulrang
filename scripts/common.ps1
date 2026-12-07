@@ -489,7 +489,12 @@ function Backup-WithRuntimes([string[]]$runtimeDirs, [string[]]$extraArgs = @())
     if (-not (Test-Path -LiteralPath $cjs)) { continue }
     if ($tried -gt 0) { Say "  이 백업 프로그램으로는 되지 않아, 새로 받은 버전의 것으로 다시 합니다." Yellow; Start-Sleep -Seconds 1 }
     $tried++
-    $file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".db")
+    # 이름은 초까지라, 같은 초에 만든 백업이 이미 있으면 다음 초를 기다린다(앞의 백업을 덮거나, 실패했을 때 지우지 않게)
+    do {
+      $file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".db")
+      $taken = Test-Path -LiteralPath $file
+      if ($taken) { Start-Sleep -Milliseconds 300 }
+    } while ($taken)
     & $node $cjs $file @extraArgs | Out-Host
     if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).Length -ge 4096) { return $file }
     Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue

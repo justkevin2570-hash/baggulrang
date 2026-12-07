@@ -27,8 +27,12 @@ if (-not (Test-Path (Join-Path $RuntimeDir "scripts\backup.cjs"))) { Say "실행
 # 백업이 실행 폴더의 파일을 잡고 있으면 업데이트가 폴더 이름을 바꾸지 못한다
 if ($Auto -and (Test-UpdateRunning)) { Say "업데이트 중이라 이번 자동 백업은 건너뜁니다." Gray; Stop-Backup 0 }
 New-Item -ItemType Directory -Force $BackupDir | Out-Null
-# 이름에 초까지 붙여 같은 분에 두 번 해도 덮어쓰지 않게
-$file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".db")
+# 이름에 초까지 붙여 같은 분에 두 번 해도 덮어쓰지 않게. 같은 초의 백업이 이미 있으면 다음 초를 기다린다(실패했을 때 그 백업을 지우지 않게)
+do {
+  $file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".db")
+  $taken = Test-Path -LiteralPath $file
+  if ($taken) { Start-Sleep -Milliseconds 300 }
+} while ($taken)
 
 $tries = if ($Auto) { 4 } else { 1 }
 for ($i = 1; $i -le $tries; $i++) {
