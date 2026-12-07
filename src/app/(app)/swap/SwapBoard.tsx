@@ -1085,7 +1085,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             <div role="dialog" aria-label="여러 번 바꾸기 안내" className="card w-full max-w-2xl shadow-xl">
               <div className="rounded-lg border-2 border-signal bg-[#fff4ef] px-4 py-3.5">
                 <p className="text-lg leading-snug font-bold">
-                  {g.displaced ? "클릭하신" : "겹치는"} <span className="bg-yellow-200 px-1">{who(g.mover)}</span> 수업을
+                  {g.displaced ? "선택하신" : "겹치는"} <span className="bg-yellow-200 px-1">{who(g.mover)}</span> 수업을
                   <br />
                   어디로 옮길지 클릭해 주세요.
                 </p>
