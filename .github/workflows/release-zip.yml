@@ -6,7 +6,7 @@
 #   baggulrang-runtime.zip  : Windows 에서 미리 만든 실행 폴더(runtime). 학교 PC 는 업데이트·설치 때 이것을 받아
 #                             바꿔 끼우기만 한다(npm ci · next build 를 PC 에서 하지 않음 → 몇 분 → 1분 안팎)
 #   runtime.json            : 위 실행 폴더를 만든 커밋 · 확인값(SHA-256) · 크기 · 만든 때. 학교 PC 는 커밋과 확인값이 맞을 때만 쓴다
-# 실행 폴더 만들기가 실패해도 설치용 ZIP 은 올린다(그때 학교 PC 는 예전처럼 직접 만든다).
+# 실행 폴더 만들기나 Windows 시험이 실패하면 아무것도 올리지 않는다(지난번 확인된 버전이 그대로 남는다).
 name: 내려받기 ZIP
 
 on:
@@ -64,6 +64,10 @@ jobs:
           if (-not $ok) { throw "서버가 열리지 않습니다" }
           if ((Get-Content runtime.new\BUILD.txt -Raw) -notmatch "commit: $env:GITHUB_SHA") { throw "BUILD.txt 에 커밋이 없습니다" }
 
+      - name: 백업 · 되살리기 확인(서버를 켜 둔 채 백업 → 그 백업으로 되살려 다시 켜기)
+        shell: pwsh
+        run: ./scripts/ci-backup-check.ps1
+
       - name: ZIP · runtime.json 만들기
         shell: pwsh
         run: |
@@ -89,9 +93,9 @@ jobs:
 
   release:
     name: Releases 에 올리기
+    # 실행 폴더 만들기 · Windows 시험(켜지는지, 백업 · 되살리기)이 실패하면 아무것도 올리지 않는다:
+    # Releases 에는 지난번 확인된 버전이 그대로 남아, 학교 PC 는 그 버전까지만 받는다(실패한 버전을 PC 에서 직접 만들어 쓰지 않게)
     needs: runtime
-    # 실행 폴더 만들기가 실패해도 설치용 ZIP 은 올린다(취소됐을 때만 건너뜀: 더 새 커밋이 뒤따라 올린다)
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +106,6 @@ jobs:
           git archive --format=zip -o out/baggulrang.zip HEAD
 
       - name: 실행 폴더 가져오기
-        if: ${{ needs.runtime.result == 'success' }}
         uses: actions/download-artifact@v4
         with:
           name: runtime
@@ -114,7 +117,6 @@ jobs:
         run: |
           ls -la out
           note="학교 PC 에 설치할 바꿀랑 ZIP 입니다. baggulrang.zip 을 받아서 아무 곳에나 풀고 설치.cmd 를 더블클릭하세요. baggulrang-runtime.zip · runtime.json 은 설치·업데이트가 알아서 받는 파일입니다. (만든 때: $(date -u +'%Y-%m-%d %H:%M') UTC, 커밋 ${GITHUB_SHA::7})"
-          if [ ! -f out/runtime.json ]; then note="$note (이번에는 미리 만든 실행 폴더가 없어 학교 PC 가 직접 만듭니다)"; fi
           gh release delete download --cleanup-tag --yes || true
           gh release create download out/* \
             --target "$GITHUB_SHA" \
