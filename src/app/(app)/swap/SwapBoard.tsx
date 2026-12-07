@@ -793,10 +793,12 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   const partnerOf = (d: string, p: number) => {
     if (!source) return undefined;
     const ps = swapPartners(cur, source, d, p);
-    if (!ps.length) return { short: "↔ 빈 시간", long: `${slotText(d, p)}는 ${classOf(source[0])} 반이 빈 시간이라 그대로 옮깁니다.` };
+    if (!ps.length) return { cls: classOf(source[0]), what: "빈 시간", short: "↔ 빈 시간", long: `${slotText(d, p)}는 ${classOf(source[0])} 반이 빈 시간이라 그대로 옮깁니다.` };
     const one = ps[0];
     const who = ps.length > 1 && ps.every((x) => x.groupName && x.groupName === one.groupName) ? setLabel(one.groupName!) : names.teacher(one.teacherId);
     return {
+      cls: classOf(one),
+      what: subj(one),
       short: `↔ ${who}`,
       long: `${slotText(d, p)} ${classOf(one)} ${ps.map((x) => `${subj(x)}(${names.teacher(x.teacherId)} 선생님)`).join(", ")}과 맞바꿉니다.`,
     };
@@ -1549,7 +1551,7 @@ function BoardGrid(props: {
   blocked?: (d: string, p: number) => string | undefined;
   onCell: (d: string, p: number, occs: Occurrence[], e: React.MouseEvent) => void;
   /** 초록·노랑 칸에 적을 맞바꿀 상대(선생님 시간표에서만). 없으면 "바꾸기 가능"만 */
-  partner?: (d: string, p: number) => { short: string; long: string } | undefined;
+  partner?: (d: string, p: number) => { cls: string; what: string; short: string; long: string } | undefined;
   onMenu: (e: React.MouseEvent, occs: Occurrence[], d: string, p: number, evs: SchoolEvent[]) => void;
   /** 창체 칸: 초록·노랑으로 칠하지 않는다 */
   quiet?: (d: string, p: number) => boolean;
@@ -1672,7 +1674,13 @@ function BoardGrid(props: {
                     >
                       {/* 행사 띠: 칸 맨 위에 떠 있게(수업과 함께 적힘) */}
                       <EventBand events={evs} classLabel={props.classLabel} className="absolute inset-x-0 top-0" />
-                      {occs.length > 0 ? (
+                      {pt ? (
+                        // 수업을 고른 동안 옮길 수 있는 칸: 고른 반 기준(그 반이 그 시간에 듣는 수업 ↔ 맞바꿀 선생님)
+                        <>
+                          <div className="truncate font-semibold">{pt.cls}</div>
+                          <div className="truncate text-muted">{pt.what}</div>
+                        </>
+                      ) : occs.length > 0 ? (
                         (() => {
                           const r = props.render(occs[0], occs);
                           const color = r.badge && !r.square ? SET_COLORS[r.badge] : undefined;
@@ -1700,10 +1708,10 @@ function BoardGrid(props: {
                       ) : null}
                       {/* 수업이 없는 교체 불가 칸: 가운데 사유(옮길 수 있다는 안내가 뜰 때는 그 안내를 먼저) */}
                       {bg === "hatch-block" && !occs.length && !abs && !isSource && !(v && v.kind !== "blocked" && !quiet) && <BlockTag label={block} />}
-                      {abs && <div className="truncate font-bold text-signal">{abs}</div>}
+                      {abs && !pt && <div className="truncate font-bold text-signal">{abs}</div>}
                       {v && v.kind !== "blocked" && !isSource && !quiet && (
                         <div className={`truncate text-xs font-bold ${v.kind === "ok" ? "text-green-900" : "text-yellow-900"}`}>
-                          {pt ? pt.short : v.kind === "ok" ? (v.mode === "swap" ? "바꾸기 가능" : "옮기기 가능") : ""}
+                          {pt ? (pt.what === "빈 시간" ? "" : pt.short) : v.kind === "ok" ? (v.mode === "swap" ? "바꾸기 가능" : "옮기기 가능") : ""}
                         </div>
                       )}
                       {isSource && (
@@ -1711,12 +1719,12 @@ function BoardGrid(props: {
                           선택함<span className="hidden text-[11px] font-semibold text-muted sm:block">Esc 누르면 취소</span>
                         </div>
                       )}
-                      {occs.some((o) => o.status === "self_study") ? (
+                      {pt || occs.some((o) => o.status === "self_study") ? (
                         null /* 자습은 과목 자리에 '자습'으로 나온다 */
                       ) : occs.some((o) => o.substituted || (draft[o.key]?.teacherId != null && draft[o.key]!.teacherId !== o.origTeacherId)) ? (
                         <div className="text-xs font-bold">대강</div>
                       ) : null}
-                      {pending && <div className="text-xs font-bold text-amber-800">신청 중</div>}
+                      {pending && !pt && <div className="text-xs font-bold text-amber-800">신청 중</div>}
                     </td>,
                   ];
                 })}
