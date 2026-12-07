@@ -10,8 +10,8 @@ export type RequestLine = {
   key: string;
   cls: string;
   subj: string;
-  /** 그 수업 선생님 */
-  teacher: string;
+  /** 그 수업 선생님(코티칭처럼 같은 반·같은 시간에 똑같이 바뀌는 수업은 한 줄로 합쳐 선생님을 모두 적는다) */
+  teachers: string[];
   /** 신청한 선생님이 아닌 다른 선생님 수업 */
   other: boolean;
   /** 원래 자리(이미 옮겨 둔 수업이면 옮기기 전 자리) */
@@ -88,14 +88,33 @@ export async function requestViews(m: Master, reqs: Req[]): Promise<Map<number, 
         key: o.key,
         cls,
         subj: m.names.subject(o.subjectId),
-        teacher: m.names.teacher(o.teacherId),
+        teachers: [m.names.teacher(o.teacherId)],
         other: o.teacherId !== r.teacherId,
         from: slot(from.date, from.period),
         to: moved ? slot(end.date, end.period) : null,
         change: change.join(", ") || (moved ? null : "변경 없음"),
       });
     }
-    out.set(r.id, { lines, others: lines.filter((l) => l.other).length });
+    const merged = mergeCoTeaching(lines);
+    out.set(r.id, { lines: merged, others: merged.filter((l) => l.other).length });
+  }
+  return out;
+}
+
+/** 반·과목·원래 자리·바뀐 뒤·바뀌는 내용이 모두 같은 줄(코티칭)은 한 줄로 합친다. 내 수업과 다른 선생님 수업은 합치지 않는다 */
+function mergeCoTeaching(lines: RequestLine[]): RequestLine[] {
+  const out: RequestLine[] = [];
+  const byKey = new Map<string, RequestLine>();
+  for (const l of lines) {
+    const k = [l.cls, l.subj, l.from, l.to, l.change, l.other].join("|");
+    const same = byKey.get(k);
+    if (same) {
+      if (!same.teachers.includes(l.teachers[0])) same.teachers.push(...l.teachers);
+      continue;
+    }
+    const copy = { ...l, teachers: [...l.teachers] };
+    byKey.set(k, copy);
+    out.push(copy);
   }
   return out;
 }

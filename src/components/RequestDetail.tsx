@@ -25,7 +25,12 @@ export default function RequestDetail({ view }: { view: RequestView }) {
                   <b className="font-semibold">
                     {l.cls} {l.subj}
                   </b>
-                  {l.other && <span className="block text-xs text-amber-900">{l.teacher} 선생님 수업</span>}
+                  {l.other &&
+                    l.teachers.map((t) => (
+                      <span key={t} className="block text-xs text-amber-900">
+                        {t} 선생님 수업
+                      </span>
+                    ))}
                 </td>
                 <td className="mono w-px py-2 pr-3 align-middle whitespace-nowrap">{l.from}</td>
                 <td className="py-2 align-middle text-[#D85A30]">
