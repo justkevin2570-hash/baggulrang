@@ -63,9 +63,11 @@ try {
   Check ([bool]$b0) "실행 폴더가 없으면 건너뛰고 다음 것으로 백업"
 
   Step "2) 둘 다 고장이면 백업 없음"
+  $names = (@(Get-ChildItem $BackupDir | ForEach-Object { $_.Name }) | Sort-Object) -join ", "
   $none = Backup-WithRuntimes @($broken, $broken)
   Check ($null -eq $none) "백업 없음을 알린다"
-  Check (@(Get-ChildItem $BackupDir -Filter "*.db").Count -eq 2) "실패한 백업 이름의 파일이 남지 않았다"
+  $namesAfter = (@(Get-ChildItem $BackupDir | ForEach-Object { $_.Name }) | Sort-Object) -join ", "
+  Check ($namesAfter -eq $names) "실패한 백업은 파일을 남기지 않았다(앞: $names / 뒤: $namesAfter)"
 
   Step "3) DB 구조가 바뀌었는지"
   Check (-not (Test-MigrationsDiffer $rt $rt)) "같은 실행 폴더끼리는 같다"
