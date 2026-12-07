@@ -1083,39 +1083,11 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           // 바깥을 눌러도 닫히지 않는다(취소·Esc로만)
           <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/10 p-4 pt-24">
             <div role="dialog" aria-label="여러 번 바꾸기 안내" className="card w-full max-w-2xl shadow-xl">
-              <span className="rounded bg-yellow-200 px-2 py-0.5 text-[13px] font-bold">노랑 칸 · 여러 번 바꾸기</span>
-              <div className="h2 mt-1.5">한 번 더 옮겨야 합니다</div>
-              <ol className="mt-2.5 border-t border-line text-sm">
-                <li className="flex items-baseline gap-2.5 border-b border-line py-2">
-                  <b className="w-5">{CIRCLED[g.n - 1]}</b>
-                  <span className="min-w-0 flex-1">
-                    <b>{names.teacher(sourceOcc.teacherId)}</b> · {classOf(sourceOcc)} {subj(sourceOcc)} <span className="text-muted">({g.n === 1 ? "누르신 수업" : "옮기는 수업"})</span>
-                  </span>
-                  <span className="mono whitespace-nowrap">
-                    {slotText(sourceOcc.date, sourceOcc.period)} → {slotText(g.d, g.p)}
-                  </span>
-                  <b className="text-green-700">✓</b>
-                </li>
-                <li className="flex items-baseline gap-2.5 border-b border-line py-2">
-                  <b className="w-5">{CIRCLED[g.n] ?? `(${g.n + 1})`}</b>
-                  <span className="min-w-0 flex-1">
-                    <b>{names.teacher(g.mover.teacherId)}</b> · {classOf(g.mover)} {subj(g.mover)} <span className="text-muted">({g.displaced ? "그 칸에 있던 수업" : "그 시간에 원래 있던 수업"})</span>
-                  </span>
-                  <span className="mono whitespace-nowrap">{g.displaced ? `${slotText(g.d, g.p)} → ${slotText(g.mover.date, g.mover.period)}` : slotText(g.mover.date, g.mover.period)}</span>
-                  <b className="text-red-600">!</b>
-                </li>
-              </ol>
-              <p className="mt-2 text-[13px] text-red-700">
-                {names.teacher(g.busy.teacherId)} 선생님은 {slotText(g.other.date, g.other.period)}에 이미 {classOf(g.other)} {subj(g.other)} 수업이 있어 시간이 겹칩니다.
-              </p>
-              <div className="mt-3.5 rounded-lg border-2 border-signal bg-[#fff4ef] px-4 py-3.5">
+              <div className="rounded-lg border-2 border-signal bg-[#fff4ef] px-4 py-3.5">
                 <p className="text-lg leading-snug font-bold">
                   {g.displaced ? "클릭하신" : "겹치는"} <span className="bg-yellow-200 px-1">{who(g.mover)}</span> 수업을
                   <br />
                   어디로 옮길지 클릭해 주세요.
-                </p>
-                <p className="mt-2 text-[13px] text-muted">
-                  아래 <b className="text-ink">{moverName} 시간표로 →</b>를 누르면 이 창이 닫히고 {moverName} 시간표로 바뀝니다. 초록·노랑 칸 가운데 하나를 누르세요.
                 </p>
               </div>
               <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-line pt-3">
