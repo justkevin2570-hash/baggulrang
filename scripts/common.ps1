@@ -473,6 +473,60 @@ function Find-GoodBackup([object[]]$files) {
   return $null
 }
 
+# ── 업데이트가 쓰는 백업 · 되돌리기 ──
+# 주어진 실행 폴더들의 백업 프로그램(scripts\backup.cjs)을 차례로 써서 백업 파일 하나를 만든다. 만든 파일 경로, 모두 안 되면 $null
+#   업데이트는 @(지금 실행 폴더, 새로 받은 실행 폴더)를 넘긴다: 지금 깔린 백업 프로그램이 고장 나 있어도
+#   새 버전의 것으로 백업하고 넘어가, 고친 버전을 받지 못하고 막히는 일이 없게.
+#   (디스크의 backup.ps1 을 부르지 않는다: 새 코드를 받은 뒤라 지금 실행 폴더와 버전이 다를 수 있다)
+function Backup-WithRuntimes([string[]]$runtimeDirs, [string[]]$extraArgs = @()) {
+  $node = Find-Node
+  if (-not $node) { throw "Node.js 를 찾지 못했습니다. 설치.cmd 를 다시 실행하세요." }
+  New-Item -ItemType Directory -Force $BackupDir | Out-Null
+  $env:DB_FILE = $DbFile
+  $tried = 0
+  foreach ($rt in $runtimeDirs) {
+    $cjs = Join-Path $rt "scripts\backup.cjs"
+    if (-not (Test-Path -LiteralPath $cjs)) { continue }
+    if ($tried -gt 0) { Say "  이 백업 프로그램으로는 되지 않아, 새로 받은 버전의 것으로 다시 합니다." Yellow; Start-Sleep -Seconds 1 }
+    $tried++
+    $file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".db")
+    & $node $cjs $file @extraArgs | Out-Host
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).Length -ge 4096) { return $file }
+    Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+  }
+  return $null
+}
+
+# 두 실행 폴더의 DB 구조(마이그레이션 목록)가 다른지. 읽지 못해 알 수 없으면 다르다고 본다
+function Test-MigrationsDiffer([string]$a, [string]$b) {
+  try {
+    $tags = @($a, $b) | ForEach-Object {
+      $j = Get-Content -LiteralPath (Join-Path $_ "drizzle\meta\_journal.json") -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+      (@($j.entries | ForEach-Object { "$($_.tag)" }) -join ",")
+    }
+    return ($tags[0] -ne $tags[1]) -or (-not $tags[0])
+  } catch { return $true }
+}
+
+# 새 버전이 열리지 않아 옛 버전으로 되돌릴 때: DB 도 업데이트 직전 백업으로 되돌린다(서버를 멈춘 채 부른다).
+# 되돌리기 전의 DB(-wal · -shm 까지 그대로)는 지우지 않고 backups\before-rollback-날짜-시각 폴더에 보관한다. 그 폴더를 돌려준다
+function Restore-DbBeforeUpdate([string]$backupFile) {
+  if (-not $backupFile -or -not (Test-Path -LiteralPath $backupFile)) { throw "업데이트 직전 백업 파일이 없습니다." }
+  $aside = Join-Path $BackupDir ("before-rollback-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+  New-Item -ItemType Directory -Force $aside | Out-Null
+  foreach ($f in @($DbFile, "$DbFile-wal", "$DbFile-shm")) {
+    if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination $aside -ErrorAction Stop }
+  }
+  # 백업을 옆에 먼저 복사해 두고, 서버가 쓰던 임시 파일(-wal, -shm)을 지운 뒤 바꿔 끼운다(남은 -wal 이 되돌린 DB 에 덧씌워지지 않게 꼭 지운다)
+  $tmp = "$DbFile.restoring"
+  Copy-Item -LiteralPath $backupFile -Destination $tmp -Force -ErrorAction Stop
+  foreach ($f in @("$DbFile-wal", "$DbFile-shm")) {
+    if (Test-Path -LiteralPath $f) { Invoke-Retry { Remove-Item -LiteralPath $f -Force -ErrorAction Stop } "자료의 임시 파일을 지우지" 5 }
+  }
+  Invoke-Retry { Move-Item -LiteralPath $tmp -Destination $DbFile -Force -ErrorAction Stop } "자료 파일을 되돌리지" 5
+  return $aside
+}
+
 # 서버 스크립트(runtime\scripts\*.cjs)를 DB 위치를 알려 주고 실행. 종료 코드를 돌려준다
 function Invoke-DbScript([string]$name, [string[]]$scriptArgs = @()) {
   $node = Find-Node

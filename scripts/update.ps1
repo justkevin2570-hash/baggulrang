@@ -1,8 +1,12 @@
-﻿# 업데이트: 백업 → 새 코드 받기 → 새 실행 폴더 받기(서버는 켜 둔 채) → 서버 잠깐 멈추고 바꿔 끼우기 → 다시 켜기.
+﻿# 업데이트: 새 코드 받기 → 새 실행 폴더 받기(서버는 켜 둔 채) → 서버 잠깐 멈추고 백업 → 바꿔 끼우기 → 다시 켜기.
+# 백업은 서버를 멈춘 바로 뒤에 한다(백업과 바꿔 끼우기 사이에 바뀌는 자료가 없게). 지금 깔린 백업 프로그램으로 안 되면
+#   새로 받은 버전의 백업 프로그램으로 한 번 더 하고, 그래도 안 되면 아무것도 바꾸지 않고 서버를 다시 켠다.
 # 새 실행 폴더는 GitHub 이 master 마다 미리 만들어 둔 것을 받는다(1분 안팎. 확인값·버전이 맞을 때만).
 #   방금 올라온 버전이면 GitHub 이 다 만들 때까지 기다리고(최대 15분), 그래도 없으면 이 PC 에서 직접 만든다(npm ci → next build, 몇 분).
 #   이미 최신이면 아무것도 바꾸지 않는다(그래도 다시 받으려면 -Force).
 # DB 구조 변경은 서버가 켜질 때 자동 적용된다. 새 버전이 열리지 않으면 옛 실행 폴더로 저절로 되돌린다.
+#   새 버전이 DB 구조를 바꾸는 버전이었으면 DB 도 위의 백업으로 되돌린다(옛 프로그램이 새 구조의 DB 를 쓰지 않게).
+#   되돌리기 전의 DB 는 backups\before-rollback-… 폴더에 보관한다.
 # 서버를 멈춘 뒤 어디서 실패하든(바꿔 끼우기·작업 등록 등) 실행 폴더를 맞춰 두고 서버를 다시 켠 뒤 끝낸다(꺼진 채 끝나지 않게).
 # 실행: 바탕화면 '바꿀랑 업데이트' 더블클릭(관리자 권한 창에서 '예'), 또는  powershell -ExecutionPolicy Bypass -File scripts\update.ps1
 # 새 코드를 받는 방법은 둘 중 하나(알아서 고른다):
@@ -101,10 +105,6 @@ try { if (Repair-Runtime) { Say "실행 폴더가 없어 지난번 것으로 되
 # 예전 이름(timetable)으로 설치된 PC 면 바꿀랑 이름으로 옮긴다(자료 폴더 · DB · 작업 스케줄러 · 방화벽 규칙)
 $null = Move-OldNames
 
-Say "▶ 백업" Cyan
-& (Join-Path $PSScriptRoot "backup.ps1")
-if ($LASTEXITCODE -ne 0) { Fail "백업이 안 되어 업데이트를 멈췄습니다." }
-
 Say "▶ 새 코드 받기" Cyan
 if ($linked) {
   git fetch -q origin master
@@ -134,6 +134,9 @@ if ($linked) {
   }
   # 코드도 실행 폴더도 이미 최신이면 바꿀 것이 없다(서버를 멈추지 않는다). 바로가기 주소만 지금 것으로 맞춘다
   if (-not $Force -and $latest -eq (Get-CodeCommit) -and $latest -eq (Get-RuntimeCommit)) {
+    # 바꿀 것이 없어도 예전처럼 백업은 하나 만든다(서버는 켜 둔 채)
+    Say "▶ 백업" Cyan
+    if (-not (Backup-WithRuntimes @($RuntimeDir) @("--prune", "--usb"))) { Fail "백업이 되지 않습니다. 위의 문구를 관리하는 분께 보여 주세요(프로그램은 이미 최신 버전입니다)." }
     try { Write-DesktopShortcuts } catch { }
     Say "이미 최신 버전입니다($($latest.Substring(0, 7))). 바꾼 것이 없습니다." Green
     Say "5초 뒤 이 창은 저절로 닫힙니다." Gray
@@ -171,11 +174,20 @@ try {
   Get-Runtime $commit $manifest
 } catch { Fail "$($_.Exception.Message)`n지금 쓰던 버전은 그대로 켜져 있습니다." }
 
-Say "▶ 바꿔 끼우기(잠깐 멈춤)" Cyan
-# 바꿔 끼우는 동안 서버 지킴이가 실행 폴더를 건드리지 않게 표시해 두고, 이제부터 실패하면 서버를 다시 켜고 끝낸다
+$newRuntime = Join-Path $Root "runtime.new"
+# 새 버전이 DB 구조를 바꾸는지(새 버전이 열리지 않아 되돌릴 때 DB 도 되돌릴지 정한다)
+$schemaChanged = Test-MigrationsDiffer $RuntimeDir $newRuntime
+
+Say "▶ 백업(서버를 잠깐 멈춥니다)" Cyan
+# 바꿔 끼우는 동안 서버 지킴이 · 자동 백업이 끼어들지 않게 표시해 두고, 이제부터 실패하면 서버를 다시 켜고 끝낸다
 Set-Content -Path (Get-UpdateMark) -Value (Get-Date -Format "yyyy-MM-dd HH:mm:ss") -Encoding UTF8
 $script:ServerStopped = $true
 Stop-AppServer
+# 지금 실행 폴더의 백업 프로그램으로, 안 되면 새로 받은 버전의 것으로(USB 복사 · 오래된 백업 정리는 서버를 오래 멈추지 않게 다음 자동 백업에 맡긴다)
+$backupFile = Backup-WithRuntimes @($RuntimeDir, $newRuntime)
+if (-not $backupFile) { Fail "백업이 안 되어 업데이트를 멈췄습니다. 아무것도 바꾸지 않았습니다. 위의 문구를 관리하는 분께 보여 주세요." }
+
+Say "▶ 바꿔 끼우기" Cyan
 try { Switch-Runtime } catch { Fail "새 버전으로 바꿔 끼우지 못했습니다: $($_.Exception.Message)" }
 # 서버·백업 작업 등록을 지금 방식으로 맞춘다
 try { & (Join-Path $PSScriptRoot "server-task.ps1") } catch { Say "서버 작업을 새로 등록하지 못했습니다(지금 등록된 것으로 켭니다): $($_.Exception.Message)" Yellow }
@@ -190,11 +202,23 @@ if (-not (Wait-AppReady 180)) {
   Stop-AppServer
   $undone = $false
   try { $undone = Undo-SwitchRuntime } catch { Say $_.Exception.Message Yellow }
+  $dbNote = ""
   if ($undone) {
+    if ($schemaChanged) {
+      # 새 버전이 DB 구조를 바꿨을 수 있다: 옛 프로그램에 맞게 DB 도 업데이트 직전 백업으로 되돌린다(되돌리기 전 것은 보관)
+      Set-Content -Path (Get-UpdateMark) -Value (Get-Date -Format "yyyy-MM-dd HH:mm:ss") -Encoding UTF8
+      try {
+        $aside = Restore-DbBeforeUpdate $backupFile
+        $dbNote = "`n새 버전이 자료 구조를 바꾸는 버전이라, 자료도 업데이트 직전 백업으로 되돌렸습니다.`n되돌리기 전 자료는 $aside 에 보관했습니다(업데이트하는 몇 분 사이에 넣은 교체가 있다면 관리하는 분께 이 폴더를 알려 주세요)."
+      } catch {
+        $dbNote = "`n자료는 업데이트 직전 상태로 되돌리지 못했습니다($($_.Exception.Message)).`n업데이트 직전 백업: $backupFile"
+      }
+      Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
+    }
     Start-AppServer
-    if (Wait-AppReady 120) { $script:ServerStopped = $false; Fail "옛 버전으로 되돌렸습니다(지금은 예전처럼 쓸 수 있습니다). 위의 기록을 관리하는 분께 보여 주세요." }
+    if (Wait-AppReady 120) { $script:ServerStopped = $false; Fail "옛 버전으로 되돌렸습니다(지금은 예전처럼 쓸 수 있습니다). 위의 기록을 관리하는 분께 보여 주세요.$dbNote" }
   }
-  Fail "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요. 데이터는 백업($BackupDir)에 있습니다."
+  Fail "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요. 데이터는 백업($BackupDir)에 있습니다.$dbNote"
 }
 $script:ServerStopped = $false
 # 바탕화면 바로가기도 새 이름·아이콘으로(이름이 바뀐 버전에서 넘어올 때)

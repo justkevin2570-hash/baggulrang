@@ -32,6 +32,8 @@ $file = Join-Path $BackupDir ("baggulrang-" + (Get-Date -Format "yyyyMMdd-HHmmss
 
 $tries = if ($Auto) { 4 } else { 1 }
 for ($i = 1; $i -le $tries; $i++) {
+  # 다시 하려고 기다리는 사이 업데이트가 시작됐으면 그만둔다
+  if ($Auto -and $i -gt 1 -and (Test-UpdateRunning)) { Say "업데이트 중이라 이번 자동 백업은 건너뜁니다." Gray; Stop-Backup 0 }
   $code = Invoke-DbScript "backup" @($file, "--prune", "--usb")
   if ($code -eq 0 -and (Test-Path $file) -and (Get-Item $file).Length -ge 4096) { break }
   Remove-Item $file -ErrorAction SilentlyContinue

@@ -68,6 +68,10 @@ jobs:
         shell: pwsh
         run: ./scripts/ci-backup-check.ps1
 
+      - name: 업데이트의 백업 · 되돌리기 확인(학교 PC 와 같은 Windows PowerShell 5.1)
+        shell: powershell
+        run: ./scripts/ci-update-check.ps1
+
       - name: ZIP · runtime.json 만들기
         shell: pwsh
         run: |
