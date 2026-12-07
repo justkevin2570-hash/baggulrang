@@ -11,7 +11,9 @@ import { Notice } from "@/components/AdminHead";
 import VacancyList from "@/components/VacancyList";
 import RequestDetail from "@/components/RequestDetail";
 import { requestViews } from "@/lib/server/requestView";
-import { formatDateLong, formatDateShort, formatStamp, todayKST } from "@/lib/timetable/dates";
+import { addDays, formatDateLong, formatDateShort, formatStamp, isSchoolDay, todayKST } from "@/lib/timetable/dates";
+import { backupOverdue } from "@/lib/backupWarn";
+import { loadEvents } from "@/lib/server/eventRows";
 import { setAdmin } from "./actions";
 import { outsideStatus } from "@/lib/server/outsideView";
 import { decide, publish } from "../requests/actions";
@@ -47,19 +49,30 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
     s.termEnd && today > s.termEnd ? { text: `학기가 끝났습니다(학기 끝 ${formatDateShort(s.termEnd)}). 새 학기 날짜를 적어 주세요`, href: "/admin/settings/school", label: "학기 적기" } : null,
   ].filter((x): x is { text: string; href: string; label: string } => !!x);
 
-  // 마지막 백업: scripts/backup.ps1 이 성공할 때 적는다. 사흘 넘게 없으면 알린다
+  // 마지막 백업: scripts/backup.ps1 이 성공할 때 적는다. 수업하는 날 하루가 백업 없이 지나가면 알린다(src/lib/backupWarn.ts)
   const backupAt = s.lastBackupAt ? new Date(s.lastBackupAt) : null;
-  const backupDays = backupAt ? (Date.now() - backupAt.getTime()) / 86_400_000 : null;
-  const backupText = backupAt
-    ? `마지막 백업 ${(() => {
+  const backupStamp = backupAt
+    ? (() => {
         const k = new Date(backupAt.getTime() + 9 * 3_600_000); // 한국 시각
         const hm = `${String(k.getUTCHours()).padStart(2, "0")}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
         const day = k.toISOString().slice(0, 10);
         return day === today ? `오늘 ${hm}` : `${formatDateShort(day)} ${hm}`;
-      })()}`
-    : "자동 백업 기록이 아직 없습니다(교무실 PC에서 9시~19시 매시 정각에 합니다)";
-  if (backupDays != null && backupDays > 3)
-    todo.push({ text: `마지막 백업이 ${Math.floor(backupDays)}일 전입니다. 교무실 PC가 꺼져 있었거나 백업이 실패하고 있습니다`, href: "/help#backup", label: "백업 방법 보기" });
+      })()
+    : null;
+  const backupText = backupStamp ? `마지막 백업 ${backupStamp}` : "자동 백업 기록이 아직 없습니다(교무실 PC에서 9시~19시 매시 정각에 합니다)";
+  // 수업하는 날: 평일 · 학기 안 · 학교 전체가 종일 '수업 하지 않음'인 행사가 아닌 날(주말 · 방학 · 휴업일 뒤에 괜히 알리지 않게)
+  const offEvents = (await loadEvents(addDays(today, -60), today)).filter((ev) => ev.cancelsLessons && ev.scope === "all" && ev.periods.length === 0);
+  const isClassDay = (d: string) => isSchoolDay(d) && (!s.termStart || d >= s.termStart) && (!s.termEnd || d <= s.termEnd) && !offEvents.some((ev) => d >= ev.dateFrom && d <= ev.dateTo);
+  // 한 번도 백업하지 않은 것은 시간표가 들어 있을 때만 알린다(막 설치한 빈 학교는 알리지 않음)
+  const backupLate = (backupAt != null || m.currentLessons.length > 0) && backupOverdue(backupAt ? backupAt.getTime() : null, Date.now(), isClassDay);
+  if (backupLate)
+    todo.push({
+      text: backupStamp
+        ? `마지막 백업이 ${backupStamp}입니다. 그 뒤로 수업하는 날에 백업이 되지 않았습니다. 교무실 PC가 꺼져 있었거나 백업이 실패하고 있습니다`
+        : "자동 백업이 한 번도 되지 않았습니다. 교무실 PC에서 백업이 실패하고 있을 수 있습니다",
+      href: "/help#backup",
+      label: "백업 방법 보기",
+    });
   // USB 백업: PC 디스크가 고장 나도 살릴 수 있게. 한 번도 없거나 7일 넘으면 알린다
   const usb = readUsbStatus(DB_FILE);
   const usbDays = usb ? (Date.now() - Date.parse(usb.at)) / 86_400_000 : null;
@@ -189,7 +202,7 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
           </span>
           <span>오늘 복무: {absNames.length ? absNames.join(", ") : "없음"}</span>
           <span className="ml-auto inline-flex items-center gap-1.5">
-            {backupDays != null && backupDays <= 3 ? <IconCloudCheck size={17} stroke={1.75} aria-hidden /> : <IconCloudOff size={17} stroke={1.75} className="text-amber-700" aria-hidden />}
+            {backupAt && !backupLate ? <IconCloudCheck size={17} stroke={1.75} aria-hidden /> : <IconCloudOff size={17} stroke={1.75} className="text-amber-700" aria-hidden />}
             {backupText}
           </span>
         </div>
