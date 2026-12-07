@@ -1202,6 +1202,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           <p className="self-center text-[13px] text-muted" aria-live="polite">
             {toMoveKeys.has(sourceOcc.key) ? "이 수업이 다른 수업과 겹칩니다. " : ""}
             <b className="bg-green-200 px-1 text-ink">초록 칸</b> 바로 바꾸기 · <b className="bg-yellow-200 px-1 text-ink">노랑 칸</b> 여러 번 바꾸기
+            {" "}· <b className="bg-neutral-200 px-1 text-ink">회색 칸</b> {teacherId === data.myTeacherId ? "내 수업" : `${names.teacher(teacherId)} 선생님 수업`}
           </p>
         )}
         {data.myTeacherId != null && teacherId !== data.myTeacherId && (
@@ -1600,6 +1601,8 @@ function BoardGrid(props: {
                   const quiet = !!v && v.kind !== "blocked" && !!props.quiet?.(d, p);
                   const abs = off ? undefined : props.absence?.(d, p);
                   const isSource = occs.some((o) => sourceKeys.has(o.key));
+                  // 이 선생님의 다른 수업이 있는 칸(선생님 시간표): 노랑 대신 옅은 회색, 칸에는 원래 수업을 그대로 적는다(눌러서 여러 번 바꾸기는 그대로)
+                  const mine = !!props.partner && v?.kind === "chain" && !quiet && !isSource && occs.length > 0;
                   const changed = occs.some((o) => draft[o.key]);
                   const pending = occs.some((o) => props.pendingKeySet.has(o.key) || (o.overrideId != null && o.overrideId < 0));
                   const confirmed = occs.some((o) => o.overrideId != null && o.overrideId > 0);
@@ -1615,6 +1618,8 @@ function BoardGrid(props: {
                       ? "bg-indigo-100"
                       : v?.kind === "ok" && !quiet
                       ? "bg-green-200 hover:bg-green-300"
+                      : mine
+                        ? "bg-neutral-200 hover:bg-neutral-300"
                       : v?.kind === "chain" && !quiet
                         ? "bg-yellow-200 hover:bg-yellow-300"
                         : changed
@@ -1632,8 +1637,8 @@ function BoardGrid(props: {
                                     : "";
                   // 칸보다 긴 이름은 …로 줄이므로 마우스를 올리면 전체를 보여 준다
                   const full = occs.length ? (({ title: t, sub }) => `${t} ${sub}`)(props.render(occs[0], occs)) : tr ? `원래 ${tr.title} ${tr.sub}` : "";
-                  const pt = v && v.kind !== "blocked" && !isSource && !quiet ? props.partner?.(d, p) : undefined;
-                  const title = [pt?.long ?? "", v?.kind === "chain" && !quiet ? `여러 번 바꾸기: 누르면 이어서 옮길 수업을 알려 드립니다(${v.reasons.join(" ")})` : "", full, v?.kind === "blocked" && !isSource ? `옮길 수 없음: ${v.reasons.join(" ")}` : "", block !== undefined ? `교체 불가 시간${block ? `(${block})` : ""}: 바꾸면 경고가 나옵니다` : "", pending ? "승인을 기다리는 수업" : "", confirmed ? "이미 바뀐 수업" : ""].filter(Boolean).join(" · ");
+                  const pt = v && v.kind !== "blocked" && !isSource && !quiet && !mine ? props.partner?.(d, p) : undefined;
+                  const title = [pt?.long ?? "", mine ? "수업이 있는 칸: 누르면 여러 번 바꾸기(이 수업을 이어서 옮깁니다)" : v?.kind === "chain" && !quiet ? `여러 번 바꾸기: 누르면 이어서 옮길 수업을 알려 드립니다(${v.reasons.join(" ")})` : "", full, v?.kind === "blocked" && !isSource ? `옮길 수 없음: ${v.reasons.join(" ")}` : "", block !== undefined ? `교체 불가 시간${block ? `(${block})` : ""}: 바꾸면 경고가 나옵니다` : "", pending ? "승인을 기다리는 수업" : "", confirmed ? "이미 바뀐 수업" : ""].filter(Boolean).join(" · ");
                   const dim = v?.kind === "blocked" && !isSource;
                   return [
                     periodCell,
@@ -1681,7 +1686,7 @@ function BoardGrid(props: {
                       {/* 수업이 없는 교체 불가 칸: 가운데 사유(옮길 수 있다는 안내가 뜰 때는 그 안내를 먼저) */}
                       {bg === "hatch-block" && !occs.length && !abs && !isSource && !(v && v.kind !== "blocked" && !quiet) && <BlockTag label={block} />}
                       {abs && !pt && <div className="truncate font-bold text-signal">{abs}</div>}
-                      {v && v.kind !== "blocked" && !isSource && !quiet && (
+                      {v && v.kind !== "blocked" && !isSource && !quiet && !mine && (
                         <div className={`truncate text-xs font-bold ${v.kind === "ok" ? "text-green-900" : "text-yellow-900"}`}>
                           {pt ? (pt.what === "빈 시간" ? "" : pt.short) : v.kind === "ok" ? (v.mode === "swap" ? "바꾸기 가능" : "옮기기 가능") : ""}
                         </div>
