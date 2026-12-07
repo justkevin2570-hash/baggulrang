@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans_KR } from "next/font/google";
 import "./globals.css";
+import MobileGate from "@/components/MobileGate";
 
 // 글꼴은 앱을 만들 때(빌드) 한 번 내려받아 교무실 PC가 직접 준다. 학교망이 Google Fonts 를 막거나 느려도 같은 모양
 const plexSans = IBM_Plex_Sans_KR({ weight: ["400", "500", "600", "700"], subsets: ["latin"], display: "swap", variable: "--font-plex-sans" });
@@ -28,7 +29,10 @@ export const viewport: Viewport = { themeColor: "#FF6F61", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko" className={`${plexSans.variable} ${plexMono.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <MobileGate />
+        {children}
+      </body>
     </html>
   );
 }

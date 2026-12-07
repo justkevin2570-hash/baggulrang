@@ -46,7 +46,7 @@ Docker(PostgreSQL)로 쓰던 PC는 **'바꿀랑 업데이트'가 아니라 `설�
    - 옮기고 나면 예전 컨테이너는 멈춰 두고 **지우지 않습니다**(PC를 켜도 다시 뜨지 않게만). 며칠 써 보고 문제가 없으면 Docker Desktop을 지워도 됩니다.
    - Docker Desktop이 꺼져 있으면 켜 보고, 그래도 안 되면 "예전 데이터 없이 새로 시작할까요?"를 묻습니다. 데이터가 있던 PC라면 **아니요** → Docker를 켠 뒤 다시 실행하세요.
 3. 예전 Docker 판이 최신(마이그레이션 0026까지)이어야 옮길 수 있습니다. 아니라고 나오면 예전 방식으로 먼저 업데이트한 뒤 다시 합니다.
-4. 예전 Docker 판에서 **HTTPS를 쓰던 PC**는 옮긴 뒤 `scripts\https.ps1`을 한 번 실행합니다(아래 6번). `.env`에 남아 있는 주소·토큰을 그대로 쓰므로 Enter만 누르면 됩니다. 옛 caddy 컨테이너는 옮기기 때 함께 멈춥니다. 그 전까지는 로그인이 안 될 수 있습니다(설치 결과에도 안내가 나옵니다).
+4. 예전 Docker 판에서 **HTTPS를 쓰던 PC**는 옮긴 뒤 `scripts\https.ps1`을 한 번 실행합니다. `.env`에 남아 있는 주소·토큰을 그대로 쓰므로 Enter만 누르면 됩니다. 옛 caddy 컨테이너는 옮기기 때 함께 멈춥니다. 그 전까지는 로그인이 안 될 수 있습니다(설치 결과에도 안내가 나옵니다).
 
 아래 0~5번은 같은 일을 **손으로 하는 방법**입니다. `설치.cmd`가 잘 안 될 때 참고하세요.
 
@@ -153,70 +153,7 @@ powershell -ExecutionPolicy Bypass -File scripts\backup-task.ps1
 
 ---
 
-## 6. HTTPS 켜기 (나중에: 휴대폰 '앱 설치'·알림에 필요)
-
-PC로만 쓰는 동안에는 건너뛰어도 됩니다. 휴대폰으로도 쓰기로 하면 정보부와 도메인·인증서 접속을 상의한 뒤 진행합니다.
-
-HTTPS를 켜면 `https://baggulrang.○○.kr` 같은 자물쇠 주소로 쓰게 되고, 교내 와이파이에서 비밀번호를 엿볼 수 없게 됩니다.
-인증서는 무료(Let's Encrypt)이고 3개월마다 **저절로 갱신**됩니다. 교내 PC는 밖에서 들어올 수 없으므로 "주소 주인 확인"을 **DNS 기록**으로 합니다(Cloudflare DNS).
-이 일은 **Caddy**라는 작은 프로그램(`caddy.exe`)이 합니다. `https://주소`로 들어온 요청을 앱(`localhost:3000`)에 넘기고 인증서를 받아 갱신합니다. 앱 서버처럼 작업 스케줄러(`baggulrang https`)가 PC를 켤 때 띄웁니다(Windows 로그인 없이도).
-
-### 가. 개인 도메인으로 (가장 간단)
-
-1. 도메인을 하나 삽니다(영문 주소, 예: `ourtt.kr`, 1년 1~2만 원, 가비아 등 국내 업체도 됩니다). [Cloudflare](https://dash.cloudflare.com/)(무료)에 가입해 그 도메인을 추가하고, 도메인을 산 곳에서 **네임서버를 Cloudflare가 알려 주는 두 개로** 바꿉니다(반영까지 몇 시간 걸릴 수 있음).
-2. Cloudflare › 그 도메인 › **DNS › 레코드 추가**
-   - 유형 `A`, 이름 `baggulrang`, IPv4 주소 = **교내 고정 IP**(예: `10.20.30.40`)
-   - **프록시 상태: 끔(회색 구름, DNS만)** ← 꼭 끄기. 켜면 접속이 Cloudflare를 거칩니다.
-3. Cloudflare › 오른쪽 위 프로필 › **API 토큰 › 토큰 만들기 › 'DNS 영역 편집' 템플릿** → 영역: 그 도메인만 → 만든 토큰을 복사합니다.
-4. 프로젝트 폴더에서 PowerShell을 열고 실행합니다(관리자 권한 창이 뜨면 '예').
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\https.ps1
-   ```
-   주소(`baggulrang.ourtt.kr`)와 토큰(마우스 오른쪽 클릭으로 붙여 넣기)을 물으면 적습니다. 나머지는 스크립트가 합니다.
-   - `.env`에 `DOMAIN`·`CF_API_TOKEN`을 적고
-   - Cloudflare 모듈이 든 `caddy.exe`를 caddyserver.com 공식 내려받기에서 `C:\BaggulrangData\caddy\`에 받고(처음 한 번, 약 50MB)
-   - `Caddyfile`을 그 폴더로 옮겨 적어 `caddy validate`로 검사하고(토큰 모양이 틀리면 여기서 알려 줌)
-   - 방화벽 80·443번을 열고, 작업 스케줄러 `baggulrang https`를 등록해 켜고
-   - `.env`의 `INSECURE_COOKIES`를 비운 뒤(로그인 쿠키는 https에서만) 앱 서버를 다시 켭니다.
-   - 마지막에 인증서를 받을 때까지(1~3분) 기다렸다가 결과를 알려 줍니다. 바탕화면 '바꿀랑 (교사)'도 새 주소(https)로 바뀝니다('바꿀랑 (관리자)'는 그대로 localhost).
-5. 휴대폰(교사 와이파이)과 선생님 PC에서 `https://baggulrang.ourtt.kr`을 엽니다. 이제부터는 이 주소를 안내합니다.
-
-토큰이나 주소를 바꿀 때도 `scripts\https.ps1`만 다시 실행하면 됩니다. 업데이트('바꿀랑 업데이트')는 HTTPS 등록을 그대로 두고, 새 `Caddyfile`이 검사를 통과할 때만 바꿔 끼웁니다.
-
-| 하고 싶은 일 | 명령(프로젝트 폴더에서) |
-|---|---|
-| HTTPS 끄기(내부망 http로 되돌리기) | `powershell -ExecutionPolicy Bypass -File scripts\https.ps1 -Off` (작업·방화벽 규칙을 지우고 `INSECURE_COOKIES=1`. 받은 인증서는 남겨 둠) |
-| caddy.exe 새로 받기 | `powershell -ExecutionPolicy Bypass -File scripts\https.ps1 -NewCaddy` |
-| HTTPS만 다시 켜기 | 관리자 PowerShell: `Stop-ScheduledTask "baggulrang https"; Start-ScheduledTask "baggulrang https"` |
-
-기록은 `C:\BaggulrangData\logs\caddy.log`(Caddy 출력), `run-caddy.log`(켜고 멈춘 때). 인증서와 Caddy 설정은 `C:\BaggulrangData\caddy\`에 있습니다.
-
-### 나. 학교 도메인으로 (교육청 DNS)
-
-학교 DNS는 보통 교육청이 관리해 자동 갱신용 접근(API)을 주지 않습니다. 그래서 **처음 한 번만** 학교 DNS에 기록 두 개를 만들고, 갱신은 Cloudflare 쪽에서 자동으로 합니다(위 '가'의 개인 도메인이 함께 필요).
-
-1. 학교 DNS(정보부·교육청)에 요청:
-   - `baggulrang.○○.hs.kr` → `A` → 교내 고정 IP
-   - `_acme-challenge.baggulrang.○○.hs.kr` → `CNAME` → `_acme-challenge.baggulrang.ourtt.kr`
-2. `.env`에 한 줄을 더합니다(메모장): `ACME_OVERRIDE_DOMAIN=_acme-challenge.baggulrang.ourtt.kr`
-   (`Caddyfile`은 고치지 않습니다. 스크립트가 옮겨 적을 때 그 줄을 켭니다.)
-3. '가'의 3~5번을 따르고, 주소를 물으면 `baggulrang.○○.hs.kr`을 적습니다.
-
-### 안 될 때
-
-| 증상 | 확인할 것 |
-|---|---|
-| "설정 검사에 실패" · `API token ... appears invalid` | 토큰을 앞뒤 따옴표·빈칸 없이 붙여 넣었는지. 스크립트를 다시 실행해 토큰을 새로 붙여 넣기 |
-| "인증서를 받지 못했습니다" · 기록에 `403`·`Authentication` | 토큰 권한이 그 도메인의 'DNS 편집'인지(Cloudflare › API 토큰). 고친 뒤 스크립트를 다시 실행 |
-| "80·443 번을 이미 다른 프로그램이 쓰고 있습니다" | IIS 등 다른 웹 서버를 끄기. 예전 Docker 판에서 넘어온 PC면 옛 caddy 컨테이너(`docker ps`로 이름 확인 → `docker stop 이름`) |
-| caddy.exe를 받지 못함 | 이 PC에서 `caddyserver.com`에 접속되는지(학교 인터넷 차단). 다른 PC에서 같은 주소로 받아 `C:\BaggulrangData\caddy\caddy.exe`에 두고 다시 실행해도 됩니다 |
-| 휴대폰에서 주소를 못 찾음 | 학교 DNS가 '바깥 주소 → 교내 IP' 응답을 막을 수 있습니다(DNS 리바인딩 보호). 정보부에 그 이름만 허용해 달라고 요청 |
-| 자물쇠 주소는 열리는데 로그인이 안 됨 | `.env`의 `INSECURE_COOKIES`가 비어 있는지. `scripts\restart-server.ps1`로 앱 다시 켜기 |
-| `http://IP:3000`으로 로그인이 안 됨 | HTTPS를 켜면 정상입니다(보안 쿠키는 https에서만). 선생님들께 새 https 주소를 안내 |
-
----
-
-## 7. 문제가 생겼을 때
+## 6. 문제가 생겼을 때
 
 | 증상 | 확인할 것 |
 |---|---|

@@ -44,7 +44,7 @@
 
 **자세한 안내**
 - 그림으로 보는 설명서(수첩): 받은 폴더의 `public/guide/admin.html`(관리자 설치) · `teacher.html`(선생님) · `outside-view.html`(학교 밖 보기)을 브라우저로 여세요. 설치한 뒤에는 바꿀랑 로그인 화면 아래 링크로도 열립니다(로그인 없이).
-- 손으로 설치하기, HTTPS(휴대폰 앱 설치 · 알림), 백업 · 되살리기, 문제 해결: [docs/school-install.md](docs/school-install.md)
+- 손으로 설치하기, 백업 · 되살리기, 문제 해결: [docs/school-install.md](docs/school-install.md)
 - 학교 밖에서 휴대폰으로 보기(학교 PC가 꺼져도, 실명·복무 제외): [docs/outside-view.md](docs/outside-view.md)
 
 ## 라이선스 · 무료로 쓰기
@@ -101,7 +101,7 @@
 
 ### 3차 개선으로 달라진 것
 - **복무 화면**(관리 › 복무): 출장·연가 등을 직접 적거나 지웁니다. 종일·여러 날도 됩니다.
-- **로그인**: 로그인한 적 있는 PC·휴대폰은 남이 내 아이디를 틀려도 잠기지 않습니다. 공용 PC로 로그인하면 위쪽에 표시됩니다.
+- **로그인**: 로그인한 적 있는 PC는 남이 내 아이디를 틀려도 잠기지 않습니다. 공용 PC로 로그인하면 위쪽에 표시됩니다.
 - **엑셀 가져오기**: 날짜를 정해 바꿔 둔 시간표가 있어도, 새 시작일부터는 새 시간표만 나옵니다.
 - 기본 시간표 편집에서 지난 날짜를 고르면 그때의 시간표를 볼 수 있습니다(보기만).
 
@@ -156,11 +156,10 @@ http://localhost:3000 접속. 데모 계정:
 - **데이터는 `C:\BaggulrangData`**(DB `baggulrang.db`, `backups`, `logs`). OneDrive 같은 동기화 폴더 밖 고정 자리입니다(`BAGGULRANG_DATA` 환경 변수로 바꿀 수 있음).
 - 내부망 http로만 쓴다면 `.env` 에 `INSECURE_COOKIES=1`(설치.cmd 가 넣습니다).
 - **처음 설치는 `setup`** 으로 관리자 계정 하나만 만듭니다(데모 데이터 없음, 기존 데이터는 건드리지 않음). 관리자 비밀번호를 잊으면: `$env:DB_FILE="C:\BaggulrangData\baggulrang.db"; node runtime\scripts\setup.cjs <아이디> <새 비밀번호>`
-- 모든 사용자(관리자 포함)는 위쪽 메뉴의 **비밀번호**에서 자기 비밀번호를 바꿀 수 있습니다. 바꾸면 다른 PC · 휴대폰의 로그인은 끊깁니다.
+- 모든 사용자(관리자 포함)는 위쪽 메뉴의 **비밀번호**에서 자기 비밀번호를 바꿀 수 있습니다. 바꾸면 다른 PC의 로그인은 끊깁니다.
 - `db:seed`(데모 데이터)는 **기존 데이터를 모두 지우고** 가짜 계정을 만들기 때문에, 운영 서버(`NODE_ENV=production`)이거나 실제 계정이 있으면 `--force` 없이는 실행되지 않습니다.
 - **예전 Docker(PostgreSQL) 판에서 넘어오기**: `설치.cmd` 가 Docker 의 DB 컨테이너를 찾아 `scripts/pg-to-sqlite.ts` 로 옮기고 표마다 행 수를 대조합니다(직접: `npm run db:from-pg -- --docker` 또는 `--url postgresql://…`).
 - 손으로 설치하는 순서, 문제 해결은 [docs/school-install.md](docs/school-install.md), 정보부에 드릴 협조 요청서는 [docs/it-request.md](docs/it-request.md)에 있습니다.
-- **HTTPS(선택, 휴대폰 '앱 설치'·알림에 필요)**: 관리자 PowerShell 에서 `scripts\https.ps1` 하나로 켭니다. 주소(`DOMAIN`)와 Cloudflare DNS 편집 토큰(`CF_API_TOKEN`)을 물어 `.env` 에 적고, caddyserver.com 공식 내려받기에서 Cloudflare DNS 모듈이 든 `caddy.exe` 를 `C:\BaggulrangData\caddy\` 에 받아 `Caddyfile` 을 `caddy validate` 로 검사한 뒤, 작업 스케줄러 `baggulrang https`(SYSTEM, PC 켤 때, `scripts/run-caddy.ps1` 이 멈추면 다시 켬)로 띄웁니다. 방화벽 80·443, `INSECURE_COOKIES` 비우기, 앱 서버 다시 켜기까지 합니다. 인증서는 Let's Encrypt DNS-01(교내 PC 라 밖에서 들어올 필요 없음)이고 저절로 갱신됩니다. 끄기는 `-Off`, `caddy.exe` 새로 받기는 `-NewCaddy`. `update.ps1` 은 HTTPS 가 켜져 있으면 새 `Caddyfile` 을 검사해 통과할 때만 바꿔 끼우고 작업 등록을 유지합니다. 학교 도메인(교육청 DNS)은 `.env` 의 `ACME_OVERRIDE_DOMAIN`. 순서는 [docs/school-install.md](docs/school-install.md) 6번.
 
 ### 업데이트 · 백업 · 되살리기 (Windows, 프로젝트 폴더에서)
 
@@ -169,7 +168,6 @@ powershell -ExecutionPolicy Bypass -File scripts\update.ps1          # 백업 �
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1          # 백업만(C:\BaggulrangData\backups 에 .db, 오래된 것은 세대별 정리, USB 백업 폴더가 있으면 복사)
 powershell -ExecutionPolicy Bypass -File scripts\restore.ps1         # 가장 최근 백업으로 되살리기(파일을 정하려면 뒤에 경로)
 powershell -ExecutionPolicy Bypass -File scripts\restart-server.ps1  # 서버 다시 켜기
-powershell -ExecutionPolicy Bypass -File scripts\https.ps1           # HTTPS 켜기(Caddy). 끄기는 -Off
 powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1       # 지우기(= 제거.cmd). 자료 폴더는 물어보고, 기본은 남김
 ```
 
