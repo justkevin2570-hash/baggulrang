@@ -1576,7 +1576,7 @@ function BoardGrid(props: {
                       </th>,
                     ]
                   : []),
-                <th key={d} scope="col" className={`border-b border-l border-b-edge print:border-b-ink px-1.5 py-1.5 text-center font-semibold ${i % 5 === 0 ? "border-l-ink" : "border-l-line"} ${d === data.now.date ? "bg-ink text-white" : "bg-paper"}`}>
+                <th key={d} scope="col" className={`border-b border-l border-b-ink px-1.5 py-1.5 text-center font-semibold ${i % 5 === 0 ? "border-l-ink" : "border-l-line"} ${d === data.now.date ? "bg-ink text-white" : "bg-paper"}`}>
                   {DAYS[i % 5]}<span className="mono ml-2 font-normal">{md(d)}</span>
                   <DayPlanMark date={d} className="block text-xs leading-tight font-semibold" />
                 </th>,

@@ -45,6 +45,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   td.off { background: repeating-linear-gradient(135deg, #f3f3ef, #f3f3ef 4px, #fff 4px, #fff 8px); }
   td.chg, td.trace { background:#fbf3d5; }
   td.todaycol { box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink); }
+  td.todaycol.last { box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink), inset 0 -2px 0 var(--ink); }
   .ev { font-size:11px; line-height:1.25; padding:2px 3px; background:#fff4ef; color:#9a3010; text-align:center; border-bottom:1px solid var(--line); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .chip { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:3px 2px; min-height:54px; line-height:1.2; }
   .chip + .chip { border-top:1px solid var(--line); }
@@ -199,7 +200,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
       dates.forEach(function (d) {
         var c = cells[d + "|" + p], td = el("td");
         var n = D.ppd[wd(d) - 1] || 0;
-        if (d === D.today) td.classList.add("todaycol");
+        if (d === D.today) { td.classList.add("todaycol"); if (p === maxP) td.classList.add("last"); }
         if (!c) { if (p > n) td.classList.add("off"); row.appendChild(td); return; }
         if (c.trace && !c.chips.length) { td.classList.add("trace"); td.title = "수업이 다른 시간·선생님으로 옮겨 간 자리"; }
         (c.ev || []).forEach(function (e) { td.appendChild(el("div", "ev", e[0] + (e[1] ? " (수업 없음)" : ""))); });
