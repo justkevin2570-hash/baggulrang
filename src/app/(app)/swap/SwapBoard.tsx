@@ -19,6 +19,7 @@ import {
   hasConfirmedChange,
   freeTeachers,
   draftErrors,
+  requestRevertErrors,
   draftKind,
   evaluateSlot,
   isPast,
@@ -154,7 +155,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     [teacherById, subjectById, classById],
   );
   const ctx0: BoardContext = useMemo(
-    () => ({ lessons: data.lessons, overrides: data.overrides, absences: data.absences, settings: data.settings, names, now: data.now, dates: data.dates, pending: data.pending, events: data.events, gradeOf }),
+    () => ({ lessons: data.lessons, overrides: data.overrides, absences: data.absences, settings: data.settings, names, now: data.now, dates: data.dates, pending: data.pending, events: data.events, gradeOf, request: data.role !== "admin" }),
     [data, names, gradeOf],
   );
   // '수업 하지 않음' 행사 시간 수업은 eventOff 표시(고를 수 없고 칸에도 그리지 않음)
@@ -362,7 +363,10 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     return m;
   }, [cur]);
   // 관리자는 지난 수업도 고칠 수 있다(수업 편집으로 기록 정정)
-  const errors = useMemo(() => draftErrors(data.role === "admin" ? { ...ctx, now: undefined } : ctx, draft), [ctx, draft, data.role]);
+  const errors = useMemo(
+    () => (data.role === "admin" ? draftErrors({ ...ctx, now: undefined }, draft) : [...requestRevertErrors(base, draft), ...draftErrors(ctx, draft)]),
+    [ctx, draft, data.role, base],
+  );
   const toMove = useMemo(() => needsMove(cur, draft), [cur, draft]);
   const toMoveKeys = useMemo(() => new Set(toMove.map((o) => o.key)), [toMove]);
   const source = useMemo(() => {
@@ -553,7 +557,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     const plans = completeChain(cur, ctx, draft, source, d, p, {
       slots,
       canMove: (o) => !isCreative(o) || partnerKeys.has(o.key),
-    });
+    }).filter((plan) => !ctx.request || !requestRevertErrors(base, mergeDraft(draft, plan.changes)).length);
     setChainGuide(null);
     setNotice(null);
     setPlanView({});

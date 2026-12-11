@@ -161,17 +161,30 @@ export function setMoveErrors(ops: Op[], lessons: Map<number, { groupName: strin
  *    그 수업의 지금 자리나 옮겨 갈 자리가, 본인 수업에서 시작해 이어지는 자리 중 하나여야 한다
  * @param occOf 지금 실제 시간표에서 그 수업 1회
  */
+/** 교사 신청에 원래대로 되돌리는(아무것도 바꾸지 않는) 수업이 들어 있을 때. 확정된 교체 취소는 관리자만 한다 */
+export const REVERT_REQUEST_MESSAGE = "이미 확정된 교체·대강을 원래대로 돌리는 것은 신청할 수 없습니다. 관리자에게 그 교체를 취소해 달라고 부탁하세요.";
+
+/**
+ * 이 변경이 지금 시간표에서 무언가를 바꾸는지(옮김·대강·과목·자습·결강).
+ * 지금 자리 그대로 두고 담당만 원래대로 하는 것, '원래대로 되돌림'은 바꾸지 않는 것으로 본다.
+ * @param o 지금 실제 시간표에서 그 수업 1회
+ */
+export function opChangesSomething(op: Op, o: Pick<Occurrence, "date" | "period">): boolean {
+  const moved = (op.targetDate != null || op.targetPeriod != null) && ((op.targetDate ?? o.date) !== o.date || (op.targetPeriod ?? o.period) !== o.period);
+  return moved || op.teacherId != null || op.subjectId != null || (op.status != null && op.status !== "normal");
+}
+
 export function requestScopeErrors(ops: Op[], occOf: (lessonId: number, date: string) => Pick<Occurrence, "date" | "period" | "teacherId"> | undefined, teacherId: number): string[] {
   const errors: string[] = [];
   const nodes = ops.map((op) => {
     const o = occOf(op.lessonId, op.date);
     const moved = !!o && (op.targetDate != null || op.targetPeriod != null) && ((op.targetDate ?? o.date) !== o.date || (op.targetPeriod ?? o.period) !== o.period);
     const slots = o ? [`${o.date}#${o.period}`, ...(moved ? [`${op.targetDate ?? o.date}#${op.targetPeriod ?? o.period}`] : [])] : [];
-    const changes = moved || op.teacherId != null || op.subjectId != null || (op.status != null && op.status !== "normal");
+    const changes = !!o && opChangesSomething(op, o);
     return { o, moved, slots, changes, own: o?.teacherId === teacherId };
   });
   if (nodes.some((n) => !n.o)) return ["신청 내용에 없는 수업이 들어 있습니다. 새로고침 후 다시 해 주세요."];
-  if (nodes.some((n) => !n.changes)) errors.push("바뀌는 것이 없는 수업이 신청에 들어 있습니다.");
+  if (nodes.some((n) => !n.changes)) errors.push(REVERT_REQUEST_MESSAGE);
   // 본인 수업에서 시작해 자리가 이어지는 수업만
   const reached = new Set<number>();
   const seen = new Set<string>();

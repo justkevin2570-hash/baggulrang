@@ -345,6 +345,7 @@ async function boardChain(r: R, asAdmin: boolean) {
     now: { date: now.date, period: 0 },
     dates,
     pending: pending.map((p: any) => ({ id: p.id, ops: p.ops })),
+    request: !asAdmin,
   };
   const { occs: base, ctx } = M.board.boardBase(ctx0);
   const u = r.pick(teacherUsers);
@@ -381,7 +382,7 @@ async function boardChain(r: R, asAdmin: boolean) {
     source = M.sets.setMembersOf(cur, r.pick(need));
     if (M.board.moveLockReason(source[0], ctx, draft)) return note("여러 번 바꾸기: 이어 옮길 수업이 잠겨 있음");
   }
-  const errs = M.board.draftErrors(ctx, draft);
+  const errs = [...(asAdmin ? [] : M.board.requestRevertErrors(base, draft)), ...M.board.draftErrors(ctx, draft)];
   const ops = Object.values(draft);
   if (errs.length || !ops.length) return note(`여러 번 바꾸기: 화면에서 완성하지 못함`);
   const kind = M.board.draftKind(base, draft);

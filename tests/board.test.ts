@@ -391,3 +391,32 @@ describe("추천 그림 줄 순서", () => {
     expect(rows[0].empties).toEqual([{ date: MON, period: 3 }]);
   });
 });
+
+describe("확정된 교체를 원래대로 돌리기(교사 신청은 안 됨)", () => {
+  // 월1 A(T1) ↔ 월2 B(T2) 를 이미 확정해 둔 상태
+  const a = L(1, 1, 1, [1]);
+  const b = L(1, 2, 2, [1]);
+  const overrides = [
+    { id: 1, bundleId: 1, lessonId: a.id, date: MON, targetDate: MON, targetPeriod: 2, teacherId: null, status: "normal" as const },
+    { id: 2, bundleId: 1, lessonId: b.id, date: MON, targetDate: MON, targetPeriod: 1, teacherId: null, status: "normal" as const },
+  ];
+
+  it("선생님 화면: A를 원래 자리(월1)로 돌리는 칸은 막고 관리자에게 취소를 부탁하라고 안내한다", () => {
+    const { place } = setup([a, b], { overrides, request: true });
+    const v = place({}, a, MON, 1).verdict;
+    expect(v.kind).toBe("blocked");
+    expect(v.kind === "blocked" && v.reasons.join()).toContain("관리자에게 그 교체를 취소");
+  });
+
+  it("관리자 화면: 같은 칸은 되돌리기로 가능하다", () => {
+    const { place } = setup([a, b], { overrides });
+    const { verdict, next } = place({}, a, MON, 1);
+    expect(verdict.kind).toBe("ok");
+    expect(Object.values(next)).toEqual([{ lessonId: a.id, date: MON }, { lessonId: b.id, date: MON }]);
+  });
+
+  it("선생님 화면: 원래 자리가 아닌 곳으로 다시 옮기는 것은 그대로 된다", () => {
+    const { place } = setup([a, b], { overrides, request: true });
+    expect(place({}, a, MON, 3).verdict.kind).toBe("ok");
+  });
+});

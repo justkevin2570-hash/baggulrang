@@ -128,7 +128,7 @@ describe("신청 범위·기한", () => {
   it("이어지지 않는 남의 수업, 바뀌는 것 없는 줄은 안 된다", async () => {
     const { requestScopeErrors } = await import("@/lib/timetable/requests");
     expect(requestScopeErrors([...swap, { lessonId: 3, date: "2026-12-01", targetDate: "2026-12-02", targetPeriod: 5 }], occOf, 7).join()).toContain("이어지지 않는");
-    expect(requestScopeErrors([...swap, { lessonId: 3, date: "2026-12-01" }], occOf, 7).join()).toContain("바뀌는 것이 없는");
+    expect(requestScopeErrors([...swap, { lessonId: 3, date: "2026-12-01" }], occOf, 7).join()).toContain("원래대로 돌리는");
     expect(requestScopeErrors([{ lessonId: 99, date: "2026-12-01" }], occOf, 7).join()).toContain("없는 수업");
   });
   it("수업 시간이 지난 신청", async () => {

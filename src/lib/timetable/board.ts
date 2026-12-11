@@ -1,5 +1,5 @@
 import { absenceAt, applyOps, buildOccurrences, type ValidationContext } from "./effective";
-import { PENDING_LOCK_MESSAGE, pendingKeys, pendingOverrides, validateWithPending, type OpenRequest } from "./requests";
+import { opChangesSomething, PENDING_LOCK_MESSAGE, pendingKeys, pendingOverrides, REVERT_REQUEST_MESSAGE, validateWithPending, type OpenRequest } from "./requests";
 import { isFixedSet, setMembersOf } from "./sets";
 import { occKey, type BaseLesson, type Occurrence, type Op } from "./types";
 
@@ -13,6 +13,8 @@ export interface BoardContext extends ValidationContext {
   dates: string[];
   /** 진행 중(승인 대기·승인됨) 신청: 그 수업은 잠기고, 그 변경은 확정된 것처럼 본다 */
   pending: OpenRequest[];
+  /** 교사 신청 화면: 확정된 변경을 원래대로 돌리는 것은 신청에 넣을 수 없다(관리자만 취소) */
+  request?: boolean;
 }
 
 /** 작성 중인 교체: 수업 1회(key) → 변경 */
@@ -167,6 +169,20 @@ export function draftErrors(ctx: BoardContext, draft: Draft): string[] {
 }
 
 /**
+ * 교사 신청에 넣을 수 없는, 확정된 변경을 원래대로 돌리는 수업이 작성 중 교체에 있으면 그 안내(서버 requestScopeErrors 와 같은 판정).
+ * @param base 작성 중 교체를 반영하기 전 시간표(boardBase)
+ */
+export function requestRevertErrors(base: Occurrence[], draft: Draft): string[] {
+  const byKey = new Map(base.map((o) => [o.key, o]));
+  return Object.entries(draft).some(([key, op]) => {
+    const o = byKey.get(key);
+    return !!o && !opChangesSomething(op, o);
+  })
+    ? [REVERT_REQUEST_MESSAGE]
+    : [];
+}
+
+/**
  * 고른 수업(source, 세트면 세트 전체)을 (date, period) 칸으로 보낼 때의 결과.
  * 그 칸에 같은 반 수업이 있으면 맞바꾸고(1:1), 비어 있으면 옮긴다.
  * @param cur 작성 중 교체까지 반영한 시간표
@@ -189,6 +205,10 @@ export function evaluateSlot(base: Occurrence[], cur: Occurrence[], ctx: BoardCo
   const next = mergeDraft(draft, changes);
   const ops = changes.map((c) => c.op).filter((x): x is Op => !!x);
   const mode = other.length ? "swap" : "move";
+  if (ctx.request) {
+    const revert = requestRevertErrors(base, next);
+    if (revert.length) return { kind: "blocked", reasons: revert };
+  }
   const errors = draftErrors(ctx, next);
   if (!errors.length) return { kind: "ok", ops, mode };
   // 진행 중 신청이 그 시간을 쓰는 경우 등은 막고, 교사 시간 겹침만 남으면 함께 옮길 방법을 찾아 준다(completeChain)
