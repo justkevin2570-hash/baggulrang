@@ -440,18 +440,41 @@ async function deleteBasicRun(f: FormData): Promise<FormResult> {
 
 /* 기본 시간표 */
 
-/** 그 수업에 걸린 from 부터의 확정 교체 수와 진행 중 신청 수, 그리고 기록(지난 것 포함)이 하나라도 있는지 */
-async function lessonTies(lessonId: number, from: string) {
+/**
+ * 그 수업에 걸린 from 부터의 확정 교체 수와 진행 중 신청 수, 그리고 기록(지난 것 포함)이 하나라도 있는지.
+ * 교체는 원래 날짜와 옮겨 간 날짜를 모두 본다:
+ *  - 원래 날짜가 from 앞인데 from 뒤로 옮겨 둔 수업은 고친 뒤에도 원래 수업(원래 선생님)으로 남으므로 걸린 것으로 센다.
+ *  - 원래 날짜가 from 뒤인데 오늘 앞으로 당겨 이미 한 수업(done)은 취소하면 지난 기록이 바뀌므로 따로 알려 준다.
+ */
+async function lessonTies(lessonId: number, from: string, today: string) {
+  const O = schema.lessonOverrides;
   const [ovs, reqs] = await Promise.all([
-    db.select({ date: schema.lessonOverrides.date, active: schema.lessonOverrides.active }).from(schema.lessonOverrides).where(eq(schema.lessonOverrides.lessonId, lessonId)),
+    db.select({ date: O.date, targetDate: O.targetDate, active: O.active }).from(O).where(eq(O.lessonId, lessonId)),
     db.select({ lessonId: schema.changeRequests.lessonId, ops: schema.changeRequests.ops, status: schema.changeRequests.status }).from(schema.changeRequests),
   ]);
   const mine = reqs.filter((r) => r.lessonId === lessonId || r.ops.some((op) => op.lessonId === lessonId));
+  const live = ovs.filter((o) => o.active && (o.date >= from || (o.targetDate ?? o.date) >= from));
   return {
-    future: ovs.filter((o) => o.active && o.date >= from).length,
-    open: mine.filter((r) => (r.status === "pending" || r.status === "approved") && r.ops.some((op) => op.lessonId === lessonId && op.date >= from)).length,
+    future: live.length,
+    movedIn: live.filter((o) => o.date < from).map((o) => ({ date: o.date, at: o.targetDate! })),
+    done: live.filter((o) => o.date >= from && (o.targetDate ?? o.date) < today).map((o) => ({ date: o.date, at: o.targetDate! })),
+    open: mine.filter((r) => (r.status === "pending" || r.status === "approved") && r.ops.some((op) => op.lessonId === lessonId && (op.date >= from || (op.targetDate ?? op.date) >= from))).length,
     history: ovs.length > 0 || mine.length > 0,
   };
+}
+
+/** 걸린 교체·신청이 있을 때의 안내(없으면 null). what: "고치세요"·"지우세요" 등 */
+function tieMessage(who: string, from: string, ties: Awaited<ReturnType<typeof lessonTies>>, what: string): string | null {
+  if (!ties.future && !ties.open) return null;
+  if (ties.done.length) {
+    const last = ties.done.map((d) => d.date).sort().at(-1)!;
+    const list = ties.done.map((d) => `${formatDateShort(d.date)} 수업을 ${formatDateShort(d.at)}에 당겨서 함`).join(", ");
+    return `${who}에 이미 한 교체가 걸려 있습니다(${list}). 이 교체를 취소하면 지난 시간표가 바뀌므로 취소하지 말고, '언제부터'를 ${formatDateShort(addDays(last, 1))} 이후로 잡아 주세요.`;
+  }
+  const moved = ties.movedIn.length
+    ? ` 그 가운데 ${ties.movedIn.map((d) => `${formatDateShort(d.date)} 수업을 ${formatDateShort(d.at)}로 옮겨 둔 교체`).join(", ")}는 그대로 두면 ${formatDateShort(from)} 뒤에도 원래대로 남습니다.`
+    : "";
+  return `${who}에 ${formatDateShort(from)}부터의 교체 ${ties.future}건, 진행 중 신청 ${ties.open}건이 걸려 있습니다.${moved} 신청·기록 메뉴에서 먼저 취소한 뒤 ${what}.`;
 }
 
 /** '언제부터' 바꿀지: 오늘보다 앞은 안 되고(지난 시간표는 그대로 둔다), 비어 있으면 오늘 */
@@ -505,8 +528,9 @@ async function prepareLesson(input: LessonInput, from: string, today: string, to
     const oldClasses = (await db.select().from(schema.lessonClasses).where(eq(schema.lessonClasses.lessonId, old.id))).map((r) => r.classId).sort((a, b) => a - b);
     const core = old.weekday !== weekday || old.period !== period || old.teacherId !== teacherId || old.subjectId !== subjectId || oldClasses.join() !== classIds.join();
     if (core || from > today) {
-      const ties = await lessonTies(old.id, from);
-      if (ties.future || ties.open) stop(`${name} 선생님 수업에 ${formatDateShort(from)}부터의 교체 ${ties.future}건, 진행 중 신청 ${ties.open}건이 걸려 있습니다. 신청·기록 메뉴에서 먼저 취소한 뒤 고치세요.`);
+      const ties = await lessonTies(old.id, from, today);
+      const tied = tieMessage(`${name} 선생님 수업`, from, ties, "고치세요");
+      if (tied) stop(tied);
       // from 보다 먼저 시작한 수업(또는 기록이 있는 수업)은 지우지 않고 전날로 끝낸 뒤 그 날부터 새 수업으로 둔다
       const began = old.validFrom ?? settings?.termStart ?? null;
       split = (core && ties.history) || (began != null ? began < from : from > today);
@@ -611,8 +635,9 @@ async function deleteLessonRun(f: FormData): Promise<FormResult> {
   await withChangeLock(async () => {
     const [old] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, id));
     if (!old || !lessonOn(old, from)) fail(back, "이미 지워진 수업입니다. 새로고침해 주세요.");
-    const ties = await lessonTies(id, from);
-    if (ties.future || ties.open) fail(`${back}${back.includes("?") ? "&" : "?"}edit=${id}`, `이 수업에는 ${formatDateShort(from)}부터의 교체 ${ties.future}건, 진행 중 신청 ${ties.open}건이 걸려 있습니다. 신청·기록 메뉴에서 먼저 취소한 뒤 지우세요.`);
+    const ties = await lessonTies(id, from, today);
+    const tied = tieMessage("이 수업", from, ties, "지우세요");
+    if (tied) fail(`${back}${back.includes("?") ? "&" : "?"}edit=${id}`, tied);
     const [settings] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
     const began = old.validFrom ?? settings?.termStart ?? null;
     // 그 날보다 먼저 시작했거나 기록이 있는 수업은 지우지 않고 전날로 끝낸다(지난 시간표·교체 기록 보존)

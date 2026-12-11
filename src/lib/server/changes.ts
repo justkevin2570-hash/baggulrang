@@ -79,7 +79,14 @@ export async function checkChange(
 ): Promise<{ ok: true; m: Master; before: Occurrence[]; dates: string[]; summary: string; events: SchoolEvent[] } | { ok: false; errors: string[] }> {
   const m = await getMaster();
   // 이미 바뀐(옮겨진) 수업을 다시 바꾸면 지금 자리(옮겨 간 날짜)도 함께 본다
-  const curTargets = (await activeOverridesOf(ops)).map((r) => r.targetDate).filter((d): d is string => !!d);
+  const current = await activeOverridesOf(ops);
+  const curTargets = current.map((r) => r.targetDate).filter((d): d is string => !!d);
+  // 관리자가 이미 넣어 둔 대강(같은 선생님·같은 과목)이 수업을 옮길 때 따라가는 것은 새로 고른 대강이 아니다
+  const curCover = new Map(current.map((r) => [`${r.lessonId}@${r.date}`, r]));
+  const carried = (op: Op) => {
+    const r = curCover.get(`${op.lessonId}@${op.date}`);
+    return !!r && r.status === "normal" && r.teacherId != null && r.teacherId === op.teacherId && (op.subjectId ?? null) === (r.subjectId ?? null);
+  };
   const dates = [...new Set([...datesOf(ops), ...curTargets])].sort();
   if (!dates.length) return { ok: false, errors: ["변경 내용이 없습니다."] };
   const [from, to] = [dates[0], dates.at(-1)!];
@@ -110,7 +117,7 @@ export async function checkChange(
   errors = [
     ...errors,
     // 교과가 다른 선생님 대강: 선생님 신청은 막고, 관리자는 넣을 수 있다(수업 편집에서 '대강으로 넣기')
-    ...(opts.admin ? [] : substituteErrors(ops, new Map(m.lessons.map((l) => [l.id, l.teacherId])), m.departments, (id) => m.names.teacher(id), subjectInfo(m))),
+    ...(opts.admin ? [] : substituteErrors(ops.filter((op) => !carried(op)), new Map(m.lessons.map((l) => [l.id, l.teacherId])), m.departments, (id) => m.names.teacher(id), subjectInfo(m))),
     ...setMoveErrors(ops, new Map(m.lessons.map((l) => [l.id, l]))),
     // 신청한 뒤 재직 해제된 선생님에게 대강·감독이 들어가지 않게(승인·반영 때도 다시 본다)
     ...[...new Set(ops.map((op) => op.teacherId).filter((t): t is number => t != null && m.teacherById.get(t)?.active !== true))].map(
