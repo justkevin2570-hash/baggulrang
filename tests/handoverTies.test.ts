@@ -174,4 +174,62 @@ describe("시뮬레이션에서 찾은 문제", () => {
     const still = (await M.views.loadDays([day(15)])).occs.filter((o: any) => o.date === day(15)).map((o: any) => `${o.key}:${o.teacherId}`).sort();
     expect(still).toEqual(before);
   });
+
+  it("수업 넘기기: 넘기는 선생님이 그 날부터 맡은 대강(확정·진행 중 신청)이 있으면 막고 알려 준다. 그 전 대강은 상관없다", async () => {
+    setToday(day(28));
+    const m = await M.data.getMaster();
+    const from = day(30);
+    const before = day(29);
+    const after = day(31);
+    const d = await M.views.loadDays([before, after]);
+    const dept = (id: number) => m.departments.get(id) ?? null;
+    const active = m.teachers.filter((t: any) => t.active).map((t: any) => t.id);
+    const users = (await M.client.execute("select id, login_id, name, teacher_id from users where role = 'teacher'")).rows;
+    const userOf = (tid: number) => {
+      const u = users.find((r: any) => Number(r.teacher_id) === tid);
+      return u && { id: Number(u.id), loginId: String(u.login_id), name: String(u.name), role: "teacher" as const, teacherId: tid, canManageEvents: false, mustChangePassword: false, expiresAt: 0 };
+    };
+    // 그 날 뒤(after) 다른 선생님 수업 o 에, 같은 교과이고 그 시간 빈 선생님 T 를 대강으로. T 는 그 전 날(before)에도 대강을 하나 맡는다
+    let pick: any = null;
+    for (const o of d.occs.filter((x: any) => x.date === after && x.status === "normal" && !x.groupName && x.teacherId != null && userOf(x.teacherId))) {
+      const free: number[] = M.board.freeTeachers(d.occs, { absences: d.absences } as any, active, o.date, o.period);
+      const T = free.find((t) => t !== o.teacherId && dept(t) && dept(t) === dept(o.teacherId) && m.lessons.some((l: any) => l.teacherId === t));
+      if (!T) continue;
+      const early = d.occs.find((x: any) => x.date === before && x.status === "normal" && !x.groupName && x.teacherId != null && x.teacherId !== T && M.board.freeTeachers(d.occs, { absences: d.absences } as any, [T], x.date, x.period).length);
+      if (!early) continue;
+      pick = { o, T, early };
+      break;
+    }
+    expect(pick).not.toBeNull();
+    const { o, T, early } = pick;
+    const pre = await M.changes.commitChange({ ops: [M.board.coverChange(early, {}, "substitute", T).op], kind: "substitute", user: ADMIN, notify: false });
+    expect(pre.ok).toBe(true);
+    const cov = await M.changes.commitChange({ ops: [M.board.coverChange(o, {}, "substitute", T).op], kind: "substitute", user: ADMIN, notify: false });
+    expect(cov.ok).toBe(true);
+    const ins = await M.client.execute({ sql: "insert into teachers (name, department, active, public_name_auto) values ('기간제3', ?, 1, 1) returning id", args: [dept(T)] });
+    const newT = Number(ins.rows[0].id);
+    const lessonsBefore = (await M.client.execute({ sql: "select count(*) n from lessons where teacher_id = ?", args: [T] })).rows[0].n;
+
+    const r1 = await M.actions.handOverLessons(form({ fromTeacher: T, toTeacher: newT, from }));
+    expect(r1.ok).toBe(false);
+    expect(r1.error).toContain("대강·자습 감독이 1건");
+    expect(r1.error).toContain(`${M.dates.formatDateShort(after)} ${o.period}교시`);
+    expect(r1.error).not.toContain(M.dates.formatDateShort(before)); // 그 전 대강은 넘기기와 상관없다
+    expect((await M.client.execute({ sql: "select count(*) n from lessons where teacher_id = ?", args: [T] })).rows[0].n).toBe(lessonsBefore); // 아무것도 바뀌지 않음
+
+    // 확정 대강을 취소하고, 이번에는 수업 선생님이 T 를 대강으로 고른 신청(승인 대기)을 넣어도 막는다
+    expect((await M.changes.cancelBundle(cov.bundleId, ADMIN, false)).ok).toBe(true);
+    const owner = userOf(o.teacherId)!;
+    const now = (await M.views.loadDays([after])).occs.find((x: any) => x.key === o.key);
+    const req = await M.requests.createRequest({ user: owner, ops: [M.board.coverChange(now, {}, "substitute", T).op], kind: "substitute", absenceType: null });
+    expect(req.ok ? "ok" : req.errors.join(" ")).toBe("ok");
+    const r2 = await M.actions.handOverLessons(form({ fromTeacher: T, toTeacher: newT, from }));
+    expect(r2.ok).toBe(false);
+    expect(r2.error).toContain("진행 중 신청");
+
+    // 신청을 거두면 넘길 수 있고, 휴직이면 재직 해제도 하라고 안내한다
+    await M.requests.withdrawRequest((await M.client.execute("select max(id) id from change_requests")).rows[0].id, owner);
+    const r3 = await M.actions.handOverLessons(form({ fromTeacher: T, toTeacher: newT, from }));
+    expect(r3.ok ? r3.message ?? "ok" : r3.error).toContain("재직 해제");
+  });
 });

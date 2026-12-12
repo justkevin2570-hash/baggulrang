@@ -477,6 +477,32 @@ function tieMessage(who: string, from: string, ties: Awaited<ReturnType<typeof l
   return `${who}에 ${formatDateShort(from)}부터의 교체 ${ties.future}건, 진행 중 신청 ${ties.open}건이 걸려 있습니다.${moved} 신청·기록 메뉴에서 먼저 취소한 뒤 ${what}.`;
 }
 
+/**
+ * 넘기는 선생님이 from 부터(실제로 하는 날 기준) 다른 선생님 수업에 맡은 대강·자습 감독과,
+ * 진행 중 신청에서 그 선생님을 대강·감독으로 고른 것. 수업을 넘겨도 이것은 따라가지 않는다.
+ */
+async function coverTies(teacherId: number, from: string): Promise<string[]> {
+  const O = schema.lessonOverrides;
+  const [m, ovs, reqs] = await Promise.all([
+    getMaster(),
+    db.select({ lessonId: O.lessonId, date: O.date, targetDate: O.targetDate, targetPeriod: O.targetPeriod, status: O.status }).from(O).where(and(eq(O.active, true), eq(O.teacherId, teacherId))),
+    db.select({ ops: schema.changeRequests.ops }).from(schema.changeRequests).where(inArray(schema.changeRequests.status, ["pending", "approved"])),
+  ]);
+  const lessonById = new Map(m.lessons.map((l) => [l.id, l]));
+  const label = (x: { lessonId: number; date: string; targetDate?: string | null; targetPeriod?: number | null }, tail: string) => {
+    const l = lessonById.get(x.lessonId);
+    if (!l || l.teacherId === teacherId) return null;
+    const day = x.targetDate ?? x.date;
+    if (day < from) return null;
+    return { day, text: `${formatDateShort(day)} ${x.targetPeriod ?? l.period}교시 ${m.names.classes(l.classIds)} ${m.names.subject(l.subjectId)}(${m.names.teacher(l.teacherId)}) ${tail}` };
+  };
+  const found = [
+    ...ovs.filter((o) => o.status !== "cancel").map((o) => label(o, o.status === "self_study" ? "자습 감독" : "대강")),
+    ...reqs.flatMap((r) => r.ops.filter((op) => op.teacherId === teacherId).map((op) => label(op, `${op.status === "self_study" ? "자습 감독" : "대강"}(진행 중 신청)`))),
+  ].filter((x): x is { day: string; text: string } => !!x);
+  return [...new Map(found.sort((a, b) => a.day.localeCompare(b.day)).map((x) => [x.text, x.text])).values()];
+}
+
 /** '언제부터' 바꿀지: 오늘보다 앞은 안 되고(지난 시간표는 그대로 둔다), 비어 있으면 오늘 */
 function effectiveFrom(f: FormData, today: string) {
   const raw = str(f, "from");
@@ -689,6 +715,12 @@ async function handOverLessonsRun(f: FormData): Promise<FormResult> {
       }
     }
     if (errors.length) fail(back, `수업을 넘기지 못했습니다(아무것도 바뀌지 않았습니다).\n${[...new Set(errors)].slice(0, 8).join("\n")}${errors.length > 8 ? `\n… 외 ${errors.length - 8}건` : ""}`);
+    const covers = await coverTies(a.id, from);
+    if (covers.length)
+      fail(
+        back,
+        `수업을 넘기지 못했습니다(아무것도 바뀌지 않았습니다).\n${a.name} 선생님이 ${formatDateShort(from)}부터 맡은 다른 선생님 수업의 대강·자습 감독이 ${covers.length}건 있습니다. 수업을 넘겨도 이것은 따라가지 않으니, 교체 화면에서 다른 선생님으로 바꾸거나 신청 메뉴에서 처리한 뒤 다시 넘기세요.\n${covers.slice(0, 8).join("\n")}${covers.length > 8 ? `\n… 외 ${covers.length - 8}건` : ""}`,
+      );
     await db.transaction(async (tx) => {
       for (const apply of applies) await apply(tx);
       if (withHomeroom && a.homeroomClassId) {
@@ -700,7 +732,7 @@ async function handOverLessonsRun(f: FormData): Promise<FormResult> {
   });
   revalidatePath("/", "layout");
   const what = [count && `수업 ${count}개`, withHomeroom && a.homeroomClassId && "담임 반"].filter(Boolean).join(", ");
-  return done(`${a.name} 선생님의 ${what}을(를) ${formatDateShort(from)}부터 ${b.name} 선생님에게 넘겼습니다. 그 전 시간표와 교체 기록은 그대로입니다.`);
+  return done(`${a.name} 선생님의 ${what}을(를) ${formatDateShort(from)}부터 ${b.name} 선생님에게 넘겼습니다. 그 전 시간표와 교체 기록은 그대로입니다. 휴직이면 ${a.name} 선생님의 '재직 해제'도 해 주세요. 해제하지 않으면 수업이 없는 선생님으로 보여 대강 후보에 계속 나옵니다.`);
 }
 
 /* 계정 한꺼번에 만들기: 로그인 계정이 없는 재직 선생님 모두 */

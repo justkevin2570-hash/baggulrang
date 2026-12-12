@@ -559,6 +559,37 @@ async function checkHandover(fromTeacher: number, toTeacher: number, from: strin
   const d = await M.views.loadDays(range(from, D().addDays(from, 21)));
   const left = d.occs.filter((o: any) => o.date >= from && o.teacherId === fromTeacher && o.origTeacherId === fromTeacher && !o.eventOff);
   for (const o of left) problem(what, `넘긴 뒤에도 넘긴 선생님 수업이 남음: ${o.date} ${o.period}교시 수업 ${o.lessonId}(원래 ${o.origDate}) 선생님 ${fromTeacher}→${toTeacher}`);
+  // 넘긴 선생님이 그 날부터 맡은 다른 선생님 수업 대강·감독도 남지 않아야 한다(넘기기가 막아 줌)
+  const covers = d.occs.filter((o: any) => o.date >= from && o.teacherId === fromTeacher && o.origTeacherId !== fromTeacher && o.status !== "cancel" && !o.eventOff);
+  for (const o of covers) problem(what, `넘긴 뒤에도 넘긴 선생님 대강이 남음: ${o.date} ${o.period}교시 수업 ${o.lessonId} 선생님 ${fromTeacher}`);
+}
+
+/**
+ * 넘기기 안내대로: 넘기는 선생님이 from 부터 맡은 다른 선생님 수업 대강·감독을 다른 빈 선생님으로(없으면 감독 없는 자습) 바꾸고,
+ * 그 선생님을 대강으로 고른 진행 중 신청은 돌려보내거나 승인을 취소한다.
+ */
+async function moveCovers(teacherId: number, from: string, what: string) {
+  const m = await M.data.getMaster();
+  const rows = (await M.client.execute({ sql: "select o.lesson_id, o.date, coalesce(o.target_date, o.date) day from lesson_overrides o join lessons l on l.id = o.lesson_id where o.active and o.teacher_id = ? and l.teacher_id <> ? and o.status <> 'cancel' and coalesce(o.target_date, o.date) >= ?", args: [teacherId, teacherId, from] })).rows;
+  const days = [...new Set(rows.map((x: any) => String(x.day)))].sort();
+  if (days.length) {
+    const d = await M.views.loadDays(days);
+    const active = m.teachers.filter((t: any) => t.active && t.id !== teacherId).map((t: any) => t.id);
+    for (const x of rows) {
+      const o = d.occs.find((y: any) => y.lessonId === Number(x.lesson_id) && y.origDate === String(x.date));
+      if (!o) continue;
+      const free: number[] = M.board.freeTeachers(d.occs, { absences: d.absences } as any, active, o.date, o.period);
+      const sub = free.find((t) => t !== o.origTeacherId);
+      const op = M.board.coverChange(o, {}, sub ? "substitute" : "self_study", sub ?? null).op;
+      const c = await M.changes.commitChange({ ops: [op], kind: sub ? "substitute" : "self_study", user: ADMIN, notify: false });
+      count(`${what} 전 대강 바꾸기`, c.ok, errText(c));
+    }
+  }
+  for (const q of (await M.client.execute("select id, status, ops from change_requests where status in ('pending','approved')")).rows) {
+    if (!JSON.parse(String(q.ops)).some((op: any) => op.teacherId === teacherId && (op.targetDate ?? op.date) >= from)) continue;
+    const c = q.status === "pending" ? await M.requests.rejectRequest(Number(q.id), ADMIN, what) : await M.requests.cancelApproved(Number(q.id), ADMIN, what);
+    count(`${what} 전 대강 신청 정리`, c.ok, errText(c));
+  }
 }
 
 /** 학기 중 휴직: 수업을 기간제 선생님께 넘긴다(돌려받기는 학기 끝) */
@@ -572,6 +603,11 @@ async function longLeave(r: R) {
   const from = schoolDays(D().addDays(now.date, r.int(3, 8)), 1)[0];
   let res = await M.actions.handOverLessons(form({ fromTeacher: a.id, toTeacher: bId, from }));
   count("휴직: 수업 넘기기", res.ok, res.error);
+  if (!res.ok && /대강·자습 감독/.test(res.error ?? "")) {
+    await moveCovers(a.id, from, "휴직");
+    res = await M.actions.handOverLessons(form({ fromTeacher: a.id, toTeacher: bId, from }));
+    count("휴직: 수업 넘기기(대강 바꾼 뒤 다시)", res.ok, res.error);
+  }
   if (!res.ok && /교체|신청/.test(res.error ?? "")) {
     // 화면 안내대로: 그 날부터 걸린 교체를 취소하고 진행 중 신청을 돌려보낸 뒤 다시 넘긴다
     const ids = m.lessons.filter((l: any) => l.teacherId === a.id).map((l: any) => l.id);
@@ -588,6 +624,11 @@ async function longLeave(r: R) {
     res = await M.actions.handOverLessons(form({ fromTeacher: a.id, toTeacher: bId, from }));
     count("휴직: 수업 넘기기(정리 뒤 다시)", res.ok, res.error);
   }
+  if (!res.ok && /대강·자습 감독/.test(res.error ?? "")) {
+    await moveCovers(a.id, from, "휴직");
+    res = await M.actions.handOverLessons(form({ fromTeacher: a.id, toTeacher: bId, from }));
+    count("휴직: 수업 넘기기(대강 바꾼 뒤 다시)", res.ok, res.error);
+  }
   if (res.ok) {
     Object.assign(leave, { from: a.id, to: bId, at: from });
     await checkHandover(a.id, bId, from, "휴직: 수업 넘기기");
@@ -600,6 +641,11 @@ async function leaveReturn() {
   const from = schoolDays(D().addDays(now.date, 1), 1)[0];
   let res = await M.actions.handOverLessons(form({ fromTeacher: l.to, toTeacher: l.from, from }));
   count("복직: 수업 돌려받기", res.ok, res.error);
+  if (!res.ok && /대강·자습 감독/.test(res.error ?? "")) {
+    await moveCovers(l.to, from, "복직");
+    res = await M.actions.handOverLessons(form({ fromTeacher: l.to, toTeacher: l.from, from }));
+    count("복직: 수업 돌려받기(대강 바꾼 뒤 다시)", res.ok, res.error);
+  }
   if (!res.ok && /교체|신청/.test(res.error ?? "")) {
     const m = await M.data.getMaster();
     const ids = m.lessons.filter((x: any) => x.teacherId === l.to).map((x: any) => x.id);
@@ -607,6 +653,11 @@ async function leaveReturn() {
     for (const b of bundles) await M.changes.cancelBundle(Number(b.bundle_id), ADMIN, false);
     res = await M.actions.handOverLessons(form({ fromTeacher: l.to, toTeacher: l.from, from }));
     count("복직: 수업 돌려받기(정리 뒤 다시)", res.ok, res.error);
+  }
+  if (!res.ok && /대강·자습 감독/.test(res.error ?? "")) {
+    await moveCovers(l.to, from, "복직");
+    res = await M.actions.handOverLessons(form({ fromTeacher: l.to, toTeacher: l.from, from }));
+    count("복직: 수업 돌려받기(대강 바꾼 뒤 다시)", res.ok, res.error);
   }
   if (res.ok) await checkHandover(l.to, l.from, from, "복직: 수업 돌려받기");
   delete l.from;
