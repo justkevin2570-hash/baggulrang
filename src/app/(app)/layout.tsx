@@ -141,7 +141,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       <ToastProvider>
-        <main className="mx-auto w-full max-w-[1080px] px-4 py-5 sm:px-8 sm:py-10">
+        <main className="mx-auto w-full max-w-[1080px] px-4 py-5 has-[[data-wide-page]]:max-w-[1800px] sm:px-8 sm:py-10">
           {hint && <NotifyHint kind={hint} />}
           {children}
         </main>

@@ -767,6 +767,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** 지금 무엇을 할 차례인지(위쪽 안내) */
   const step = draftOps.length ? 3 : sourceKey ? 2 : 1;
   const shownWeeks = data.chosen;
+  const gridBoxRef = useRef<HTMLDivElement>(null);
   const kind = draftOps.length ? draftKind(base, draft) : null;
   const kindWord = kind === "cycle" ? `선생님 ${new Set(draftOps.map(([k]) => baseByKey.get(k)?.teacherId)).size}분이 돌려 바꾸기` : kind ? KIND_WORD[kind] : "";
   /** 알림을 받을 선생님 수(바뀌기 전·후 담당) */
@@ -813,8 +814,8 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   if (phone) return <PcOnly />;
 
   return (
-    // 다른 화면과 같은 폭 안에서: 2주가 한눈에 들어오고 3주째부터는 표 안에서 옆으로 민다
-    <div className="space-y-4">
+    // 교체 화면만 모니터 폭을 넓게 쓴다(data-wide-page: 앱 본문 폭 제한을 넓힘). 칸 폭은 BoardGrid 가 화면에 맞춘다
+    <div data-wide-page className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <h1 className="h1">{data.role === "admin" ? "바꾸기" : "교체"}</h1>
         <ol aria-label="하는 순서" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted print:hidden">
@@ -1269,9 +1270,10 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         )
       )}
 
-      <div className="min-w-0 space-y-4">
+      <div ref={gridBoxRef} className="min-w-0 space-y-4">
         <BoardGrid
           shownWeeks={shownWeeks}
+          boxRef={gridBoxRef}
           title={`${names.teacher(teacherId)} 선생님 시간표`}
           data={data}
           maxP={maxP}
@@ -1308,6 +1310,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         {showClass && (
         <BoardGrid
           shownWeeks={shownWeeks}
+          boxRef={gridBoxRef}
           title={`${names.classes([classId])} 학급 시간표`}
           data={data}
           maxP={maxP}
@@ -1514,9 +1517,33 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   );
 }
 
+/** 요일 칸 너비: 고른 주가 모두 한눈에 들어오게 나누되 MIN_DAY_W 보다 좁아지면 옆으로 민다. 1·2주는 원래 너비(94px)까지만 */
+const MIN_DAY_W = 72;
+function dayWidth(box: number, weeks: number, periodW: number): number {
+  const max = weeks >= 3 ? 120 : 94;
+  if (!box || !weeks) return 94;
+  return Math.max(MIN_DAY_W, Math.min(max, Math.floor((box - 2 - weeks * (periodW + 2)) / (weeks * 5))));
+}
+
+/** 요소의 안쪽 너비(창 크기가 바뀌면 다시 잰다). 처음 그릴 때는 0 */
+function useBoxWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    setW(el.clientWidth);
+    return () => ro.disconnect();
+  }, [ref]);
+  return w;
+}
+
 function BoardGrid(props: {
   /** 보여 줄 주 */
   shownWeeks: string[];
+  /** 표가 들어갈 자리(칸 너비를 이 폭에 맞춘다) */
+  boxRef: React.RefObject<HTMLDivElement | null>;
   title: string;
   data: BoardData;
   maxP: number;
@@ -1551,9 +1578,9 @@ function BoardGrid(props: {
   const weeks = props.shownWeeks;
   const dates = data.dates.filter((d) => weeks.some((w) => d >= w && d <= addDays(w, 6)));
   const weekNo = new Map(data.weeks.map((w) => [w.monday, w.no]));
-  // 모든 요일 칸을 같은 너비로(내용 길이에 따라 넓어지지 않게)
+  // 모든 요일 칸을 같은 너비로(내용 길이에 따라 넓어지지 않게). 너비는 화면 폭에 맞춰 3주가 한눈에 들어오게
   const PERIOD_W = 30;
-  const DAY_W = 94;
+  const DAY_W = dayWidth(useBoxWidth(props.boxRef), weeks.length, PERIOD_W);
   const periods = Array.from({ length: props.maxP }, (_, i) => i + 1);
   return (
     <div className="card p-0">
@@ -1667,7 +1694,7 @@ function BoardGrid(props: {
                           const color = r.badge && !r.square ? SET_COLORS[r.badge] : undefined;
                           return (
                             <>
-                              <div className={`${r.badge ? "px-3.5" : ""} ${occs.every((o) => o.eventOff) ? "text-[#8a8a84] line-through" : ""}`} title={occs.every((o) => o.eventOff) ? `'${occs[0].eventOff}' 행사로 수업 없음` : undefined}>
+                              <div className={`${r.badge ? "px-3.5" : ""} ${occs.every((o) => o.eventOff) ? "text-[#8a8a84] line-through" : ""}`} title={occs.every((o) => o.eventOff) ? `'${occs[0].eventOff}' 행사로 수업 없음` : `${r.title} ${r.sub}`}>
                                 <div className="relative">
                                   {/* 세트·코티칭 표시: 칸 왼쪽, 첫 줄(과목) 높이 */}
                                   {r.badge && (
