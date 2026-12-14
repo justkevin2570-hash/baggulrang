@@ -230,7 +230,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       setTimeout(() => setFlashForm(false), 1600);
     }
   };
-  // "보는 주 바꾸기"를 연 뒤 바깥을 누르면 닫는다
+  // "주 고르기"를 연 뒤 바깥을 누르면 닫는다
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const box = weekPickerRef.current;
@@ -1124,7 +1124,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             </p>
             {chainPick.plans.length === 0 ? (
               <p className="border-y border-line py-3 text-sm">
-                수업 {MAX_CHAIN_LESSONS}개 안에서 끝낼 방법을 찾지 못했습니다. 위 <b>직접 바꾸기</b>로 해 보거나, 보는 주를 늘려 보세요.
+                수업 {MAX_CHAIN_LESSONS}개 안에서 끝낼 방법을 찾지 못했습니다. 위 <b>직접 바꾸기</b>로 해 보거나, <b>주 고르기</b>에서 주를 더 넣어 보세요.
               </p>
             ) : (
               <ol className="border-t border-line">
@@ -1216,7 +1216,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         )}
         <details ref={weekPickerRef} className="relative ml-auto">
           <summary className="btn min-h-11 cursor-pointer list-none">
-            보는 주 바꾸기
+            주 고르기
           </summary>
           <div className="absolute right-0 z-30 mt-1 w-60 space-y-2 rounded-lg border border-edge bg-white p-3 text-sm shadow-lg">
             <p className="text-xs text-muted">최대 {MAX_BOARD_WEEKS}주까지 함께 펼칠 수 있습니다.</p>
