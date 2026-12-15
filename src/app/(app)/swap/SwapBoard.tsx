@@ -821,7 +821,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         <ol aria-label="하는 순서" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted print:hidden">
           {["바꿀 수업 누르기", "옮길 칸 누르기(초록·노랑)", `아래에서 확인하고 ${isAdmin ? "확정" : "교체 신청"}`].map((t, i) => (
             <li key={t} aria-current={step === i + 1 ? "step" : undefined} className={`rounded-full px-2.5 py-0.5 ${step === i + 1 ? "bg-ink font-medium text-white" : "border border-line"}`}>
-              <span className="mono">{i + 1}</span> {t}
+              <span className="mono">{i + 1}</span>. {t}
             </li>
           ))}
         </ol>
@@ -1340,7 +1340,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             </h2>
             <button
               type="button"
-              className="btn ml-auto"
+              className="btn ml-4"
               onClick={tidy}
               disabled={draftOps.length < 2}
               title="같은 수업끼리 주고받은 것, 옮겼다 되돌린 것 등을 빼서 결과는 그대로 두고 바꾸는 내용을 줄입니다"
@@ -1463,9 +1463,10 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                 <input id="absenceReason" name="absenceReason" className="input min-h-11 w-full" maxLength={200} placeholder="예: 병원 진료" />
               </div>
             )}
-            <div className="min-w-48 flex-1">
+            {/* 사유는 짧게 적는 칸: 복무 칸의 1.5배쯤 */}
+            <div className="w-60">
               <label className="label" htmlFor="reason">{isAdmin ? "메모 (선택 · 관리자만 봄)" : "사유 (선택)"}</label>
-              <input id="reason" name="reason" className="input min-h-11 w-full" maxLength={200} placeholder="예: 교육청 회의" />
+              <input id="reason" name="reason" className="input min-h-11 w-full" maxLength={200} />
             </div>
             {isAdmin && (
               <div className="w-full">
@@ -1593,8 +1594,8 @@ function BoardGrid(props: {
           <thead>
             <tr>
               {weeks.map((w) => (
-                <th key={w} colSpan={6} className="border-l-2 border-ink px-2 py-1 text-left font-semibold">
-                  {weekNo.get(w)}주 <span className="mono font-normal text-muted">{md(w)}~{md(addDays(w, 4))}</span>
+                <th key={w} colSpan={6} className="border-l-2 border-ink px-2 py-1.5 text-center text-[15px] font-bold">
+                  {weekNo.get(w)}주 <span className="mono ml-1 text-[14px] font-normal text-muted">{md(w)}~{md(addDays(w, 4))}</span>
                 </th>
               ))}
             </tr>
