@@ -1237,30 +1237,40 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           </div>
         </details>
       </div>
-      {/* 칸 색 설명: 선생님·학급 고르는 줄 아래 한 줄(늘 보여서 수업을 눌러도 시간표가 밀리지 않는다) */}
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted" aria-live="polite">
-        {sourceOcc && toMoveKeys.has(sourceOcc.key) ? <b className="text-ink">이 수업이 다른 수업과 겹칩니다.</b> : null}
-        <span>
-          <b className="bg-green-200 px-1 text-ink">초록 칸</b> 1:1 교체 가능
-        </span>
-        <span>
-          <b className="bg-yellow-200 px-1 text-ink">노랑 칸</b> 3~4번 이동으로 교체 가능
-        </span>
-        <span>
-          <b className="bg-neutral-200 px-1 text-ink">회색 칸</b> {teacherId === data.myTeacherId ? "내 수업" : `${names.teacher(teacherId)} 선생님 수업`}
-        </span>
-        <span>
-          <b className="inline-flex items-center gap-1 rounded border border-pink-300 bg-pink-100 px-1.5 align-middle text-ink shadow-[0_1px_0_#f9a8d4]">
-            {/* 오른쪽 단추를 칠한 마우스 */}
-            <svg aria-hidden width="10" height="14" viewBox="0 0 10 14" className="shrink-0">
-              <rect x="0.75" y="0.75" width="8.5" height="12.5" rx="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M5 1.5 A3.5 3.5 0 0 1 8.5 5 V6 H5 Z" fill="currentColor" />
-              <path d="M1 6 H9 M5 1 V6" stroke="currentColor" strokeWidth="1" />
-            </svg>
-            마우스 우클릭
-          </b>{" "}
-          대강 및 자습 처리
-        </span>
+      {/* 선생님·학급 고르는 줄 아래 한 줄: 수업을 고르기 전에는 할 일 안내, 고르면 칸 색 설명(같은 높이라 시간표가 밀리지 않는다) */}
+      <p className="flex min-h-7 flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted" aria-live="polite">
+        {!sourceOcc ? (
+          <span className="inline-flex items-center gap-2 rounded-md border border-[#ffc2ad] bg-signal-soft px-3 py-0.5 text-[15px] text-ink">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-signal" />
+            <b>교체할 시간을 클릭하세요.</b>
+            <span className="text-muted">({isAdmin ? "대강·자습은" : "대강·자습 신청은"} 우클릭)</span>
+          </span>
+        ) : (
+          <>
+            {toMoveKeys.has(sourceOcc.key) ? <b className="text-ink">이 수업이 다른 수업과 겹칩니다.</b> : null}
+            <span>
+              <b className="inline-flex items-center rounded border px-1.5 align-middle text-ink border-green-400 bg-green-200 shadow-[0_1px_0_#4ade80]">초록 칸</b> 1:1 교체 가능
+            </span>
+            <span>
+              <b className="inline-flex items-center rounded border px-1.5 align-middle text-ink border-yellow-400 bg-yellow-200 shadow-[0_1px_0_#facc15]">노랑 칸</b> 3~4번 이동으로 교체 가능
+            </span>
+            <span>
+              <b className="inline-flex items-center rounded border px-1.5 align-middle text-ink border-neutral-300 bg-neutral-200 shadow-[0_1px_0_#a3a3a3]">회색 칸</b> {teacherId === data.myTeacherId ? "내 수업" : `${names.teacher(teacherId)} 선생님 수업`}
+            </span>
+            <span>
+              <b className="inline-flex items-center gap-1 rounded border border-pink-300 bg-pink-100 px-1.5 align-middle text-ink shadow-[0_1px_0_#f9a8d4]">
+                {/* 오른쪽 단추를 칠한 마우스 */}
+                <svg aria-hidden width="10" height="14" viewBox="0 0 10 14" className="shrink-0">
+                  <rect x="0.75" y="0.75" width="8.5" height="12.5" rx="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M5 1.5 A3.5 3.5 0 0 1 8.5 5 V6 H5 Z" fill="currentColor" />
+                  <path d="M1 6 H9 M5 1 V6" stroke="currentColor" strokeWidth="1" />
+                </svg>
+                마우스 우클릭
+              </b>{" "}
+              대강 및 자습 처리
+            </span>
+          </>
+        )}
       </p>
       {/* 안내 글상자: 선생님·학급 고르는 줄 바로 아래 */}
       {trail.length > 0 && sourceOcc && sourceKey === trail.at(-1)!.moverKey ? (
