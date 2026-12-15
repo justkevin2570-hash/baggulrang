@@ -764,8 +764,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   const teacherGroups = groupTeachersByDept(activeTeachers);
   /** 관리자가 복무를 적을 수 있는 선생님: 바꾸는 수업의 원래 선생님들 */
   const absenceTeachers = [...new Set(draftOps.map(([k]) => baseByKey.get(k)?.teacherId).filter((x): x is number => x != null))];
-  /** 지금 무엇을 할 차례인지(위쪽 안내) */
-  const step = draftOps.length ? 3 : sourceKey ? 2 : 1;
   const shownWeeks = data.chosen;
   const gridBoxRef = useRef<HTMLDivElement>(null);
   const kind = draftOps.length ? draftKind(base, draft) : null;
@@ -816,16 +814,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   return (
     // 교체 화면만 모니터 폭을 넓게 쓴다(data-wide-page: 앱 본문 폭 제한을 넓힘). 칸 폭은 BoardGrid 가 화면에 맞춘다
     <div data-wide-page className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <h1 className="h1">{data.role === "admin" ? "바꾸기" : "교체"}</h1>
-        <ol aria-label="하는 순서" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted print:hidden">
-          {["바꿀 수업 누르기", "옮길 칸 누르기(초록·노랑)", `아래에서 확인하고 ${isAdmin ? "확정" : "교체 신청"}`].map((t, i) => (
-            <li key={t} aria-current={step === i + 1 ? "step" : undefined} className={`rounded-full px-2.5 py-0.5 ${step === i + 1 ? "bg-ink font-medium text-white" : "border border-line"}`}>
-              <span className="mono">{i + 1}</span>. {t}
-            </li>
-          ))}
-        </ol>
-      </div>
+      <h1 className="h1">{data.role === "admin" ? "바꾸기" : "교체"}</h1>
 
 
       {menu && (
@@ -1388,7 +1377,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="table min-w-[520px]">
+              <table className="table !w-auto [&_td]:pr-12 [&_th]:pr-12">
                 <thead>
                   <tr>
                     <th>선생님</th>
