@@ -14,8 +14,10 @@
 #   · 연결되지 않은 폴더(ZIP 으로 설치) → '다운로드' 폴더(또는 이 폴더)에 둔 새 버전 ZIP 을 풀어 덮어쓴다.
 #     .env·설치 결과.txt·runtime 은 건드리지 않는다(DB 는 C:\BaggulrangData 라 상관없음). ZIP 을 직접 정하려면 -Zip <경로>
 # 되살리기(문제가 생겼을 때): powershell -ExecutionPolicy Bypass -File scripts\restore.ps1
+# 진행은 작은 창(scripts\progress-window.ps1)이 단계 목록으로 보여 주고, 검은 창은 숨긴다(자세한 기록은 창의 '자세한 기록').
+#   진행 창을 열지 못하거나 -NoWindow 면 예전처럼 검은 창에 보여 준다.
 
-param([string]$Zip, [switch]$Force)
+param([string]$Zip, [switch]$Force, [switch]$NoWindow)
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -24,9 +26,15 @@ $global:AutoCloseWindow = $true
 $forward = @()
 if ($Zip) { $forward += @("-Zip", "`"$Zip`"") }
 if ($Force) { $forward += "-Force" }
+if ($NoWindow) { $forward += "-NoWindow" }
+$wantWindow = -not $NoWindow -and -not $env:CI -and [Environment]::UserInteractive
+$global:RestartMinimized = $wantWindow
 Restart-AsAdmin $PSCommandPath $forward
 Set-Location $Root
 $linked = Test-Path (Join-Path $Root ".git")
+$UiSteps = @(@("새 버전 확인", ""), @("새 버전 받기", "서버는 켜 둔 채"), @("백업", "서버를 잠깐 멈춥니다"), @("바꿔 끼우기", ""), @("다시 켜고 확인", ""))
+$ui = $false
+if ($wantWindow) { $ui = Start-ProgressWindow "update" "바꿀랑 업데이트" "새 버전으로 바꾸는 중입니다." $UiSteps }
 
 # GitHub 이 이 커밋의 실행 폴더를 다 만들 때까지 기다린다(runtime.json 을 못 읽었을 때 방금 올라온 버전이면, 최대 15분. 보통은 확인된 커밋으로 가므로 바로 돌려준다). runtime.json(맞지 않으면 마지막으로 읽은 것)을 돌려준다
 function Wait-RuntimeManifest([string]$commit) {
@@ -49,7 +57,7 @@ function Wait-RuntimeManifest([string]$commit) {
 
 # 서버를 멈췄는지(멈췄으면 실패해도 다시 켜고 끝낸다)
 $script:ServerStopped = $false
-function Fail([string]$msg) {
+function Fail([string]$msg, [string]$right = "멈춤") {
   if ($script:ServerStopped) {
     $script:ServerStopped = $false
     Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
@@ -59,6 +67,15 @@ function Fail([string]$msg) {
       if (Wait-AppReady 120) { $msg += "`n서버는 다시 켰습니다(지금 쓰던 버전으로 쓸 수 있습니다)." }
       else { Show-ServerLog; $msg += "`n서버를 다시 켰지만 아직 열리지 않습니다. PC 를 다시 켜 보고, 그래도 안 되면 위의 기록을 관리하는 분께 보여 주세요." }
     } catch { $msg += "`n서버를 다시 켜지 못했습니다($($_.Exception.Message)). PC 를 다시 켜 주세요." }
+  }
+  if ($global:UiStatus) {
+    # 진행 창: 첫 줄은 굵게, 나머지는 그 아래에. '위의 기록'은 창의 '기록 열기'로
+    Write-Host $msg -ForegroundColor Red
+    $lines = @(($msg -replace "위의 (기록|문구)", "'기록 열기'의 기록") -split "`n" | Where-Object { $_.Trim() })
+    $sub = if ($right -eq "되돌림") { "옛 버전으로 되돌렸습니다." } else { "업데이트하지 못했습니다." }
+    if (Complete-ProgressWindow "failed" $sub $lines[0] (($lines | Select-Object -Skip 1) -join "`n") -failRight $right) { [Environment]::Exit(1) }
+    # 진행 창이 없어졌으면 검은 창으로 알린다
+    Set-ConsoleVisible $true
   }
   Say $msg Red; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; [Environment]::Exit(1)
 }
@@ -72,30 +89,32 @@ if (-not $linked) {
     $found = $places | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Filter "*.zip" -File -ErrorAction SilentlyContinue } |
       Where-Object { $_.Name -match "baggulrang|바꿀랑|timetable" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $found) {
-      Say "이 폴더는 GitHub 에 연결돼 있지 않아 ZIP 파일로 업데이트합니다." Yellow
-      Say "새 버전 ZIP 파일(이름에 baggulrang 이 들어간 것)을 '다운로드' 폴더에 넣은 뒤 다시 실행하세요." Yellow
-      Fail "(GitHub 에 연결하려면 '설치.cmd'를 다시 실행하세요. 데이터는 그대로입니다)"
+      Fail "새 버전 ZIP 파일을 찾지 못했습니다.`n이 폴더는 GitHub 에 연결돼 있지 않아 ZIP 파일로 업데이트합니다.`n새 버전 ZIP 파일(이름에 baggulrang 이 들어간 것)을 '다운로드' 폴더에 넣은 뒤 다시 실행하세요.`n(GitHub 에 연결하려면 '설치.cmd'를 다시 실행하세요. 데이터는 그대로입니다)"
     }
     $Zip = $found.FullName
   }
   if (-not (Test-Path $Zip)) { Fail "ZIP 파일을 찾을 수 없습니다: $Zip" }
   $zi = Get-Item $Zip
   Say "이 ZIP 파일로 업데이트합니다: $($zi.Name)  ($($zi.LastWriteTime))"
-  $answer = Read-Host "계속하려면 예 를 입력하세요"
-  if ($answer -ne "예") { Say "멈췄습니다. 아무것도 바뀌지 않았습니다."; Start-Sleep -Seconds 3; [Environment]::Exit(0) }
+  if ($global:UiStatus) {
+    Add-Type -AssemblyName PresentationFramework
+    $r = [Windows.MessageBox]::Show("이 ZIP 파일로 업데이트할까요?`n`n$($zi.Name)`n($($zi.LastWriteTime))", "바꿀랑 업데이트", "YesNo", "Question", "No", [Windows.MessageBoxOptions]::DefaultDesktopOnly)
+    $answer = if ("$r" -eq "Yes") { "예" } else { "" }
+  } else {
+    $answer = Read-Host "계속하려면 예 를 입력하세요"
+  }
+  if ($answer -ne "예") {
+    if (Complete-ProgressWindow "done" "멈췄습니다." "업데이트하지 않았습니다." "아무것도 바뀌지 않았습니다." -autoClose 5) { [Environment]::Exit(0) }
+    Say "멈췄습니다. 아무것도 바뀌지 않았습니다."; Start-Sleep -Seconds 3; [Environment]::Exit(0)
+  }
 }
 
 # 자료(DB) 파일이 없을 때: 쓰던 PC 에서 없어졌으면 되살리기를, 예전 Docker 판에서 처음 넘어오면 설치를 안내한다
 if (-not (Test-Path $DbFile)) {
   if (Get-KnownDbFile) {
-    Say "자료 파일(DB)이 없습니다: $DbFile" Red
-    Say "지난번에는 $(Get-KnownDbFile) 를 썼습니다. 자료 폴더가 옮겨졌거나 지워졌을 수 있습니다." Yellow
-    Say "프로젝트 폴더의 '설치.cmd' 를 실행하면 가장 최근 백업(또는 USB 의 '바꿀랑 백업' 폴더 파일)으로 되살릴 수 있습니다." Yellow
-  } else {
-    Say "아직 새 방식(SQLite)으로 설치되지 않았습니다. 프로젝트 폴더의 '설치.cmd' 를 실행하세요(예전 Docker 판 데이터도 그때 옮깁니다)." Yellow
+    Fail "자료 파일(DB)이 없습니다: $DbFile`n지난번에는 $(Get-KnownDbFile) 를 썼습니다. 자료 폴더가 옮겨졌거나 지워졌을 수 있습니다.`n프로젝트 폴더의 '설치.cmd' 를 실행하면 가장 최근 백업(또는 USB 의 '바꿀랑 백업' 폴더 파일)으로 되살릴 수 있습니다."
   }
-  Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null
-  [Environment]::Exit(1)
+  Fail "아직 새 방식(SQLite)으로 설치되지 않았습니다.`n프로젝트 폴더의 '설치.cmd' 를 실행하세요(예전 Docker 판 데이터도 그때 옮깁니다)."
 }
 
 # 지난 업데이트가 바꿔 끼우다 멈춰 실행 폴더가 없으면 먼저 되살린다(백업에 실행 폴더가 필요하다)
@@ -106,6 +125,7 @@ try { if (Repair-Runtime) { Say "실행 폴더가 없어 지난번 것으로 되
 $null = Move-OldNames
 
 Say "▶ 새 코드 받기" Cyan
+Set-UiStep 1 "새 버전이 있는지 알아보는 중입니다."
 if ($linked) {
   git fetch -q origin master
   if ($LASTEXITCODE -ne 0) { Fail "새 코드를 받지 못했습니다. 인터넷 연결을 확인하세요." }
@@ -136,9 +156,13 @@ if ($linked) {
   if (-not $Force -and $latest -eq (Get-CodeCommit) -and $latest -eq (Get-RuntimeCommit)) {
     # 바꿀 것이 없어도 예전처럼 백업은 하나 만든다(서버는 켜 둔 채)
     Say "▶ 백업" Cyan
+    Set-UiStepState 2 "skip" "필요 없음"
+    Set-UiStep 3 "백업 파일을 만드는 중입니다(서버는 켜 둔 채)."
     if (-not (Backup-WithRuntimes @($RuntimeDir) @("--prune", "--usb"))) { Fail "백업이 되지 않습니다. 위의 문구를 관리하는 분께 보여 주세요(프로그램은 이미 최신 버전입니다)." }
     try { Write-DesktopShortcuts } catch { }
     Say "이미 최신 버전입니다($($latest.Substring(0, 7))). 바꾼 것이 없습니다." Green
+    if ($global:UiStatus) { Set-UiStepState 4 "skip" "필요 없음"; Set-UiStepState 5 "skip" "필요 없음" }
+    if (Complete-ProgressWindow "done" "바꿀 것이 없었습니다." "이미 최신 버전입니다." "버전 $($latest.Substring(0, 7)) · 백업은 하나 만들어 두었습니다." -autoClose 5) { [Environment]::Exit(0) }
     Say "5초 뒤 이 창은 저절로 닫힙니다." Gray
     Start-Sleep -Seconds 5
     [Environment]::Exit(0)
@@ -168,6 +192,7 @@ if ($linked) {
 }
 
 Say "▶ 새 버전 받기(서버는 켜 둔 채)" Cyan
+Set-UiStep 2 "새 버전을 받는 중입니다. 그동안 바꿀랑은 그대로 쓸 수 있습니다."
 $commit = Get-CodeCommit
 try {
   $manifest = if ($linked -and $commit) { Wait-RuntimeManifest $commit } else { $null }
@@ -179,6 +204,7 @@ $newRuntime = Join-Path $Root "runtime.new"
 $schemaChanged = Test-MigrationsDiffer $RuntimeDir $newRuntime
 
 Say "▶ 백업(서버를 잠깐 멈춥니다)" Cyan
+Set-UiStep 3 "백업 파일을 만드는 중입니다. 잠깐 바꿀랑에 들어갈 수 없습니다."
 # 바꿔 끼우는 동안 서버 지킴이 · 자동 백업이 끼어들지 않게 표시해 두고, 이제부터 실패하면 서버를 다시 켜고 끝낸다
 Set-Content -Path (Get-UpdateMark) -Value (Get-Date -Format "yyyy-MM-dd HH:mm:ss") -Encoding UTF8
 $script:ServerStopped = $true
@@ -188,6 +214,7 @@ $backupFile = Backup-WithRuntimes @($RuntimeDir, $newRuntime)
 if (-not $backupFile) { Fail "백업이 안 되어 업데이트를 멈췄습니다. 아무것도 바꾸지 않았습니다. 위의 문구를 관리하는 분께 보여 주세요." }
 
 Say "▶ 바꿔 끼우기" Cyan
+Set-UiStep 4 "새 버전으로 바꿔 끼우는 중입니다."
 try { Switch-Runtime } catch { Fail "새 버전으로 바꿔 끼우지 못했습니다: $($_.Exception.Message)" }
 # 서버·백업 작업 등록을 지금 방식으로 맞춘다
 try { & (Join-Path $PSScriptRoot "server-task.ps1") } catch { Say "서버 작업을 새로 등록하지 못했습니다(지금 등록된 것으로 켭니다): $($_.Exception.Message)" Yellow }
@@ -195,6 +222,7 @@ try { & (Join-Path $PSScriptRoot "backup-task.ps1") } catch { Say "자동 백업
 # HTTPS 를 켜 둔 PC 면 새 Caddyfile 을 검사해 적용하고 작업 등록을 맞춘다(검사에 실패하면 예전 설정 그대로)
 try { & (Join-Path $PSScriptRoot "https.ps1") -Refresh } catch { Say "HTTPS 설정을 새로 맞추지 못했습니다(예전 설정으로 계속 켜 둡니다): $($_.Exception.Message)" Yellow }
 Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
+Set-UiStep 5 "새 버전을 켜는 중입니다(보통 1분 안팎)."
 Start-AppServer
 if (-not (Wait-AppReady 180)) {
   Show-ServerLog
@@ -216,7 +244,7 @@ if (-not (Wait-AppReady 180)) {
       Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
     }
     Start-AppServer
-    if (Wait-AppReady 120) { $script:ServerStopped = $false; Fail "옛 버전으로 되돌렸습니다(지금은 예전처럼 쓸 수 있습니다). 위의 기록을 관리하는 분께 보여 주세요.$dbNote" }
+    if (Wait-AppReady 120) { $script:ServerStopped = $false; Fail "새 버전이 열리지 않아 옛 버전으로 되돌렸습니다.`n지금은 예전처럼 쓸 수 있습니다. 위의 기록을 관리하는 분께 보여 주세요.$dbNote" "되돌림" }
   }
   Fail "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요. 데이터는 백업($BackupDir)에 있습니다.$dbNote"
 }
@@ -224,6 +252,10 @@ $script:ServerStopped = $false
 # 바탕화면 바로가기도 새 이름·아이콘으로(이름이 바뀐 버전에서 넘어올 때)
 try { Write-DesktopShortcuts } catch { Say "바탕화면 바로가기를 새로 만들지 못했습니다(앱은 정상입니다): $($_.Exception.Message)" Yellow }
 Say "업데이트했습니다. 브라우저에서 $Url 을 확인하세요." Green
+if ($global:UiStatus) {
+  $teacher = try { Get-TeacherUrl } catch { $null }
+  if (Complete-ProgressWindow "done" "새 버전으로 바꿨습니다." "업데이트를 마쳤습니다." "" "$teacher" "$Url/" -autoClose 10) { [Environment]::Exit(0) }
+}
 Say "5초 뒤 이 창은 저절로 닫힙니다." Gray
 Start-Sleep -Seconds 5
 [Environment]::Exit(0)

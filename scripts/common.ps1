@@ -88,7 +88,114 @@ function Get-InstalledFolder {
   return $null
 }
 
-function Say([string]$msg, [string]$color = "White") { Write-Host $msg -ForegroundColor $color }
+function Say([string]$msg, [string]$color = "White") {
+  Write-Host $msg -ForegroundColor $color
+  # 진행 창이 열려 있으면 지금 하는 일 한 줄로도 보여 준다(▶ 단계 제목은 창의 단계 목록이 대신함)
+  if ($global:UiStatus -and "$msg".Trim() -and -not "$msg".TrimStart().StartsWith("▶")) { $global:UiStatus.detail = "$msg".Trim(); Write-UiStatus }
+}
+
+# --- 진행 창(scripts/progress-window.ps1) ---------------------------------------------------------
+# 일은 이 스크립트가 하고, 창은 상태 파일만 읽어 그린다. 창을 열지 못하면 지금처럼 검은 창에 보여 준다.
+# 자세한 기록(이 창에 나오던 글)은 %TEMP%\baggulrang-ui\<이름>-<시각>.log 에 남긴다(창의 '기록 열기').
+$global:UiStatus = $null
+$global:UiStatusFile = $null
+$global:UiLogFile = $null
+$global:UiProcess = $null
+
+# 상태를 새로 만든다. $steps: @(@("단계 이름", "덧붙임"), ...)
+function New-UiStatus([string]$title, [string]$sub, [object[]]$steps) {
+  $global:UiStatus = [ordered]@{
+    title = $title; sub = $sub; phase = "running"
+    steps = @($steps | ForEach-Object { [ordered]@{ label = "$($_[0])"; note = "$($_[1])"; state = "wait"; right = "" } })
+    detail = ""; message = ""; body = ""; url = ""; openUrl = ""; autoClose = 0
+  }
+}
+
+# 상태 파일 쓰기(임시 파일에 쓴 뒤 바꿔 끼워 창이 반쯤 쓴 파일을 읽지 않게. 창이 읽는 중이면 잠깐 뒤 다시)
+function Write-UiStatus {
+  if (-not $global:UiStatus -or -not $global:UiStatusFile) { return }
+  $tmp = "$global:UiStatusFile.tmp"
+  for ($i = 0; $i -lt 10; $i++) {
+    try {
+      $global:UiStatus | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $tmp -Encoding UTF8
+      Move-Item -LiteralPath $tmp -Destination $global:UiStatusFile -Force
+      return
+    } catch { Start-Sleep -Milliseconds 100 }
+  }
+}
+
+# 이 스크립트의 검은 창 보이기/숨기기(진행 창이 열리면 숨기고, 진행 창이 없어졌는데 알릴 것이 있으면 다시 보인다)
+function Set-ConsoleVisible([bool]$visible) {
+  try {
+    if (-not ("BgUi.Con" -as [type])) {
+      Add-Type -Namespace BgUi -Name Con -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
+    }
+    $h = [BgUi.Con]::GetConsoleWindow()
+    if ($h -ne [IntPtr]::Zero) { [void][BgUi.Con]::ShowWindow($h, $(if ($visible) { 9 } else { 0 })) }
+  } catch { }
+}
+
+function Test-UiAlive { [bool]($global:UiProcess -and -not $global:UiProcess.HasExited) }
+
+# 진행 창을 연다. 열리면 검은 창을 숨기고 $true, 못 열면 검은 창 그대로 $false
+function Start-ProgressWindow([string]$name, [string]$title, [string]$sub, [object[]]$steps) {
+  $dir = Join-Path $env:TEMP "baggulrang-ui"
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Remove-Item -Force -ErrorAction SilentlyContinue
+  $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+  $global:UiLogFile = Join-Path $dir "$name-$stamp.log"
+  try { Start-Transcript -LiteralPath $global:UiLogFile -Force | Out-Null } catch { }
+  $global:UiStatusFile = Join-Path $dir "$name-$stamp.json"
+  New-UiStatus $title $sub $steps
+  Write-UiStatus
+  try {
+    $win = Join-Path $PSScriptRoot "progress-window.ps1"
+    $a = @("-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", "`"$win`"", "-Status", "`"$global:UiStatusFile`"", "-Log", "`"$global:UiLogFile`"", "-Owner", "$PID")
+    $global:UiProcess = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList ($a -join " ")
+    Start-Sleep -Milliseconds 1500
+    if ($global:UiProcess.HasExited) { throw "창이 바로 닫혔습니다" }
+    Set-ConsoleVisible $false
+    return $true
+  } catch {
+    $global:UiStatus = $null; $global:UiProcess = $null
+    Say "진행 창을 열지 못해 이 창에 보여 줍니다($($_.Exception.Message))." Yellow
+    return $false
+  }
+}
+
+# n 번째 단계(1부터)를 시작한다: 그 앞의 단계는 '완료'(건너뛴 것은 그대로)
+function Set-UiStep([int]$n, [string]$detail = "") {
+  if (-not $global:UiStatus) { return }
+  $steps = $global:UiStatus.steps
+  for ($i = 0; $i -lt $steps.Count; $i++) {
+    if ($i -lt $n - 1 -and $steps[$i].state -in @("wait", "now")) { $steps[$i].state = "done"; $steps[$i].right = "완료" }
+    elseif ($i -eq $n - 1) { $steps[$i].state = "now"; $steps[$i].right = "" }
+  }
+  $global:UiStatus.detail = $detail
+  Write-UiStatus
+}
+
+function Set-UiStepState([int]$n, [string]$state, [string]$right = "") {
+  if (-not $global:UiStatus) { return }
+  $global:UiStatus.steps[$n - 1].state = $state; $global:UiStatus.steps[$n - 1].right = $right
+  Write-UiStatus
+}
+
+# 끝을 알린다. $phase: done / failed. 진행 창이 살아 있어 사람이 볼 수 있으면 $true(부르는 쪽은 검은 창에서 기다리지 않고 끝냄)
+function Complete-ProgressWindow([string]$phase, [string]$sub, [string]$message, [string]$body = "", [string]$url = "", [string]$openUrl = "", [int]$autoClose = 0, [string]$failRight = "멈춤") {
+  if (-not $global:UiStatus) { return $false }
+  foreach ($st in $global:UiStatus.steps) {
+    if ($st.state -eq "now") { if ($phase -eq "done") { $st.state = "done"; $st.right = "완료" } else { $st.state = "fail"; $st.right = $failRight } }
+  }
+  $global:UiStatus.phase = $phase; $global:UiStatus.sub = $sub
+  $global:UiStatus.message = $message; $global:UiStatus.body = $body
+  $global:UiStatus.url = $url; $global:UiStatus.openUrl = $openUrl; $global:UiStatus.autoClose = $autoClose
+  Write-UiStatus
+  try { Stop-Transcript | Out-Null } catch { }
+  $alive = Test-UiAlive
+  $global:UiStatus = $null
+  return $alive
+}
 
 # 바로가기에 쓸 아이콘 파일. 윈도우는 아이콘을 파일 경로로 기억해 두므로(아이콘 캐시), 같은 경로의 파일 내용만 바뀌면
 # 바탕화면에 예전 그림이 계속 남는다. 그래서 내용 해시를 이름에 붙여 자료 폴더에 복사해 두고 그 경로를 쓴다(아이콘이 바뀌면 경로도 바뀜).
@@ -164,6 +271,8 @@ function Write-DesktopShortcuts {
   $lnk.TargetPath = "powershell.exe"
   $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot "update.ps1")`""
   $lnk.WorkingDirectory = $Root
+  # 관리자 권한을 묻기 전 잠깐 뜨는 검은 창은 작업 표시줄로(진행은 진행 창이 보여 줌)
+  $lnk.WindowStyle = 7
   if ($ico) { $lnk.IconLocation = "$ico,0" }
   $lnk.Save()
   foreach ($n in $OldShortcutNames) { Remove-Item -LiteralPath (Join-Path $desk $n) -Force -ErrorAction SilentlyContinue }
@@ -191,7 +300,9 @@ function Restart-AsAdmin([string]$scriptPath, [string[]]$extraArgs = @()) {
   # 덧붙일 인수가 없을 때 $(if ...) 가 빈 배열 대신 $null 을 넘겨 Start-Process 가 멈췄다: 빈 값은 빼고 한 줄로 넘긴다
   $noExit = if ($script:AutoCloseWindow -or $global:AutoCloseWindow) { @() } else { @("-NoExit") }
   $a = @("-NoProfile", "-ExecutionPolicy", "Bypass") + $noExit + @("-File", "`"$scriptPath`"") + @($extraArgs | Where-Object { $_ })
-  Start-Process powershell.exe -Verb RunAs -ArgumentList ($a -join " ")
+  # 진행 창을 쓰는 스크립트($RestartMinimized)는 관리자 창을 작업 표시줄로 열어 진행 창이 뜨기 전에도 검은 창이 가리지 않게 한다
+  $style = if ($script:RestartMinimized -or $global:RestartMinimized) { "Minimized" } else { "Normal" }
+  Start-Process powershell.exe -Verb RunAs -WindowStyle $style -ArgumentList ($a -join " ")
   # 예전 바로가기(-NoExit)로 열린 창도 닫히게 프로세스를 끝낸다
   [Environment]::Exit(0)
 }
