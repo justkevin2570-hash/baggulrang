@@ -842,7 +842,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                 <button type="button" className={`block min-h-10 w-full px-3 text-left hover:bg-slate-100 ${isAdmin ? "font-semibold" : ""}`} onClick={() => openCover(o, !!menu.borrowed)}>
                   {isAdmin ? (
                     <>
-                      수업 편집 <span className="text-xs font-normal text-muted">(이 날만)</span>
+                      수업 편집
                     </>
                   ) : (
                     "과목/교사 수정"
@@ -868,15 +868,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             const item = "block min-h-10 w-full px-3 text-left hover:bg-slate-100";
             return (
               <div className={menu.occs.length ? "border-t border-line" : ""}>
-                {weekly ? (
-                  <button type="button" className={item} onClick={() => toggleBlock(teacherId, wd, p, null, false)}>
-                    교체 불가 풀기 <span className="text-xs text-muted">({when}{weekly.label ? ` · ${weekly.label}` : ""})</span>
-                  </button>
-                ) : (
-                  <button type="button" className={item} onClick={() => open(null)}>
-                    이 시간 교체 불가로 <span className="text-xs text-muted">({when})</span>
-                  </button>
-                )}
                 {daily ? (
                   <button type="button" className={item} onClick={() => toggleBlock(teacherId, wd, p, null, false, d)}>
                     교체 불가 풀기 <span className="text-xs text-muted">(이 날만 · {day}{daily.label ? ` · ${daily.label}` : ""})</span>
@@ -884,9 +875,18 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                 ) : (
                   !weekly && (
                     <button type="button" className={item} onClick={() => open(d)}>
-                      이 시간 교체 불가(이 날만) <span className="text-xs text-muted">({day})</span>
+                      이 시간 교체 불가 <span className="text-xs text-muted">({day})</span>
                     </button>
                   )
+                )}
+                {weekly ? (
+                  <button type="button" className={item} onClick={() => toggleBlock(teacherId, wd, p, null, false)}>
+                    교체 불가 풀기 <span className="text-xs text-muted">({when}{weekly.label ? ` · ${weekly.label}` : ""})</span>
+                  </button>
+                ) : (
+                  <button type="button" className={item} onClick={() => open(null)}>
+                    매주 이 시간 교체 불가 <span className="text-xs text-muted">({"월화수목금"[wd - 1]} {p}교시)</span>
+                  </button>
                 )}
               </div>
             );
