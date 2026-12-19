@@ -2,22 +2,22 @@
 <html lang="ko"><head><meta charset="utf-8"><title>첫 화면</title><link rel="stylesheet" href="s.css">
 <style>
 .body { display: grid; grid-template-columns: 380px 1fr; min-height: 580px; }
-.left { border-right: 1px solid #eee; padding: 30px 28px; }
+.left { border-right: 1px solid var(--ln); padding: 30px 28px; }
 .right { padding: 30px 40px; }
 h2 { font-size: 15px; margin-bottom: 2px; }
 .range { font-size: 13px; color: #999; margin-bottom: 18px; }
 .row { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 11px 10px; border-radius: 6px; font-size: 14.5px; align-items: center; }
 .row .d { color: #999; font-variant-numeric: tabular-nums; }
 .row .k { color: #aaa; font-size: 13px; }
-.row.sel { background: #f5f5f5; }
+.row.sel { background: var(--hl); }
 .today { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: #d33; font-size: 12px; }
 .today::after { content: ""; flex: 1; border-top: 1px solid #f1b5b5; }
 .hd { display: flex; justify-content: space-between; align-items: start; }
 .hd h1 { font-size: 22px; }
 .meta { color: #888; font-size: 14px; margin-top: 4px; font-weight: 400; }
 .steps { margin-top: 30px; }
-.st { display: grid; grid-template-columns: 180px 110px 1fr; gap: 16px; padding: 13px 0; border-top: 1px solid #f0f0f0; font-size: 14.5px; }
-.st:last-child { border-bottom: 1px solid #f0f0f0; }
+.st { display: grid; grid-template-columns: 180px 110px 1fr; gap: 16px; padding: 13px 0; border-top: 1px solid var(--ln2); font-size: 14.5px; }
+.st:last-child { border-bottom: 1px solid var(--ln2); }
 .st .dt { color: #999; font-variant-numeric: tabular-nums; }
 .st .m { color: #666; }
 .note { margin-top: 26px; color: #555; font-size: 14.5px; font-weight: 400; }

@@ -3,12 +3,12 @@
 <style>
 .body { display: grid; grid-template-columns: 1fr 300px; min-height: 580px; }
 .main { padding: 34px 40px; }
-.side { border-left: 1px solid #eee; padding: 34px 28px; }
+.side { border-left: 1px solid var(--ln); padding: 34px 28px; }
 .hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 26px; }
 .hd h1 { font-size: 22px; }
 .hd .p { color: #999; font-size: 14px; }
-.st { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; padding: 16px 0; border-top: 1px solid #f0f0f0; align-items: start; }
-.st:last-child { border-bottom: 1px solid #f0f0f0; }
+.st { display: grid; grid-template-columns: 22px 1fr auto; gap: 14px; padding: 16px 0; border-top: 1px solid var(--ln2); align-items: start; }
+.st:last-child { border-bottom: 1px solid var(--ln2); }
 .ck { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #ccc; margin-top: 3px; }
 .done .ck { background: #222; border-color: #222; position: relative; }
 .done .ck::after { content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -19,7 +19,7 @@
 .st .input { margin-top: 8px; padding: 7px 10px; }
 .r { font-size: 13.5px; color: #999; padding-top: 2px; }
 h3 { font-size: 13px; color: #999; font-weight: 500; margin-bottom: 8px; }
-.side p { font-weight: 400; font-size: 14px; color: #444; padding: 7px 0; border-top: 1px solid #f3f3f3; }
+.side p { font-weight: 400; font-size: 14px; color: #444; padding: 7px 0; border-top: 1px solid var(--ln2); }
 .side p .muted { margin-right: 8px; }
 .add { font-size: 13.5px; color: #888; margin: 8px 0 30px; display: block; }
 </style></head>
