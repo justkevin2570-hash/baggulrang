@@ -317,7 +317,7 @@ if ($global:UiStatus) {
     $p1 = "$($r.fields["pw1"])"; $p2 = "$($r.fields["pw2"])"
     if (-not $idValue) { $err = "관리자 아이디를 적으세요."; continue }
     if ($p1.Length -lt 8) { $err = "비밀번호는 8자 이상으로 정하세요."; $p1 = $null; $p2 = $null; continue }
-    if ($p1 -ne $p2) { $err = "두 번 적은 비밀번호가 다릅니다."; $p1 = $null; $p2 = $null; continue }
+    if ($p1 -ne $p2) { $err = "비밀번호가 서로 다릅니다."; $p1 = $null; $p2 = $null; continue }
     if ($global:UiStatus) { $global:UiStatus.detail = "관리자 계정을 만드는 중입니다."; Write-UiStatus }
     $code = Invoke-DbScript "setup" @($idValue, $p1)
     $p1 = $null; $p2 = $null; $r = $null
@@ -337,7 +337,7 @@ if ($adminId) {
     $p1 = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s1))
     $p2 = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s2))
     if ($p1.Length -lt 8) { Say "  8자 이상으로 정하세요." Yellow; continue }
-    if ($p1 -ne $p2) { Say "  두 번 적은 비밀번호가 다릅니다." Yellow; continue }
+    if ($p1 -ne $p2) { Say "  비밀번호가 서로 다릅니다." Yellow; continue }
     break
   }
   $code = Invoke-DbScript "setup" @($adminId, $p1)

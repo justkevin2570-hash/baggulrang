@@ -58,7 +58,7 @@ New-UiStatus "바꿀랑 설치" "설치하는 중입니다." $isteps
 Set-UiStepState 4 "skip" "필요 없음"; Set-UiStep 6
 Set-Ask @{ title = "관리자 계정을 정하세요."; body = "관리 화면에 들어갈 아이디와 비밀번호입니다. 이미 만들었으면 '건너뛰기'를 누르세요."
   fields = @(@{ id = "id"; label = "관리자 아이디"; value = "admin" }, @{ id = "pw1"; label = "비밀번호"; type = "password" }, @{ id = "pw2"; label = "한 번 더"; type = "password" })
-  error = "두 번 적은 비밀번호가 다릅니다."; foot = "비밀번호는 8자 이상"
+  error = "비밀번호가 서로 다릅니다."; foot = "비밀번호는 8자 이상"
   buttons = @(@{ id = "skip"; label = "건너뛰기" }, @{ id = "ok"; label = "계정 만들기"; primary = $true }) }
 Shot "6-install-admin"
 
