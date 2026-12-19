@@ -273,7 +273,7 @@ if ($docker) {
   Say "  이 PC 에서 쓰던 Docker 판 시간표 데이터를 새 방식(SQLite 파일 $DbFile)으로 옮깁니다."
   Say "  옮기는 동안(1분 안팎) 예전 앱은 멈춥니다. 예전 데이터는 지우지 않습니다."
   $r = Ask-Ui @{ title = "예전 Docker 판 데이터를 옮길까요?"; body = "이 PC 에서 쓰던 Docker 판 시간표 데이터를 새 방식으로 옮깁니다. 옮기는 동안(1분 안팎) 예전 앱은 멈춥니다. 예전 데이터는 지우지 않습니다."
-    info = @(@("옮길 곳", $DbFile))
+    info = @(, @("옮길 곳", $DbFile))
     buttons = @(@{ id = "no"; label = "옮기지 않기" }, @{ id = "yes"; label = "옮기기"; primary = $true }) }
   $a = if ($r) { @{ yes = "예" }[$r.button] } else { Read-Host "  옮길까요? (예 / 아니요)" }
   if ($a -eq "예") { try { Move-DockerData $docker } catch { Stop-Install $_.Exception.Message } }

@@ -91,13 +91,13 @@ if ($answer -ne "예") { Say "멈췄습니다. 아무것도 지우지 않았습�
 $deleteData = $false
 if ($dataFound) {
   $r = Ask-Ui @{ title = "자료 폴더도 지울까요?"; body = "자료 폴더에는 시간표 · 선생님 · 복무 자료와 백업이 들어 있습니다. 남겨 두면 나중에 다시 설치할 때 그대로 이어서 씁니다."
-    info = @(@("자료 폴더", ($dataDirs -join ", ")))
+    info = @(, @("자료 폴더", ($dataDirs -join ", ")))
     buttons = @(@{ id = "delete"; label = "자료까지 지우기" }, @{ id = "keep"; label = "자료는 남기기"; primary = $true }) }
   if ($r) {
     if ($r.button -eq "delete") {
       # 한 번 더 묻는다(되돌릴 수 없음)
       $r = Ask-Ui @{ title = "정말 자료까지 모두 지울까요?"; body = "되돌릴 수 없습니다. 지우기 전에 바탕화면에 마지막 자료(DB) 복사본을 하나 남깁니다."
-        info = @(@("지울 자료 폴더", ($dataDirs -join ", ")))
+        info = @(, @("지울 자료 폴더", ($dataDirs -join ", ")))
         buttons = @(@{ id = "delete"; label = "모두 지우기" }, @{ id = "keep"; label = "자료는 남기기"; primary = $true }) }
       $deleteData = [bool]($r -and $r.button -eq "delete")
     }

@@ -110,7 +110,10 @@ function Build-Content($s) {
     $info = ""
     if ($a.info) {
       $r = 0
-      $cells = foreach ($pair in @($a.info)) {
+      $pairs = @($a.info)
+      # 한 줄짜리 정보가 PowerShell 에서 풀려 ["이름", "값"] 으로 왔으면 둘씩 다시 묶는다
+      if ($pairs.Count -gt 0 -and $pairs[0] -is [string]) { $pairs = @(for ($i = 0; $i -lt $pairs.Count; $i += 2) { , @($pairs[$i], $(if ($i + 1 -lt $pairs.Count) { $pairs[$i + 1] } else { "" })) }) }
+      $cells = foreach ($pair in $pairs) {
         "<TextBlock Grid.Row='$r' FontSize='13' Foreground='#8a8a83' Margin='0,0,16,6' Text='$(X $pair[0])'/><TextBlock Grid.Row='$r' Grid.Column='1' FontSize='13' Foreground='#111111' Margin='0,0,0,6' TextWrapping='Wrap' Text='$(X $pair[1])'/>"
         $r++
       }
