@@ -140,6 +140,12 @@ Set-UiStep 1; Set-UiStep 2
 $null = Complete-UiFailure "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요." "멈췄습니다."
 Shot "21-restart-failed"
 
+# 업데이트: ZIP 파일로 업데이트할 때 묻기
+New-UiStatus "바꿀랑 업데이트" "새 버전으로 바꾸는 중입니다." $steps
+Set-Ask @{ title = "이 ZIP 파일로 업데이트할까요?"; info = @(@("ZIP 파일", "baggulrang.zip"), @("만든 때", "2026-12-19 오후 3:12:40"), @("있는 곳", "C:\Users\교무실\Downloads"))
+  buttons = @(@{ id = "no"; label = "그만두기" }, @{ id = "yes"; label = "업데이트하기"; primary = $true }) }
+Shot "22-update-zip"
+
 # 스크립트에서 한 줄짜리 정보를 @(@("이름", 값)) 로 쓰면 PowerShell 이 풀어 버린다: @(, @(...)) 로 써야 한다
 $bad = @(Get-ChildItem $PSScriptRoot -Filter "*.ps1" | Where-Object { $_.Name -ne "ci-window-check.ps1" } | Select-String -Pattern 'info = @\(@\(' | Where-Object { $_.Line -notmatch '\), @\(' -and $_.Line -notmatch '^\s*#' })
 if ($bad) { throw "시험 실패: 한 줄짜리 정보는 @(, @(...)) 로 써야 합니다:`n$($bad -join "`n")" }
