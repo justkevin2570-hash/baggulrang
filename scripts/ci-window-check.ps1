@@ -141,7 +141,7 @@ $null = Complete-UiFailure "앱이 열리지 않습니다. 위의 기록을 관�
 Shot "21-restart-failed"
 
 # 업데이트: ZIP 파일로 업데이트할 때 묻기
-New-UiStatus "바꿀랑 업데이트" "새 버전으로 바꾸는 중입니다." $steps
+New-UiStatus "바꿀랑 업데이트" "ZIP 파일을 확인하는 중입니다." $steps
 Set-Ask @{ title = "이 ZIP 파일로 업데이트할까요?"; info = @(@("ZIP 파일", "baggulrang.zip"), @("만든 때", "2026-12-19 오후 3:12:40"), @("있는 곳", "C:\Users\교무실\Downloads"))
   buttons = @(@{ id = "no"; label = "그만두기" }, @{ id = "yes"; label = "업데이트하기"; primary = $true }) }
 Shot "22-update-zip"

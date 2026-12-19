@@ -98,6 +98,8 @@ if (-not $linked) {
   if (-not (Test-Path $Zip)) { Fail "ZIP 파일을 찾을 수 없습니다: $Zip" }
   $zi = Get-Item $Zip
   Say "이 ZIP 파일로 업데이트합니다: $($zi.Name)  ($($zi.LastWriteTime))"
+  # 묻는 동안에는 아직 시작하지 않았음을 보인다
+  if ($global:UiStatus) { $global:UiStatus.sub = "ZIP 파일을 확인하는 중입니다." }
   $r = Ask-Ui @{ title = "이 ZIP 파일로 업데이트할까요?"; info = @(@("ZIP 파일", "$($zi.Name)"), @("만든 때", "$($zi.LastWriteTime)"), @("있는 곳", "$($zi.DirectoryName)"))
     buttons = @(@{ id = "no"; label = "그만두기" }, @{ id = "yes"; label = "업데이트하기"; primary = $true }) }
   $answer = if ($r) { if ($r.button -eq "yes") { "예" } else { "" } } else { Read-Host "계속하려면 예 를 입력하세요" }
@@ -105,6 +107,7 @@ if (-not $linked) {
     if (Complete-ProgressWindow "done" "멈췄습니다." "업데이트하지 않았습니다." "아무것도 바뀌지 않았습니다." -autoClose 5) { [Environment]::Exit(0) }
     Say "멈췄습니다. 아무것도 바뀌지 않았습니다."; Start-Sleep -Seconds 3; [Environment]::Exit(0)
   }
+  if ($global:UiStatus) { $global:UiStatus.sub = "새 버전으로 바꾸는 중입니다."; Write-UiStatus }
 }
 
 # 자료(DB) 파일이 없을 때: 쓰던 PC 에서 없어졌으면 되살리기를, 예전 Docker 판에서 처음 넘어오면 설치를 안내한다
