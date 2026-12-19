@@ -108,7 +108,7 @@ if (-not (Test-Path variable:global:UiStatus)) {
 # 상태를 새로 만든다. $steps: @(@("단계 이름", "덧붙임"), ...)
 function New-UiStatus([string]$title, [string]$sub, [object[]]$steps) {
   $global:UiStatus = [ordered]@{
-    title = $title; sub = $sub; phase = "running"
+    title = $title; sub = $sub; phase = "running"; closeNote = ""; stuckNote = ""
     steps = @($steps | ForEach-Object { [ordered]@{ label = "$($_[0])"; note = "$($_[1])"; state = "wait"; right = "" } })
     detail = ""; message = ""; body = ""; url = ""; openUrl = ""; autoClose = 0
   }
@@ -142,6 +142,8 @@ function Test-UiAlive { [bool]($global:UiProcess -and -not $global:UiProcess.Has
 
 # 진행 창을 연다. 열리면 검은 창을 숨기고 $true, 못 열면 검은 창 그대로 $false
 function Start-ProgressWindow([string]$name, [string]$title, [string]$sub, [object[]]$steps) {
+  # 이미 열려 있으면(설치가 받은 폴더에서 설치 폴더로 옮겨 이어 갈 때) 그 창을 그대로 쓴다
+  if ($global:UiStatus -and (Test-UiAlive)) { return $true }
   $dir = Join-Path $env:TEMP "baggulrang-ui"
   New-Item -ItemType Directory -Force $dir | Out-Null
   Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -152,18 +154,78 @@ function Start-ProgressWindow([string]$name, [string]$title, [string]$sub, [obje
   New-UiStatus $title $sub $steps
   Write-UiStatus
   try {
-    $win = Join-Path $PSScriptRoot "progress-window.ps1"
+    # 창 스크립트와 그림은 임시 폴더에 복사해 거기서 연다(지우거나 바꿔 끼우는 프로젝트 폴더를 창이 붙잡지 않게)
+    $app = Join-Path $dir "app"
+    New-Item -ItemType Directory -Force $app | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "progress-window.ps1") -Destination $app -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "baggulrang.ico") -Destination $app -Force -ErrorAction SilentlyContinue
+    Copy-Item -LiteralPath (Join-Path $Root "public\icon-192.png") -Destination $app -Force -ErrorAction SilentlyContinue
+    $win = Join-Path $app "progress-window.ps1"
     $a = @("-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", "`"$win`"", "-Status", "`"$global:UiStatusFile`"", "-Log", "`"$global:UiLogFile`"", "-Owner", "$PID")
-    $global:UiProcess = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList ($a -join " ")
+    $global:UiProcess = Start-Process powershell.exe -WindowStyle Hidden -PassThru -WorkingDirectory $env:TEMP -ArgumentList ($a -join " ")
     Start-Sleep -Milliseconds 1500
     if ($global:UiProcess.HasExited) { throw "창이 바로 닫혔습니다" }
     Set-ConsoleVisible $false
     return $true
   } catch {
     $global:UiStatus = $null; $global:UiProcess = $null
+    # 작업 표시줄로 내려 연 검은 창을 다시 보이게
+    Set-ConsoleVisible $true
     Say "진행 창을 열지 못해 이 창에 보여 줍니다($($_.Exception.Message))." Yellow
     return $false
   }
+}
+
+# 진행 창에서 묻는다. $ask: @{ title; body; info = @(@("이름", "값")…); fields = @(@{ id; label; type = "password"?; value }…);
+#   error; foot; buttons = @(@{ id; label; primary = $true }…) }
+# 돌려주는 값: @{ button = 누른 버튼 id; fields = @{ id = 값 } } (비밀번호 칸도 풀어서). 창을 닫았으면 button = "__close".
+# 창이 없으면(열지 못했거나 사라짐) $null: 부르는 쪽이 검은 창에서 묻는다
+function Ask-Ui([hashtable]$ask) {
+  if (-not $global:UiStatus -or -not (Test-UiAlive)) { return $null }
+  $ansFile = "$global:UiStatusFile.answer"
+  Remove-Item -LiteralPath $ansFile -Force -ErrorAction SilentlyContinue
+  $id = [guid]::NewGuid().ToString("N")
+  $global:UiStatus.phase = "ask"; $global:UiStatus["ask"] = $ask; $global:UiStatus["askId"] = $id
+  Write-UiStatus
+  $result = $null
+  while (-not $result) {
+    Start-Sleep -Milliseconds 200
+    if (Test-Path -LiteralPath $ansFile) {
+      try { $a = Get-Content -LiteralPath $ansFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
+      Remove-Item -LiteralPath $ansFile -Force -ErrorAction SilentlyContinue
+      if ("$($a.askId)" -ne $id) { continue }
+      $fields = @{}
+      if ($a.fields) { foreach ($p in $a.fields.PSObject.Properties) { $fields[$p.Name] = "$($p.Value)" } }
+      if ($a.secret) {
+        foreach ($p in $a.secret.PSObject.Properties) {
+          try {
+            $ss = ConvertTo-SecureString "$($p.Value)"
+            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)
+            try { $fields[$p.Name] = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+          } catch { $fields[$p.Name] = "" }
+        }
+      }
+      $result = @{ button = "$($a.button)"; fields = $fields }
+    } elseif (-not (Test-UiAlive)) {
+      break
+    }
+  }
+  $global:UiStatus.phase = "running"; $global:UiStatus.Remove("ask"); $global:UiStatus.Remove("askId")
+  Write-UiStatus
+  if (-not $result) { Set-ConsoleVisible $true }
+  return $result
+}
+
+# 실패를 진행 창에 알린다(첫 줄은 굵게, 나머지는 그 아래. '위의 기록'은 창의 '기록 열기'로).
+# 진행 창이 살아 있어 사람이 볼 수 있으면 $true. 아니면 검은 창을 다시 보이게 하고 $false(부르는 쪽이 검은 창에 알림)
+function Complete-UiFailure([string]$msg, [string]$sub = "멈췄습니다.", [string]$right = "멈춤") {
+  if (-not $global:UiStatus) { return $false }
+  Write-Host $msg -ForegroundColor Red
+  $lines = @(("$msg" -replace "위의 (기록|문구)", "'기록 열기'의 기록") -split "`n" | Where-Object { $_.Trim() })
+  if (-not $lines) { $lines = @($sub) }
+  if (Complete-ProgressWindow "failed" $sub $lines[0] (($lines | Select-Object -Skip 1) -join "`n") -failRight $right) { return $true }
+  Set-ConsoleVisible $true
+  return $false
 }
 
 # n 번째 단계(1부터)를 시작한다: 그 앞의 단계는 '완료'(건너뛴 것은 그대로)
@@ -311,8 +373,18 @@ function Restart-AsAdmin([string]$scriptPath, [string[]]$extraArgs = @()) {
 }
 
 # 관리자 창을 남기지 않는 스크립트($AutoCloseWindow)가 끝낼 때: 다 되면 몇 초 뒤 닫고, 실패하면 Enter 를 기다렸다 닫는다
-function Close-Done([int]$seconds = 5) { Say "${seconds}초 뒤 이 창은 저절로 닫힙니다." Gray; Start-Sleep -Seconds $seconds; exit 0 }
-function Close-Failed([string]$msg) { if ($msg) { Say $msg Red }; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; exit 1 }
+# 진행 창이 열려 있으면 그 창에 알리고 끝낸다($message: 다 됐을 때 창에 크게 보일 말)
+function Close-Done([int]$seconds = 5, [string]$message = "", [string]$body = "", [string]$sub = "모두 끝났습니다.", [string]$openUrl = "") {
+  if ($global:UiStatus) {
+    if (Complete-ProgressWindow "done" $sub $(if ($message) { $message } else { "다 했습니다." }) $body "" $openUrl -autoClose $seconds) { exit 0 }
+    Set-ConsoleVisible $true
+  }
+  Say "${seconds}초 뒤 이 창은 저절로 닫힙니다." Gray; Start-Sleep -Seconds $seconds; exit 0
+}
+function Close-Failed([string]$msg) {
+  if ($global:UiStatus -and (Complete-UiFailure $msg $(if ($global:UiFailSub) { $global:UiFailSub } else { "멈췄습니다." }))) { exit 1 }
+  if ($msg) { Say $msg Red }; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; exit 1
+}
 
 # node.exe 위치(없으면 $null)
 function Find-Node {

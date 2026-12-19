@@ -11,7 +11,10 @@ param([string]$Status, [string]$Log, [int]$Owner = 0, [string]$Shot)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $AppRoot = Split-Path -Parent $PSScriptRoot
-$IconPng = Join-Path $AppRoot "public\icon-192.png"
+# 그림: 이 스크립트 옆(Start-ProgressWindow 가 임시 폴더에 함께 복사해 둠) → 프로젝트 폴더 순으로 찾는다
+#   (임시 폴더에서 열면 지우거나 바꿔 끼우는 프로젝트 폴더의 파일을 창이 붙잡지 않는다)
+$IconPng = Join-Path $PSScriptRoot "icon-192.png"
+if (-not (Test-Path -LiteralPath $IconPng)) { $IconPng = Join-Path $AppRoot "public\icon-192.png" }
 $IconIco = Join-Path $PSScriptRoot "baggulrang.ico"
 
 # XAML 속성값에 넣을 글자(따옴표 · < · & 와 줄바꿈)
@@ -24,7 +27,7 @@ function Read-Status {
   try { return (Get-Content -LiteralPath $Status -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
 }
 
-function Step-Row($st, [int]$n) {
+function Step-Row($st, [int]$n, [int]$gap = 14) {
   $right = X $st.right
   switch ("$($st.state)") {
     "done" { $circle = "<Ellipse Width='26' Height='26' Fill='#111111'/><Path Data='M7.5,13.5 L11.5,17.5 L18.5,9.5' Stroke='White' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>"; $tc = "#111111"; $fw = "Normal"; $rc = "#8a8a83" }
@@ -37,7 +40,7 @@ function Step-Row($st, [int]$n) {
   # 지금 하는 단계의 오른쪽 글자는 창이 0.3초마다 '하는 중… 0:42' 로 바꾼다
   $name = if ("$($st.state)" -eq "now") { "Name='nowRight'" } else { "" }
   return @"
-<Grid Margin='0,0,0,14'>
+<Grid Margin='0,0,0,$gap'>
   <Grid.ColumnDefinitions><ColumnDefinition Width='40'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
   <Grid Width='26' Height='26' HorizontalAlignment='Left'>$circle</Grid>
   <TextBlock Grid.Column='1' VerticalAlignment='Center' FontSize='15' FontWeight='$fw' Foreground='$tc' TextWrapping='Wrap'><Run Text='$(X $st.label)'/>$note</TextBlock>
@@ -46,15 +49,18 @@ function Step-Row($st, [int]$n) {
 "@
 }
 
-function Btn([string]$name, [string]$text, [bool]$primary) {
+function Btn([string]$name, [string]$text, [bool]$primary, [bool]$default = $false) {
   $style = if ($primary) { "Primary" } else { "Plain" }
-  return "<Button Name='$name' Style='{StaticResource $style}' Content='$(X $text)'/>"
+  $d = if ($default) { " IsDefault='True'" } else { "" }
+  return "<Button Name='$name' Style='{StaticResource $style}' Content='$(X $text)'$d/>"
 }
 
 # 상태 하나를 창 내용(XAML)으로
 function Build-Content($s) {
   $steps = @($s.steps)
-  $rows = for ($i = 0; $i -lt $steps.Count; $i++) { Step-Row $steps[$i] ($i + 1) }
+  # 단계가 많으면(설치 7단계) 줄 사이를 좁혀 작은 화면에서도 버튼까지 보이게
+  $gap = if ($steps.Count -gt 5) { 9 } else { 14 }
+  $rows = for ($i = 0; $i -lt $steps.Count; $i++) { Step-Row $steps[$i] ($i + 1) $gap }
   $phase = "$($s.phase)"
   $middle = ""; $foot = ""; $buttons = ""
   if ($phase -eq "running") {
@@ -71,7 +77,19 @@ function Build-Content($s) {
     $foot = "창을 닫지 마세요. 다 되면 저절로 닫힙니다."
     $buttons = Btn "btnLog" "자세한 기록" $false
   } elseif ($phase -eq "done") {
-    $urlLine = if ($s.url) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0'><Run Text='선생님 주소  '/><Run Text='$(X $s.url)' FontFamily='Consolas' Foreground='#111111'/></TextBlock>" } else { "" }
+    $urlLine = if ($s.url -and $s.bigUrl) {
+      @"
+<TextBlock FontSize='13' Foreground='#55554f' Margin='0,12,0,4' Text='선생님들께 안내할 주소'/>
+<Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+  <Border CornerRadius='8' Background='White' BorderBrush='#e2e2dc' BorderThickness='1' Padding='14,9'>
+    <TextBlock Text='$(X $s.url)' FontFamily='Consolas' FontSize='20' FontWeight='Bold' Foreground='#111111'/>
+  </Border>
+  <Button Grid.Column='1' Name='btnCopy' Style='{StaticResource Plain}' Content='주소 복사' VerticalAlignment='Stretch'/>
+</Grid>
+"@
+    } elseif ($s.url) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0'><Run Text='선생님 주소  '/><Run Text='$(X $s.url)' FontFamily='Consolas' Foreground='#111111'/></TextBlock>" } else { "" }
+    $todo = if ($s.todo) { "<TextBlock FontSize='12.5' Foreground='#55554f' Margin='0,10,0,0' TextWrapping='Wrap' Text='$(X ((@($s.todo)) -join "`n"))' LineHeight='19'/>" } else { "" }
     $bodyLine = if ($s.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $s.body)'/>" } else { "" }
     $middle = @"
 <Border CornerRadius='10' Background='#f5f5f1' Padding='18,14' Margin='0,4,0,0'>
@@ -79,10 +97,52 @@ function Build-Content($s) {
     <TextBlock FontSize='16' FontWeight='Bold' Foreground='#111111' TextWrapping='Wrap' Text='$(X $s.message)'/>
     $bodyLine
     $urlLine
+    $todo
   </StackPanel>
 </Border>
 "@
-    $buttons = if ($s.openUrl) { (Btn "btnClose" "닫기" $false) + (Btn "btnOpen" "바꿀랑 열기" $true) } else { Btn "btnClose" "닫기" $true }
+    $buttons = if ($s.resultFile) { (Btn "btnResult" "설치 결과 보기" $false) + (Btn "btnOpen" "바꿀랑 열기" $true) }
+      elseif ($s.openUrl) { (Btn "btnClose" "닫기" $false) + (Btn "btnOpen" "바꿀랑 열기" $true) } else { Btn "btnClose" "닫기" $true }
+  } elseif ($phase -eq "ask") {
+    # 묻기: 제목 · 설명 · 정보 줄(이름 : 값) · 입력 칸 · 알림, 버튼은 아래 줄에
+    $a = $s.ask
+    $body = if ($a.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $a.body)'/>" } else { "" }
+    $info = ""
+    if ($a.info) {
+      $r = 0
+      $cells = foreach ($pair in @($a.info)) {
+        "<TextBlock Grid.Row='$r' FontSize='13' Foreground='#8a8a83' Margin='0,0,16,6' Text='$(X $pair[0])'/><TextBlock Grid.Row='$r' Grid.Column='1' FontSize='13' Foreground='#111111' Margin='0,0,0,6' TextWrapping='Wrap' Text='$(X $pair[1])'/>"
+        $r++
+      }
+      $rowDefs = (1..$r | ForEach-Object { "<RowDefinition Height='Auto'/>" }) -join ""
+      $info = "<Grid Margin='0,12,0,0'><Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions><Grid.RowDefinitions>$rowDefs</Grid.RowDefinitions>$($cells -join '')</Grid>"
+    }
+    $fields = foreach ($f in @($a.fields)) {
+      if (-not $f) { continue }
+      $box = if ("$($f.type)" -eq "password") { "<PasswordBox Name='f_$($f.id)' BorderThickness='0' Background='Transparent' FontSize='14' VerticalContentAlignment='Center'/>" }
+             else { "<TextBox Name='f_$($f.id)' BorderThickness='0' Background='Transparent' FontSize='14' VerticalContentAlignment='Center' Text='$(X $f.value)'/>" }
+      @"
+<Grid Margin='0,10,0,0'>
+  <Grid.ColumnDefinitions><ColumnDefinition Width='130'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>
+  <TextBlock FontSize='13.5' Foreground='#111111' VerticalAlignment='Center' Text='$(X $f.label)'/>
+  <Border Grid.Column='1' CornerRadius='8' Background='White' BorderBrush='#cfcfc7' BorderThickness='1' Padding='10,7'>$box</Border>
+</Grid>
+"@
+    }
+    $err = if ($a.error) { "<TextBlock FontSize='13' FontWeight='Bold' Foreground='#b42318' Margin='0,10,0,0' TextWrapping='Wrap' Text='$(X $a.error)'/>" } else { "" }
+    $middle = @"
+<Border CornerRadius='10' Background='#fff4ef' BorderBrush='#ffd2c2' BorderThickness='1' Padding='18,14' Margin='0,4,0,0'>
+  <StackPanel>
+    <TextBlock FontSize='16' FontWeight='Bold' Foreground='#111111' TextWrapping='Wrap' Text='$(X $a.title)'/>
+    $body
+    $info
+    $($fields -join "`n")
+    $err
+  </StackPanel>
+</Border>
+"@
+    $foot = "$($a.foot)"
+    $buttons = (@($a.buttons) | ForEach-Object { Btn "ans_$($_.id)" "$($_.label)" ([bool]$_.primary) ([bool]$_.primary) }) -join ""
   } else {
     $bodyLine = if ($s.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $s.body)'/>" } else { "" }
     $middle = @"
@@ -135,6 +195,14 @@ function Build-Content($s) {
     </Style>
   </Border.Resources>
   <Border Margin='18' Background='White' CornerRadius='12' BorderBrush='#e2e2dc' BorderThickness='1' Padding='28,24,28,22'>
+    <DockPanel LastChildFill='True'>
+      <Grid DockPanel.Dock='Bottom' Margin='0,18,0,0'>
+        <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+        <TextBlock Name='footLeft' Text='$(X $foot)' FontSize='12.5' Foreground='#8a8a83' VerticalAlignment='Center' TextWrapping='Wrap' Margin='0,0,12,0'/>
+        <StackPanel Grid.Column='1' Orientation='Horizontal'>$buttons</StackPanel>
+      </Grid>
+      <!-- 화면이 작아 창이 넘치면 위쪽(단계 목록 · 상자)만 스크롤되고 아래 버튼 줄은 늘 보인다 -->
+      <ScrollViewer Name='scroll' VerticalScrollBarVisibility='Auto' Focusable='False'>
     <StackPanel>
       <StackPanel Orientation='Horizontal' Margin='0,0,0,4'>
         $icon
@@ -146,15 +214,16 @@ function Build-Content($s) {
       <Border Height='1' Background='#e2e2dc' Margin='0,18,0,20'/>
       $($rows -join "`n")
       $middle
-      <Grid Margin='0,18,0,0'>
-        <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-        <TextBlock Name='footLeft' Text='$(X $foot)' FontSize='12.5' Foreground='#8a8a83' VerticalAlignment='Center' TextWrapping='Wrap' Margin='0,0,12,0'/>
-        <StackPanel Grid.Column='1' Orientation='Horizontal'>$buttons</StackPanel>
-      </Grid>
     </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
   </Border>
 </Border>
 "@
+}
+
+function Write-WindowError($err) {
+  try { Add-Content -LiteralPath "$(if ($Log) { $Log } else { $Status }).window-error.txt" -Value "[$(Get-Date -Format 'HH:mm:ss')] $err`n$($err.ScriptStackTrace)" -Encoding UTF8 } catch { }
 }
 
 function Format-Elapsed([TimeSpan]$t) { "{0}:{1:00}" -f [int][Math]::Floor($t.TotalMinutes), $t.Seconds }
@@ -164,7 +233,8 @@ if ($Shot) {
   $s = Read-Status
   if (-not $s) { throw "상태 파일을 읽지 못했습니다: $Status" }
   $el = [Windows.Markup.XamlReader]::Parse((Build-Content $s))
-  $now = $el.FindName("nowRight"); if ($now) { $now.Text = "하는 중… 0:42" }
+  $now = $el.FindName("nowRight"); if ($now) { $now.Text = if ("$($s.phase)" -eq "ask") { "답을 기다리는 중" } else { "하는 중… 0:42" } }
+  foreach ($f in @($s.ask.fields)) { if ($f -and "$($f.type)" -eq "password" -and $f.value) { $el.FindName("f_$($f.id)").Password = "$($f.value)" } }
   if ("$($s.phase)" -eq "done" -and [int]$s.autoClose -gt 0) { $el.FindName("footLeft").Text = "$([int]$s.autoClose)초 뒤 저절로 닫힙니다." }
   $el.Measure([Windows.Size]::new(600, [double]::PositiveInfinity))
   $h = [Math]::Ceiling($el.DesiredSize.Height)
@@ -185,11 +255,19 @@ $script:stepAt = Get-Date
 $script:doneAt = $null
 $script:ownerGoneAt = $null
 $script:forceClose = $false
+$script:answered = ""         # 답을 보낸 묻기(askId)
 
 $win = New-Object Windows.Window
 $win.Title = "바꿀랑"
 $win.Width = 600
 $win.SizeToContent = "Height"
+# 화면(작업 표시줄 뺀 곳)보다 커지지 않게: 넘치면 창 안에서 스크롤
+$win.MaxHeight = [Windows.SystemParameters]::WorkArea.Height
+# 내용이 늘어 창이 커지면 아래로만 자라 작업 표시줄에 가릴 수 있다: 커질 때마다 화면 안으로 끌어올린다
+$win.Add_SizeChanged({
+  $wa = [Windows.SystemParameters]::WorkArea
+  if ($win.Top + $win.ActualHeight -gt $wa.Bottom) { $win.Top = [Math]::Max($wa.Top, $wa.Bottom - $win.ActualHeight) }
+})
 $win.ResizeMode = "CanMinimize"
 $win.WindowStartupLocation = "CenterScreen"
 $win.Background = [Windows.Media.BrushConverter]::new().ConvertFromString("#f5f5f1")
@@ -197,18 +275,61 @@ try { $win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$IconIco) } c
 
 function Open-Log { if ($Log -and (Test-Path -LiteralPath $Log)) { Start-Process notepad.exe -ArgumentList "`"$Log`"" } }
 
+# 묻기에 답하기: 누른 버튼과 입력 칸 값을 답 파일에 적는다(비밀번호 · 토큰은 이 Windows 계정에서만 풀리게 암호화).
+# 부른 스크립트가 읽는 즉시 지운다. 답을 보낸 뒤에는 다음 상태가 올 때까지 버튼을 막는다
+function Send-Answer([string]$button) {
+  $s = $script:cur
+  if (-not $s -or "$($s.phase)" -ne "ask" -or $script:answered -eq "$($s.askId)") { return }
+  $fields = [ordered]@{}; $secret = [ordered]@{}
+  foreach ($f in @($s.ask.fields | Where-Object { $_ })) {
+    $box = $win.Content.FindName("f_$($f.id)")
+    if (-not $box) { continue }
+    if ("$($f.type)" -eq "password") { if ($box.SecurePassword.Length) { $secret["$($f.id)"] = ConvertFrom-SecureString -SecureString $box.SecurePassword } }
+    else { $fields["$($f.id)"] = "$($box.Text)" }
+  }
+  $ans = [ordered]@{ askId = "$($s.askId)"; button = $button; fields = $fields; secret = $secret }
+  $file = "$Status.answer"
+  $ans | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$file.tmp" -Encoding UTF8
+  Move-Item -LiteralPath "$file.tmp" -Destination $file -Force
+  $script:answered = "$($s.askId)"
+  foreach ($btn in @($s.ask.buttons)) { $b = $win.Content.FindName("ans_$($btn.id)"); if ($b) { $b.IsEnabled = $false } }
+  $fl = $win.Content.FindName("footLeft"); if ($fl) { $fl.Text = "처리하는 중…" }
+}
+
 function Show-State($s) {
+  try { Show-StateCore $s } catch { Write-WindowError $_ }
+}
+
+function Show-StateCore($s) {
   $script:cur = $s
   $win.Title = "$($s.title)"
   $el = [Windows.Markup.XamlReader]::Parse((Build-Content $s))
   $b = $el.FindName("btnLog"); if ($b) { $b.Add_Click({ Open-Log }) }
   $b = $el.FindName("btnClose"); if ($b) { $b.Add_Click({ $script:forceClose = $true; $win.Close() }) }
   $b = $el.FindName("btnOpen"); if ($b) { $b.Add_Click({ try { Start-Process "$($script:cur.openUrl)" } catch { }; $script:forceClose = $true; $win.Close() }) }
+  $b = $el.FindName("btnResult"); if ($b) { $b.Add_Click({ if (Test-Path -LiteralPath "$($script:cur.resultFile)") { Start-Process notepad.exe -ArgumentList "`"$($script:cur.resultFile)`"" } }) }
+  $b = $el.FindName("btnCopy"); if ($b) { $b.Add_Click({ param($sender) try { [Windows.Clipboard]::SetText("$($script:cur.url)"); $sender.Content = "복사했습니다" } catch { } }) }
+  if ("$($s.phase)" -eq "ask") {
+    foreach ($btn in @($s.ask.buttons)) {
+      $b = $el.FindName("ans_$($btn.id)")
+      if ($b) { $b.Tag = "$($btn.id)"; $b.Add_Click({ param($sender) Send-Answer "$($sender.Tag)" }) }
+    }
+  }
   $win.Content = $el
   $key = "$(@($s.steps | ForEach-Object { $_.state }) -join ',')"
   $nowIdx = [array]::IndexOf(@($s.steps | ForEach-Object { "$($_.state)" }), "now")
   if ("$nowIdx" -ne $script:stepKey) { $script:stepKey = "$nowIdx"; $script:stepAt = Get-Date }
-  if ("$($s.phase)" -ne "running" -and -not $script:doneAt) {
+  if ("$($s.phase)" -ne "running") {
+    # 묻는 상자 · 결과 상자가 보이게 맨 아래로
+    $sv = $el.FindName("scroll")
+    if ($sv) { [void]$win.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]({ $sv.ScrollToEnd() }.GetNewClosure())) }
+  }
+  if ("$($s.phase)" -eq "ask") {
+    $win.Activate() | Out-Null
+    $first = @($s.ask.fields | Where-Object { $_ }) | Select-Object -First 1
+    if ($first) { $f = $el.FindName("f_$($first.id)"); if ($f) { [void]$win.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Input, [Action]({ [void]$f.Focus() }.GetNewClosure())) } }
+  }
+  if ("$($s.phase)" -in @("done", "failed") -and -not $script:doneAt) {
     $script:doneAt = Get-Date
     $win.Activate() | Out-Null
     $f = $el.FindName("btnClose"); if ($f) { $f.Focus() | Out-Null }
@@ -221,6 +342,7 @@ function Update-Live {
   if (-not $win.Content) { return }
   $now = $win.Content.FindName("nowRight")
   if ($now -and "$($script:cur.phase)" -eq "running") { $now.Text = "하는 중… " + (Format-Elapsed ((Get-Date) - $script:stepAt)) }
+  elseif ($now -and "$($script:cur.phase)" -eq "ask") { $now.Text = "답을 기다리는 중" }
   if ("$($script:cur.phase)" -eq "done" -and [int]$script:cur.autoClose -gt 0 -and $script:doneAt) {
     $left = [int]$script:cur.autoClose - [int][Math]::Floor(((Get-Date) - $script:doneAt).TotalSeconds)
     if ($left -le 0) { $script:forceClose = $true; $win.Close(); return }
@@ -237,14 +359,14 @@ function Poll {
     }
   } catch { }
   # 부른 스크립트가 끝을 알리지 않고 없어졌으면(강제로 닫힘 등) 그렇다고 보여 준다(파일을 마지막으로 한 번 더 읽고 2초 뒤)
-  if ($Owner -and $script:cur -and "$($script:cur.phase)" -eq "running" -and -not (Get-Process -Id $Owner -ErrorAction SilentlyContinue)) {
+  if ($Owner -and $script:cur -and "$($script:cur.phase)" -in @("running", "ask") -and -not (Get-Process -Id $Owner -ErrorAction SilentlyContinue)) {
     if (-not $script:ownerGoneAt) { $script:ownerGoneAt = Get-Date }
     elseif (((Get-Date) - $script:ownerGoneAt).TotalSeconds -ge 2) {
       $s = $script:cur
       foreach ($st in @($s.steps)) { if ("$($st.state)" -eq "now") { $st.state = "fail"; $st.right = "멈춤" } }
       $s.phase = "failed"; $s.sub = "중간에 멈췄습니다."
-      $s.message = "업데이트가 끝을 알리지 않고 멈췄습니다."
-      $s.body = "'기록 열기'로 어디까지 했는지 확인하세요. 바꿀랑이 열리지 않으면 바탕화면 '바꿀랑 업데이트'를 다시 실행하세요."
+      $s.message = "끝을 알리지 않고 멈췄습니다."
+      $s.body = if ($s.stuckNote) { "$($s.stuckNote)" } else { "'기록 열기'로 어디까지 했는지 확인하세요." }
       Show-State $s
     }
   }
@@ -254,8 +376,13 @@ function Poll {
 $win.Add_Closing({
   param($sender, $e)
   if (-not $script:forceClose -and $script:cur -and "$($script:cur.phase)" -eq "running") {
-    $r = [Windows.MessageBox]::Show($win, "업데이트는 이 창을 닫아도 계속됩니다.`n그래도 창을 닫을까요?", "바꿀랑", "YesNo", "Question")
+    $note = if ($script:cur.closeNote) { "$($script:cur.closeNote)" } else { "이 창을 닫아도 하던 일은 계속됩니다." }
+    $r = [Windows.MessageBox]::Show($win, "$note`n그래도 창을 닫을까요?", "바꿀랑", "YesNo", "Question")
     if ($r -ne "Yes") { $e.Cancel = $true }
+  } elseif (-not $script:forceClose -and $script:cur -and "$($script:cur.phase)" -eq "ask") {
+    # 묻는 중에 닫으면 '멈추기'로 답한다
+    $r = [Windows.MessageBox]::Show($win, "창을 닫으면 여기서 멈춥니다.`n닫을까요?", "바꿀랑", "YesNo", "Question")
+    if ($r -ne "Yes") { $e.Cancel = $true } else { Send-Answer "__close" }
   }
 })
 $win.Add_ContentRendered({ $win.Topmost = $false; $win.Activate() | Out-Null })
@@ -269,4 +396,10 @@ $timer.Start()
 $win.Topmost = $true
 $app = New-Object Windows.Application
 $app.ShutdownMode = "OnMainWindowClose"
+# 창에서 난 예상하지 못한 오류는 기록 파일 옆(<기록>.window-error.txt)에 남기고 창은 계속 띄운다
+$app.Add_DispatcherUnhandledException({
+  param($sender, $e)
+  Write-WindowError $e.Exception
+  $e.Handled = $true
+})
 [void]$app.Run($win)

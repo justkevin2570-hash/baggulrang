@@ -34,7 +34,13 @@ Set-Location $Root
 $linked = Test-Path (Join-Path $Root ".git")
 $UiSteps = @(@("새 버전 확인", ""), @("새 버전 받기", "서버는 켜 둔 채"), @("백업", "서버를 잠깐 멈춥니다"), @("바꿔 끼우기", ""), @("다시 켜고 확인", ""))
 $ui = $false
-if ($wantWindow) { $ui = Start-ProgressWindow "update" "바꿀랑 업데이트" "새 버전으로 바꾸는 중입니다." $UiSteps }
+if ($wantWindow) {
+  $ui = Start-ProgressWindow "update" "바꿀랑 업데이트" "새 버전으로 바꾸는 중입니다." $UiSteps
+  if ($global:UiStatus) {
+    $global:UiStatus.closeNote = "업데이트는 이 창을 닫아도 계속됩니다."
+    $global:UiStatus.stuckNote = "'기록 열기'로 어디까지 했는지 확인하세요. 바꿀랑이 열리지 않으면 바탕화면 '바꿀랑 업데이트'를 다시 실행하세요."
+  }
+}
 
 # GitHub 이 이 커밋의 실행 폴더를 다 만들 때까지 기다린다(runtime.json 을 못 읽었을 때 방금 올라온 버전이면, 최대 15분. 보통은 확인된 커밋으로 가므로 바로 돌려준다). runtime.json(맞지 않으면 마지막으로 읽은 것)을 돌려준다
 function Wait-RuntimeManifest([string]$commit) {
@@ -69,13 +75,9 @@ function Fail([string]$msg, [string]$right = "멈춤") {
     } catch { $msg += "`n서버를 다시 켜지 못했습니다($($_.Exception.Message)). PC 를 다시 켜 주세요." }
   }
   if ($global:UiStatus) {
-    # 진행 창: 첫 줄은 굵게, 나머지는 그 아래에. '위의 기록'은 창의 '기록 열기'로
-    Write-Host $msg -ForegroundColor Red
-    $lines = @(($msg -replace "위의 (기록|문구)", "'기록 열기'의 기록") -split "`n" | Where-Object { $_.Trim() })
+    # 진행 창에 알린다(창이 없어졌으면 아래에서 검은 창으로)
     $sub = if ($right -eq "되돌림") { "옛 버전으로 되돌렸습니다." } else { "업데이트하지 못했습니다." }
-    if (Complete-ProgressWindow "failed" $sub $lines[0] (($lines | Select-Object -Skip 1) -join "`n") -failRight $right) { [Environment]::Exit(1) }
-    # 진행 창이 없어졌으면 검은 창으로 알린다
-    Set-ConsoleVisible $true
+    if (Complete-UiFailure $msg $sub $right) { [Environment]::Exit(1) }
   }
   Say $msg Red; Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null; [Environment]::Exit(1)
 }
@@ -96,13 +98,9 @@ if (-not $linked) {
   if (-not (Test-Path $Zip)) { Fail "ZIP 파일을 찾을 수 없습니다: $Zip" }
   $zi = Get-Item $Zip
   Say "이 ZIP 파일로 업데이트합니다: $($zi.Name)  ($($zi.LastWriteTime))"
-  if ($global:UiStatus) {
-    Add-Type -AssemblyName PresentationFramework
-    $r = [Windows.MessageBox]::Show("이 ZIP 파일로 업데이트할까요?`n`n$($zi.Name)`n($($zi.LastWriteTime))", "바꿀랑 업데이트", "YesNo", "Question", "No", [Windows.MessageBoxOptions]::DefaultDesktopOnly)
-    $answer = if ("$r" -eq "Yes") { "예" } else { "" }
-  } else {
-    $answer = Read-Host "계속하려면 예 를 입력하세요"
-  }
+  $r = Ask-Ui @{ title = "이 ZIP 파일로 업데이트할까요?"; info = @(@("ZIP 파일", "$($zi.Name)"), @("만든 때", "$($zi.LastWriteTime)"), @("있는 곳", "$($zi.DirectoryName)"))
+    buttons = @(@{ id = "no"; label = "그만두기" }, @{ id = "yes"; label = "업데이트하기"; primary = $true }) }
+  $answer = if ($r) { if ($r.button -eq "yes") { "예" } else { "" } } else { Read-Host "계속하려면 예 를 입력하세요" }
   if ($answer -ne "예") {
     if (Complete-ProgressWindow "done" "멈췄습니다." "업데이트하지 않았습니다." "아무것도 바뀌지 않았습니다." -autoClose 5) { [Environment]::Exit(0) }
     Say "멈췄습니다. 아무것도 바뀌지 않았습니다."; Start-Sleep -Seconds 3; [Environment]::Exit(0)
