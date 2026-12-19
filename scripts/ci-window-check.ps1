@@ -22,6 +22,10 @@ function Shot([string]$name) {
 $global:UiStatusFile = Join-Path $work "status.json"
 New-UiStatus "바꿀랑 업데이트" "새 버전으로 바꾸는 중입니다." $steps
 Set-UiStep 3 "백업 파일을 만드는 중입니다. 잠깐 바꿀랑에 들어갈 수 없습니다."
+# 업데이트 중에 다른 스크립트(server-task.ps1 등)가 common.ps1 을 다시 불러도 진행 창 상태가 그대로여야 한다
+. (Join-Path $PSScriptRoot "common.ps1")
+if (-not $global:UiStatus -or $global:UiStatus.steps[2].state -ne "now") { throw "시험 실패: common.ps1 을 다시 불렀더니 진행 창 상태가 지워졌습니다" }
+Write-Host "  ok  common.ps1 을 다시 불러도 진행 창 상태가 남는다"
 Say "  백업 <C:\BaggulrangData\backups> & '따옴표' 도 그대로 보여야 합니다"
 Shot "1-progress"
 

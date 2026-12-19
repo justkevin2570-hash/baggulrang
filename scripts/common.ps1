@@ -97,10 +97,13 @@ function Say([string]$msg, [string]$color = "White") {
 # --- 진행 창(scripts/progress-window.ps1) ---------------------------------------------------------
 # 일은 이 스크립트가 하고, 창은 상태 파일만 읽어 그린다. 창을 열지 못하면 지금처럼 검은 창에 보여 준다.
 # 자세한 기록(이 창에 나오던 글)은 %TEMP%\baggulrang-ui\<이름>-<시각>.log 에 남긴다(창의 '기록 열기').
-$global:UiStatus = $null
-$global:UiStatusFile = $null
-$global:UiLogFile = $null
-$global:UiProcess = $null
+# 다른 스크립트(server-task.ps1 등)가 이 파일을 다시 불러도 열려 있는 진행 창과의 연결을 지우지 않게, 처음 한 번만 비운다
+if (-not (Test-Path variable:global:UiStatus)) {
+  $global:UiStatus = $null
+  $global:UiStatusFile = $null
+  $global:UiLogFile = $null
+  $global:UiProcess = $null
+}
 
 # 상태를 새로 만든다. $steps: @(@("단계 이름", "덧붙임"), ...)
 function New-UiStatus([string]$title, [string]$sub, [object[]]$steps) {
