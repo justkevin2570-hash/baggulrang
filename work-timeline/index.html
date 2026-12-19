@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>학교 업무 타임라인</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="common.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1 class="brand">학교 업무 타임라인</h1>
+      <label class="field-inline">
+        <span>학년도</span>
+        <select id="year-select" aria-label="학년도 고르기"></select>
+      </label>
+      <label class="field-inline search">
+        <span class="sr-only">업무 검색</span>
+        <input id="search" type="search" placeholder="업무 검색 (예: 성적, 축제)" autocomplete="off">
+      </label>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-primary" id="btn-new">새 업무 의견 올리기</button>
+        <button type="button" class="btn" id="btn-backup">내 기록 백업</button>
+        <button type="button" class="btn" id="btn-restore">백업 가져오기</button>
+        <input type="file" id="restore-file" accept=".json,application/json" hidden>
+        <a class="btn btn-plain" href="/admin">관리자</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="banner" class="banner" hidden></div>
+    <noscript><p class="banner banner-error">이 화면은 자바스크립트가 켜져 있어야 동작합니다.</p></noscript>
+
+    <section class="panel now" aria-labelledby="now-title">
+      <h2 id="now-title">지금 할 일</h2>
+      <ul id="now-list" class="now-list"><li class="muted">불러오는 중…</li></ul>
+      <p class="flow" aria-label="업무 목록이 바뀌는 순서">
+        <span>의견 올리기</span><span class="flow-arrow" aria-hidden="true">→</span>
+        <span>선생님들 투표</span><span class="flow-arrow" aria-hidden="true">→</span>
+        <span>추천</span><span class="flow-arrow" aria-hidden="true">→</span>
+        <span>관리자 등록</span>
+      </p>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="month-title">
+        <h2 id="month-title">이번 달 업무</h2>
+        <ul id="month-list" class="task-list"></ul>
+      </section>
+      <section class="panel" aria-labelledby="lastyear-title">
+        <h2 id="lastyear-title">작년 이맘때 <small class="muted">(오늘 앞뒤 2주)</small></h2>
+        <ul id="lastyear-list" class="task-list"></ul>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="view-title">
+      <div class="panel-head">
+        <h2 id="view-title">한 해 업무 보기</h2>
+        <div class="seg" role="group" aria-label="보기 바꾸기">
+          <button type="button" class="seg-btn" data-view="cards" aria-pressed="true">달력 카드</button>
+          <button type="button" class="seg-btn" data-view="bars" aria-pressed="false">연간 막대</button>
+        </div>
+      </div>
+      <div id="legend"></div>
+      <div id="view"></div>
+      <p class="muted note">기본 업무 목록은 <strong>예시</strong>입니다. 실제 학교 일정과 다를 수 있으니, 다르면 '수정 의견'을 올려 주세요.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="prop-title">
+      <div class="panel-head">
+        <h2 id="prop-title">의견 · 투표</h2>
+        <button type="button" class="btn" id="btn-new-2">새 업무 의견 올리기</button>
+      </div>
+      <p class="criteria" id="criteria"></p>
+      <div id="proposals" class="prop-grid"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="hist-title">
+      <h2 id="hist-title">최근 결정</h2>
+      <ul id="history" class="history"></ul>
+    </section>
+
+    <p class="muted note footer-note">내 기록(시작일·완료일·메모, 절차 체크, 내 공문)은 <strong>이 브라우저에만</strong> 저장되고 서버로 보내지 않습니다. PC를 바꾸거나 브라우저 기록을 지우기 전에 '내 기록 백업'을 받아 두세요.</p>
+  </main>
+
+  <!-- 업무 상세 -->
+  <dialog id="detail" class="dialog" aria-labelledby="detail-title">
+    <div class="dialog-head">
+      <h2 id="detail-title"></h2>
+      <button type="button" class="btn btn-plain dialog-close" data-close>닫기 ✕</button>
+    </div>
+    <div id="detail-body" class="dialog-body"></div>
+  </dialog>
+
+  <!-- 의견 올리기 폼 -->
+  <dialog id="propose" class="dialog" aria-labelledby="propose-title">
+    <form id="propose-form" class="dialog-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="propose-title">새 업무 의견 올리기</h2>
+        <button type="button" class="btn btn-plain dialog-close" data-close>닫기 ✕</button>
+      </div>
+      <div class="dialog-body">
+        <p class="muted" id="propose-help">올린 의견은 바로 반영되지 않습니다. 선생님들의 투표를 거쳐 관리자가 등록합니다.</p>
+        <div id="propose-error" class="form-error" role="alert" hidden></div>
+        <label class="field">
+          <span>업무 이름 <em class="req">(꼭 적기)</em></span>
+          <input name="name" maxlength="100" required>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>분류</span>
+            <select name="category"></select>
+          </label>
+          <label class="field">
+            <span>시작 월</span>
+            <select name="startMonth"></select>
+          </label>
+          <label class="field">
+            <span>종료 월</span>
+            <select name="endMonth"></select>
+          </label>
+        </div>
+        <label class="field">
+          <span>설명</span>
+          <textarea name="notes" rows="3" maxlength="1000"></textarea>
+        </label>
+        <label class="field">
+          <span>업무 순서(절차) <small class="muted">한 줄에 하나씩 '단계명|소요일' (예: 성적 입력 확인|3)</small></span>
+          <textarea name="steps" rows="5" spellcheck="false"></textarea>
+        </label>
+        <label class="field">
+          <span>붙임 파일 <small class="muted">한 줄에 하나씩 '종류|파일 이름|경로' (예: 양식|계획서.hwp|2026/계획서.hwp)</small></span>
+          <textarea name="attachments" rows="3" spellcheck="false"></textarea>
+        </label>
+        <label class="field">
+          <span>내 이름 <small class="muted">(적지 않아도 됩니다. 이 브라우저가 기억합니다)</small></span>
+          <input name="proposer" maxlength="30" autocomplete="name">
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>취소</button>
+        <button type="submit" class="btn btn-primary" id="propose-submit">의견 올리기</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
