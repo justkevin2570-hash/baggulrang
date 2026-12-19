@@ -5,10 +5,10 @@
 .side { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
 .side h2 { font-size: 17px; color: #5b6470; margin: 4px 4px 10px; display: flex; justify-content: space-between; }
 .side h2 a { font-size: 14px; color: #1d4ed8; font-weight: 400; }
-.item { border-left: 6px solid var(--c); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fafbfc; }
+.item { border: 1.5px solid color-mix(in srgb, var(--c) 32%, white); border-left: 6px solid var(--c); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: color-mix(in srgb, var(--c) 4%, white); }
 .item b { display: block; font-size: 16.5px; }
 .item small { color: #5b6470; font-size: 14px; }
-.item.sel { background: var(--bg); outline: 2px solid var(--c); }
+.item.sel { background: var(--bg); border-color: color-mix(in srgb, var(--c) 70%, white); border-left-color: var(--c); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 70%, white); }
 .find { border: 1px solid #d6dbe1; border-radius: 10px; padding: 8px 12px; color: #8a8f98; font-size: 15px; margin-top: 14px; }
 .doc { background: #fff; border-radius: 18px; padding: 26px 32px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
 .doc-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
