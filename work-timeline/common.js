@@ -12,7 +12,7 @@
   ];
   /** School year order: March first, February last. */
   const SCHOOL_MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2];
-  const ACTION_LABEL = { approve: '등록', reject: '반려', hold: '보류', reopen: '재검토' };
+  const ACTION_LABEL = { approve: '등록', reject: '반려', hold: '보류', reopen: '재검토', deleteRecord: '기록 삭제' };
   const STATUS_LABEL = { open: '투표 중', hold: '보류', rejected: '반려', approved: '등록됨' };
 
   const catClass = (name) => (CATS.find((c) => c.name === name) || CATS[CATS.length - 1]).cls;
@@ -44,13 +44,15 @@
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  async function api(path, { method = 'GET', body, token } = {}) {
+  /** JSON request. `raw` sends a file as is (uploads). */
+  async function api(path, { method = 'GET', body, token, raw } = {}) {
     const headers = {};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (raw !== undefined) headers['Content-Type'] = 'application/octet-stream';
     if (token) headers['X-Admin-Token'] = token;
     let res;
     try {
-      res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+      res = await fetch(path, { method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
     } catch {
       throw Object.assign(new Error('서버에 연결할 수 없습니다. 업무 타임라인 서버가 켜져 있는지 확인해 주세요.'), { status: 0 });
     }
@@ -87,33 +89,20 @@
   };
   const sortTasks = (list) => [...list].sort((a, b) => schoolIndex(a.startMonth) - schoolIndex(b.startMonth) || schoolIndex(a.endMonth) - schoolIndex(b.endMonth) || a.name.localeCompare(b.name, 'ko'));
 
-  const stepsToText = (steps) => (steps || []).map((s) => `${s.name}|${s.days}`).join('\n');
-  const attachmentsToText = (atts) => (atts || []).map((a) => `${a.kind}|${a.name}|${a.path}`).join('\n');
-  /** "단계명|소요일" per line. Throws with a Korean message naming the line. */
+  const stepsToText = (steps) => (steps || []).map((s) => (s.days ? `${s.name} | ${s.days}` : s.name)).join('\n');
+  /** One step per line: "단계 이름" or "단계 이름 | 일수". Throws with a Korean message naming the line. */
   function textToSteps(text) {
     const out = [];
     (text || '').split(/\r?\n/).forEach((line, i) => {
       if (!line.trim()) return;
       const [name, days = '0', ...rest] = line.split('|').map((x) => x.trim());
-      if (!name || rest.length) throw new Error(`절차 ${i + 1}번째 줄은 '단계명|소요일' 모양으로 적어 주세요.`);
-      if (!/^\d+$/.test(days)) throw new Error(`절차 ${i + 1}번째 줄의 소요일은 숫자로 적어 주세요(예: 성적 입력 확인|3).`);
+      if (!name || rest.length) throw new Error(`단계 ${i + 1}번째 줄을 확인해 주세요. 예: 성적 입력 확인 | 3`);
+      if (!/^\d+$/.test(days)) throw new Error(`단계 ${i + 1}번째 줄의 일수는 숫자로 적어 주세요. 예: 성적 입력 확인 | 3`);
       out.push({ name, days: Number(days) });
     });
     return out;
   }
-  function textToAttachments(text) {
-    const out = [];
-    (text || '').split(/\r?\n/).forEach((line, i) => {
-      if (!line.trim()) return;
-      const parts = line.split('|').map((x) => x.trim());
-      if (parts.length !== 3 || !parts[1] || !parts[2]) throw new Error(`붙임 ${i + 1}번째 줄은 '종류|파일 이름|경로' 모양으로 적어 주세요.`);
-      out.push({ kind: parts[0], name: parts[1], path: parts[2] });
-    });
-    return out;
-  }
-
   const stepsLabel = (steps) => (steps && steps.length ? steps.map((s) => `${s.name}(${s.days}일)`).join(' / ') : '없음');
-  const attsLabel = (atts) => (atts && atts.length ? atts.map((a) => (a.kind ? `[${a.kind}] ${a.name}` : a.name)).join(', ') : '없음');
 
   /** Field by field changes between two tasks: [{label, from, to}]. */
   function diffSummary(before, after) {
@@ -123,14 +112,13 @@
       ['분류', before.category, after.category],
       ['기간', periodText(before), periodText(after)],
       ['설명', before.notes || '(없음)', after.notes || '(없음)'],
-      ['절차', stepsLabel(before.steps), stepsLabel(after.steps)],
-      ['붙임', attsLabel(before.attachments), attsLabel(after.attachments)],
+      ['단계', stepsLabel(before.steps), stepsLabel(after.steps)],
     ];
     return rows.filter((r) => r[1] !== r[2]).map(([label, from, to]) => ({ label, from, to }));
   }
 
   function sameTask(a, b) {
-    const pick = (t) => JSON.stringify([t.name, t.category, t.startMonth, t.endMonth, t.notes || '', (t.steps || []).map((s) => [s.name, s.days]), (t.attachments || []).map((x) => [x.kind, x.name, x.path])]);
+    const pick = (t) => JSON.stringify([t.name, t.category, t.startMonth, t.endMonth, t.notes || '', (t.steps || []).map((s) => [s.name, s.days])]);
     return pick(a) === pick(b);
   }
 
@@ -188,8 +176,7 @@
       changes = h('dl', { class: 'diff' },
         h('dt', {}, '분류 · 기간'), h('dd', {}, h('span', { class: `chip-dot ${catClass(t.category)}`, 'aria-hidden': 'true' }), `${t.category} · ${periodText(t)}`),
         t.notes && [h('dt', {}, '설명'), h('dd', {}, t.notes)],
-        h('dt', {}, '절차'), h('dd', {}, stepsLabel(t.steps)),
-        t.attachments.length > 0 && [h('dt', {}, '붙임'), h('dd', {}, attsLabel(t.attachments))]);
+        h('dt', {}, '단계'), h('dd', {}, stepsLabel(t.steps)));
     } else if (p.targetMissing) {
       changes = h('p', { class: 'warn' }, '고칠 대상 업무가 목록에 없습니다.');
     } else {
@@ -223,12 +210,12 @@
   }
 
   function criteriaText(cfg) {
-    return `추천 기준: 투표 ${cfg.minVotes}명 이상 · 찬성 ${Math.round(cfg.approvalRatio * 100)}% 이상 · 올린 지 ${cfg.minDays}일 이상. 세 가지를 모두 채우면 '추천'이 붙고, 등록은 관리자가 최종 결정합니다.`;
+    return `투표 ${cfg.minVotes}명 이상 · 찬성 ${Math.round(cfg.approvalRatio * 100)}% 이상 · ${cfg.minDays}일 이상이면 추천 · 등록은 관리자가 결정`;
   }
 
   window.WT = {
     CATS, SCHOOL_MONTHS, ACTION_LABEL, STATUS_LABEL, catClass, h, append, clear, esc, api, monthsOf, schoolIndex, periodText,
-    schoolYearOf, ymd, fmtDate, fmtDateTime, parseYmd, sortTasks, stepsToText, attachmentsToText, textToSteps, textToAttachments,
+    schoolYearOf, ymd, fmtDate, fmtDateTime, parseYmd, sortTasks, stepsToText, textToSteps,
     diffSummary, sameTask, banner, askConfirm, legend, proposalBody, historyItem, criteriaText,
   };
 })();

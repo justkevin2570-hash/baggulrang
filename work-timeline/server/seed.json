@@ -26,8 +26,7 @@
           "name": "최종 마감",
           "days": 1
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "record-close",
@@ -53,8 +52,7 @@
           "name": "학년도 마감",
           "days": 1
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "afterschool",
@@ -80,8 +78,7 @@
           "name": "운영 시작 안내",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "mid1",
@@ -111,8 +108,7 @@
           "name": "채점·성적 처리",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "final1",
@@ -142,8 +138,7 @@
           "name": "채점·성적 처리",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "fieldtrip",
@@ -173,8 +168,7 @@
           "name": "결과 보고",
           "days": 3
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "mid2",
@@ -204,8 +198,7 @@
           "name": "채점·성적 처리",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "final2",
@@ -235,8 +228,7 @@
           "name": "채점·성적 처리",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "school-plan",
@@ -266,8 +258,7 @@
           "name": "계획서 배부",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "curriculum-review",
@@ -293,8 +284,7 @@
           "name": "교육과정위원회 협의",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "credit-choice",
@@ -324,8 +314,7 @@
           "name": "최종 수강 신청",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "violence-edu",
@@ -351,8 +340,7 @@
           "name": "결과 보고",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "violence-survey1",
@@ -378,8 +366,7 @@
           "name": "참여율 확인·보고",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "violence-survey2",
@@ -405,8 +392,7 @@
           "name": "참여율 확인·보고",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "student-election",
@@ -432,8 +418,7 @@
           "name": "결과 공고",
           "days": 1
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "parent-counsel",
@@ -463,8 +448,7 @@
           "name": "결과 정리",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "safety-check",
@@ -490,8 +474,7 @@
           "name": "결과 보고",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "college-guide",
@@ -517,8 +500,7 @@
           "name": "원서 접수 안내",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "suneung-guide",
@@ -544,8 +526,7 @@
           "name": "정시 상담",
           "days": 7
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "summer-duty",
@@ -567,8 +548,7 @@
           "name": "결재·안내",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "budget-check",
@@ -594,8 +574,7 @@
           "name": "정산 자료 정리",
           "days": 5
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "graduation",
@@ -621,8 +600,7 @@
           "name": "졸업식 진행",
           "days": 1
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "entrance",
@@ -648,8 +626,7 @@
           "name": "입학식 진행",
           "days": 1
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "parent-meeting",
@@ -675,8 +652,7 @@
           "name": "학부모회 구성 안내",
           "days": 3
         }
-      ],
-      "attachments": []
+      ]
     },
     {
       "key": "festival",
@@ -706,8 +682,7 @@
           "name": "결과 정리",
           "days": 2
         }
-      ],
-      "attachments": []
+      ]
     }
   ]
 }

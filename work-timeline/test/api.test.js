@@ -30,7 +30,7 @@ async function start(t, { config, seedFile, dataDir } = {}) {
   return { app, base, call, dataDir, advance: (days) => { clock += days * DAY; } };
 }
 
-const sampleTask = (over = {}) => ({ name: '테스트 업무', category: '기타', startMonth: 3, endMonth: 4, notes: '', steps: [{ name: '준비', days: 2 }], attachments: [], ...over });
+const sampleTask = (over = {}) => ({ name: '테스트 업무', category: '기타', startMonth: 3, endMonth: 4, notes: '', steps: [{ name: '준비', days: 2 }], ...over });
 const voterId = (i) => `voter-${String(i).padStart(4, '0')}`;
 
 async function voteMany(call, id, up, down) {
@@ -67,7 +67,6 @@ test('proposals: create, validation errors are 400 with Korean messages, bad JSO
     [{ type: 'new', task: sampleTask({ category: 'x'.repeat(31) }) }, /분류/],
     [{ type: 'new', task: sampleTask({ notes: 'x'.repeat(1001) }) }, /설명/],
     [{ type: 'new', task: sampleTask({ steps: Array.from({ length: 51 }, (_, i) => ({ name: `s${i}`, days: 1 })) }) }, /50개/],
-    [{ type: 'new', task: sampleTask({ attachments: [{ kind: '양식', name: 'a.hwp', path: '../secret.hwp' }] }) }, /\.\./],
     [{ type: 'new', proposer: 'x'.repeat(31), task: sampleTask() }, /이름/],
     [{ type: 'other', task: sampleTask() }, /종류/],
     [{ type: 'edit', targetId: 'nope', task: sampleTask() }, /찾을 수 없/],
@@ -246,12 +245,13 @@ test('static files: pages served, server/, data and .json blocked, no path escap
   const { call, base } = await start(t);
   assert.equal((await call('GET', '/')).status, 200);
   assert.equal((await call('GET', '/admin')).status, 200);
-  for (const p of ['/server/server.js', '/server/config.json', '/data/store.json', '/store.json', '/seed.json', '/%2e%2e/%2e%2e/etc/passwd', '/files/..%2f..%2fserver%2fserver.js', '/files/%2e%2e/server/config.json', '/.git/config', '/README.md', '/nope']) {
+  for (const p of ['/server/server.js', '/server/config.json', '/data/store.json', '/store.json', '/seed.json', '/%2e%2e/%2e%2e/etc/passwd', '/fonts/..%2f..%2fserver%2fserver.js', '/fonts/Pretendard-LICENSE.txt', '/data/uploads/x', '/.git/config', '/README.md', '/nope']) {
     const r = await fetch(base + p);
     assert.equal(r.status, 404, p);
   }
-  const f = await fetch(base + '/files/README.txt');
+  const f = await fetch(base + '/fonts/PretendardVariable.woff2');
   assert.equal(f.status, 200);
+  assert.equal(f.headers.get('content-type'), 'font/woff2');
   assert.equal((await call('GET', '/api/nope')).status, 404);
   assert.equal((await call('DELETE', '/api/tasks')).status, 405);
 });
@@ -271,7 +271,7 @@ test('a newer seed.json never overwrites tasks; changes arrive as proposals', as
   // Version 2: one changed task, one new task, one unchanged.
   seed.version = 2;
   seed.tasks.find((x) => x.key === 'mid1').endMonth = 5;
-  seed.tasks.push({ key: 'new-one', name: '새 기본 업무', category: '기타', startMonth: 5, endMonth: 5, notes: '', steps: [{ name: 'a', days: 1 }], attachments: [] });
+  seed.tasks.push({ key: 'new-one', name: '새 기본 업무', category: '기타', startMonth: 5, endMonth: 5, notes: '', steps: [{ name: 'a', days: 1 }] });
   const seedFile = path.join(dataDir, 'seed-v2.json');
   fs.writeFileSync(seedFile, JSON.stringify(seed));
   const second = await start(t, { dataDir, seedFile });
@@ -287,4 +287,83 @@ test('a newer seed.json never overwrites tasks; changes arrive as proposals', as
   // Restarting with the same seed does not add them again.
   const third = await start(t, { dataDir, seedFile });
   assert.equal((await third.call('GET', '/api/proposals')).json.proposals.length, 2);
+});
+
+const rec = (over = {}) => ({ owner: '김교사', handoff: '', done: false, steps: [{ name: '준비', start: '2026-12-15', end: '', memo: '', done: false }], ...over });
+
+test('records: one per task and year, shared, validated, second stale save refused', async (t) => {
+  const { call } = await start(t);
+  const task = (await call('GET', '/api/tasks')).json.tasks[0];
+  const url = `/api/records/${task.id}/2026`;
+  const a = await call('PUT', url, rec());
+  assert.equal(a.status, 200);
+  assert.equal(a.json.record.rev, 1);
+  // Someone else who opened it before has no rev: refused, not overwritten.
+  const stale = await call('PUT', url, rec({ owner: '이교사' }));
+  assert.equal(stale.status, 409);
+  const b = await call('PUT', url, { ...rec({ handoff: '방학 전에 끝내기', done: true }), rev: 1 });
+  assert.equal(b.status, 200);
+  assert.equal(b.json.record.rev, 2);
+  const list = (await call('GET', `/api/records?taskId=${task.id}`)).json.records;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].handoff, '방학 전에 끝내기');
+  assert.equal((await call('GET', '/api/records?year=2025')).json.records.length, 0);
+
+  const cases = [
+    [rec({ steps: [{ name: '준비', start: '2026-13-01' }] }), /날짜/],
+    [rec({ steps: [{ name: '준비', start: '2026-02-30' }] }), /날짜/],
+    [rec({ steps: [{ name: '준비', start: '2026-12-15', end: '2026-12-01' }] }), /앞입니다/],
+    [rec({ steps: [{ name: '' }] }), /단계 이름/],
+    [rec({ owner: 'x'.repeat(31) }), /이름/],
+    [rec({ handoff: 'x'.repeat(2001) }), /남긴 말/],
+  ];
+  for (const [body, re] of cases) {
+    const r = await call('PUT', `/api/records/${task.id}/2025`, body);
+    assert.equal(r.status, 400, JSON.stringify(body).slice(0, 80));
+    assert.match(r.json.error, re);
+  }
+  assert.equal((await call('PUT', '/api/records/nope/2026', rec())).status, 400);
+  assert.equal((await call('PUT', `/api/records/${task.id}/1999`, rec())).status, 400);
+});
+
+test('record files: upload, download as attachment, type and size limits, delete', async (t) => {
+  const { call, base, dataDir } = await start(t);
+  const task = (await call('GET', '/api/tasks')).json.tasks[0];
+  const url = `/api/records/${task.id}/2026`;
+  const up = (name, data) => fetch(`${base}${url}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: data });
+  assert.equal((await up('a.hwp', 'x')).status, 404, 'record must exist first');
+  await call('PUT', url, rec());
+  const r = await up('담임 확인서.hwp', Buffer.from('hello'));
+  assert.equal(r.status, 201);
+  const file = (await r.json()).record.files[0];
+  assert.equal(file.name, '담임 확인서.hwp');
+  const d = await fetch(`${base}/api/files/${file.id}`);
+  assert.equal(d.status, 200);
+  assert.match(d.headers.get('content-disposition'), /^attachment;/);
+  assert.equal(d.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(await d.text(), 'hello');
+  assert.equal((await up('page.html', '<script>')).status, 400);
+  assert.equal((await up('run.exe', 'x')).status, 400);
+  assert.equal((await up('empty.pdf', '')).status, 400);
+  assert.equal((await up('big.pdf', Buffer.alloc(20 * 1024 * 1024 + 1))).status, 413);
+  // The rev went up, so a save with the old rev is refused.
+  assert.equal((await call('PUT', url, { ...rec(), rev: 1 })).status, 409);
+  const del = await call('DELETE', `${url}/files/${file.id}`);
+  assert.equal(del.status, 200);
+  assert.equal(del.json.record.files.length, 0);
+  assert.equal((await fetch(`${base}/api/files/${file.id}`)).status, 404);
+  const left = fs.readdirSync(path.join(dataDir, 'uploads'), { recursive: true }).filter((x) => /\.(hwp|tmp)$/.test(x));
+  assert.deepEqual(left, []);
+});
+
+test('admin can delete a record (with its files); others cannot', async (t) => {
+  const { call } = await start(t);
+  const task = (await call('GET', '/api/tasks')).json.tasks[0];
+  await call('PUT', `/api/records/${task.id}/2025`, rec());
+  assert.equal((await call('DELETE', `/api/admin/records/${task.id}/2025`)).status, 401);
+  const tok = { 'X-Admin-Token': (await call('POST', '/api/admin/setup', { password: 'secret-pw' })).json.token };
+  assert.equal((await call('DELETE', `/api/admin/records/${task.id}/2025`, undefined, tok)).status, 200);
+  assert.equal((await call('GET', '/api/records')).json.records.length, 0);
+  const h = (await call('GET', '/api/admin/proposals', undefined, tok)).json.history;
+  assert.equal(h[0].action, 'deleteRecord');
 });

@@ -21,12 +21,14 @@ const DEFAULT_CONFIG = { minVotes: 10, minDays: 7, approvalRatio: 0.8, port: 808
 const SEED_PROPOSER = '기본 목록 업데이트';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY = 256 * 1024;
+const MAX_UPLOAD = 20 * 1024 * 1024;
 const PBKDF2_ITERATIONS = 200000;
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 const LOGIN_MAX_FAILS = 5;
 const LOGIN_LOCK_MS = 60 * 1000;
 
 const ROOT_EXT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+// Files teachers may attach to a record. Served only as downloads (never shown inline).
 const FILE_EXT = {
   '.pdf': 'application/pdf', '.hwp': 'application/x-hwp', '.hwpx': 'application/haansofthwpx',
   '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -43,6 +45,7 @@ class HttpError extends Error {
   }
 }
 const bad = (msg) => new HttpError(400, msg);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* ---------- files ---------- */
 
@@ -87,14 +90,6 @@ function int(v, label, min, max) {
   return n;
 }
 
-function cleanPath(v, label) {
-  const p = str(v, label, 1, 300).replace(/\\/g, '/');
-  const parts = p.split('/');
-  if (parts.includes('..')) throw bad(`${label}에 '..'은 쓸 수 없습니다.`);
-  if (p.startsWith('/') || p.includes(':')) throw bad(`${label}은(는) files 폴더 안의 상대 경로로 적어 주세요(예: 2026/계획서.hwp).`);
-  return p.replace(/^\.\//, '');
-}
-
 /** Checks a task sent by a browser and returns a clean copy with only the known fields. */
 function validateTask(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t)) throw bad('업무 내용이 비어 있습니다.');
@@ -105,7 +100,6 @@ function validateTask(t) {
     endMonth: int(t.endMonth, '종료 월', 1, 12),
     notes: str(t.notes, '설명', 0, 1000),
     steps: [],
-    attachments: [],
   };
   const steps = t.steps ?? [];
   if (!Array.isArray(steps)) throw bad('절차 형식이 올바르지 않습니다.');
@@ -118,13 +112,6 @@ function validateTask(t) {
     seen.add(name);
     task.steps.push({ name, days: int(s.days ?? 0, `'${name}' 소요일`, 0, 365) });
   }
-  const atts = t.attachments ?? [];
-  if (!Array.isArray(atts)) throw bad('붙임 형식이 올바르지 않습니다.');
-  if (atts.length > 50) throw bad('붙임은 50개 이하로 적어 주세요.');
-  for (const a of atts) {
-    if (!a || typeof a !== 'object') throw bad('붙임 형식이 올바르지 않습니다.');
-    task.attachments.push({ kind: str(a.kind, '붙임 종류', 0, 30), name: str(a.name, '붙임 파일 이름', 1, 200), path: cleanPath(a.path, '붙임 경로') });
-  }
   return task;
 }
 
@@ -132,29 +119,61 @@ function taskFields(t) {
   return {
     name: t.name, category: t.category, startMonth: t.startMonth, endMonth: t.endMonth, notes: t.notes || '',
     steps: (t.steps || []).map((s) => ({ name: s.name, days: s.days })),
-    attachments: (t.attachments || []).map((a) => ({ kind: a.kind, name: a.name, path: a.path })),
   };
 }
 const sameTask = (a, b) => JSON.stringify(taskFields(a)) === JSON.stringify(taskFields(b));
 const taskHash = (t) => crypto.createHash('sha256').update(JSON.stringify(taskFields(t))).digest('hex');
 const newId = (prefix) => `${prefix}${crypto.randomBytes(5).toString('hex')}`;
 
+function dateStr(v, label) {
+  if (v === undefined || v === null || v === '') return '';
+  if (typeof v !== 'string' || !DATE_RE.test(v)) throw bad(`${label} 날짜 형식이 올바르지 않습니다.`);
+  const d = new Date(`${v}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw bad(`${label} 날짜가 올바르지 않습니다.`);
+  return v;
+}
+
+/** Checks one year's record of a task (sent by a browser) and returns the editable fields. */
+function validateRecord(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) throw bad('기록 내용이 비어 있습니다.');
+  const steps = r.steps ?? [];
+  if (!Array.isArray(steps)) throw bad('단계 형식이 올바르지 않습니다.');
+  if (steps.length > 50) throw bad('단계는 50개 이하로 적어 주세요.');
+  const out = { owner: str(r.owner, '이름', 0, 30), handoff: str(r.handoff, '남긴 말', 0, 2000), done: r.done === true, steps: [] };
+  for (const s of steps) {
+    if (!s || typeof s !== 'object') throw bad('단계 형식이 올바르지 않습니다.');
+    const name = str(s.name, '단계 이름', 1, 100);
+    const step = { name, start: dateStr(s.start, `'${name}' 시작`), end: dateStr(s.end, `'${name}' 끝`), memo: str(s.memo, `'${name}' 메모`, 0, 500), done: s.done === true };
+    if (step.start && step.end && step.end < step.start) throw bad(`'${name}'의 끝 날짜가 시작 날짜보다 앞입니다.`);
+    out.steps.push(step);
+  }
+  return out;
+}
+
+/** A file name safe to show and to put in a download header. */
+function cleanFileName(v) {
+  const name = str(v, '파일 이름', 1, 150).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+  const ext = path.extname(name).toLowerCase();
+  if (!FILE_EXT[ext]) throw bad(`올릴 수 없는 파일 종류입니다(${ext || '확장자 없음'}). 한글·워드·엑셀·PDF·사진·ZIP 파일을 올려 주세요.`);
+  return name;
+}
+
 /* ---------- app ---------- */
 
 function createApp(opts = {}) {
   const rootDir = opts.rootDir || APP_ROOT;
   const dataDir = path.resolve(opts.dataDir || process.env.DATA_DIR || path.join(rootDir, 'data'));
-  const filesDir = path.resolve(opts.filesDir || process.env.FILES_DIR || path.join(rootDir, 'files'));
   const configFile = opts.configFile || path.join(rootDir, 'server', 'config.json');
   const seedFile = opts.seedFile || path.join(rootDir, 'server', 'seed.json');
   const now = opts.now || Date.now;
   const config = normalizeConfig(opts.config || (fs.existsSync(configFile) ? readJson(configFile) : {}));
   const storeFile = path.join(dataDir, 'store.json');
   const adminFile = path.join(dataDir, 'admin.json');
+  const uploadDir = path.join(dataDir, 'uploads');
   const tokens = new Map(); // token -> expiresAt (memory only: a restart logs the admin out)
   const loginFails = new Map(); // ip -> { count, until }
 
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(uploadDir, { recursive: true });
   const seed = readJson(seedFile);
   let store = loadStore();
 
@@ -170,10 +189,11 @@ function createApp(opts = {}) {
       s.tasks = Array.isArray(s.tasks) ? [...s.tasks] : [];
       s.proposals = Array.isArray(s.proposals) ? [...s.proposals] : [];
       s.history = Array.isArray(s.history) ? [...s.history] : [];
+      s.records = Array.isArray(s.records) ? [...s.records] : [];
       s.seed = s.seed && typeof s.seed === 'object' ? s.seed : { version: 0, seen: {} };
       s.seed.seen = s.seed.seen && typeof s.seed.seen === 'object' ? s.seed.seen : {};
     } else {
-      s = { version: 1, tasks: [], proposals: [], history: [], seed: { version: seed.version || 1, seen: {} } };
+      s = { version: 1, tasks: [], proposals: [], history: [], records: [], seed: { version: seed.version || 1, seen: {} } };
       for (const st of seed.tasks || []) {
         const t = validateTask(st);
         s.tasks.push({ id: newId('t'), ...t, seedKey: st.key });
@@ -269,6 +289,71 @@ function createApp(opts = {}) {
     }
   }
 
+  /* ---------- records (one per task and school year, shared by every teacher) ---------- */
+
+  const findRecord = (taskId, year) => store.records.find((r) => r.taskId === taskId && r.year === year);
+  function viewRecord(r) {
+    return {
+      taskId: r.taskId, year: r.year, rev: r.rev, owner: r.owner, handoff: r.handoff, done: r.done,
+      steps: r.steps, files: r.files.map((f) => ({ id: f.id, name: f.name, size: f.size, at: f.at })),
+      createdAt: r.createdAt, updatedAt: r.updatedAt,
+    };
+  }
+  function recordKey(mt) {
+    const taskId = mt[1];
+    const year = Number(mt[2]);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) throw bad('학년도가 올바르지 않습니다.');
+    return { taskId, year };
+  }
+  function existingRecord(mt) {
+    const { taskId, year } = recordKey(mt);
+    const r = findRecord(taskId, year);
+    if (!r) throw new HttpError(404, '기록을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+    return r;
+  }
+  function removeUploads(r) {
+    fs.rmSync(path.join(uploadDir, r.id), { recursive: true, force: true });
+  }
+
+  /** Reads a raw upload into a temp file (never into memory as a whole), with a size limit. */
+  function receiveFile(req, dest) {
+    return new Promise((resolve, reject) => {
+      const declared = Number(req.headers['content-length'] || 0);
+      if (declared > MAX_UPLOAD) {
+        req.resume();
+        return reject(new HttpError(413, '파일이 너무 큽니다. 20MB 이하로 올려 주세요.'));
+      }
+      const tmp = `${dest}.${process.pid}.tmp`;
+      const out = fs.createWriteStream(tmp);
+      let size = 0;
+      let failed = false;
+      const fail = (err) => {
+        if (failed) return;
+        failed = true;
+        out.destroy();
+        fs.rm(tmp, { force: true }, () => {});
+        req.resume();
+        reject(err);
+      };
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > MAX_UPLOAD) fail(new HttpError(413, '파일이 너무 큽니다. 20MB 이하로 올려 주세요.'));
+      });
+      req.on('error', () => fail(bad('파일을 받지 못했습니다.')));
+      out.on('error', () => fail(new HttpError(500, '파일을 저장하지 못했습니다.')));
+      out.on('finish', () => {
+        if (failed) return;
+        if (!size) {
+          fs.rm(tmp, { force: true }, () => {});
+          return reject(bad('빈 파일은 올릴 수 없습니다.'));
+        }
+        fs.renameSync(tmp, dest);
+        resolve(size);
+      });
+      req.pipe(out);
+    });
+  }
+
   /* ---------- API ---------- */
 
   async function api(req, res, url) {
@@ -317,6 +402,78 @@ function createApp(opts = {}) {
       else prop.votes.push({ voter, vote: b.vote });
       save();
       return send(res, 200, { proposal: viewProposal(prop, voter) });
+    }
+
+    if (p === '/api/records' && m === 'GET') {
+      const taskId = url.searchParams.get('taskId');
+      const year = url.searchParams.get('year');
+      let list = store.records;
+      if (taskId) list = list.filter((r) => r.taskId === taskId);
+      if (year) list = list.filter((r) => r.year === Number(year));
+      return send(res, 200, { records: list.map(viewRecord) });
+    }
+    if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})$/)) && m === 'PUT') {
+      const { taskId, year } = recordKey(mt);
+      const b = await body(req);
+      if (!store.tasks.some((t) => t.id === taskId) && !findRecord(taskId, year)) throw bad('업무를 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+      const fields = validateRecord(b);
+      let r = findRecord(taskId, year);
+      if (r) {
+        // Two teachers editing the same record: the second save is refused instead of silently overwriting.
+        if (b.rev !== r.rev) throw new HttpError(409, '다른 분이 먼저 이 기록을 고쳤습니다. 화면을 새로 고친 뒤 다시 적어 주세요.');
+        Object.assign(r, fields, { rev: r.rev + 1, updatedAt: now() });
+      } else {
+        r = { id: newId('r'), taskId, year, rev: 1, ...fields, files: [], createdAt: now(), updatedAt: now() };
+        store.records.push(r);
+      }
+      save();
+      return send(res, 200, { record: viewRecord(r) });
+    }
+    if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/files$/)) && m === 'POST') {
+      const r = existingRecord(mt);
+      const name = cleanFileName(url.searchParams.get('name'));
+      if (r.files.length >= 30) throw bad('파일은 한 기록에 30개까지 올릴 수 있습니다.');
+      const id = newId('f');
+      const dir = path.join(uploadDir, r.id);
+      fs.mkdirSync(dir, { recursive: true });
+      const size = await receiveFile(req, path.join(dir, id + path.extname(name).toLowerCase()));
+      r.files.push({ id, name, size, at: now() });
+      r.rev += 1;
+      r.updatedAt = now();
+      save();
+      return send(res, 201, { record: viewRecord(r) });
+    }
+    if ((mt = p.match(/^\/api\/records\/([\w-]+)\/(\d{4})\/files\/([\w-]+)$/)) && m === 'DELETE') {
+      const r = existingRecord(mt);
+      const f = r.files.find((x) => x.id === mt[3]);
+      if (!f) throw new HttpError(404, '파일을 찾을 수 없습니다. 화면을 새로 고쳐 주세요.');
+      fs.rmSync(path.join(uploadDir, r.id, f.id + path.extname(f.name).toLowerCase()), { force: true });
+      r.files = r.files.filter((x) => x !== f);
+      r.rev += 1;
+      r.updatedAt = now();
+      save();
+      return send(res, 200, { record: viewRecord(r) });
+    }
+    if ((mt = p.match(/^\/api\/files\/([\w-]+)$/)) && (m === 'GET' || m === 'HEAD')) {
+      for (const r of store.records) {
+        const f = r.files.find((x) => x.id === mt[1]);
+        if (!f) continue;
+        const full = path.join(uploadDir, r.id, f.id + path.extname(f.name).toLowerCase());
+        let st;
+        try {
+          st = fs.statSync(full);
+        } catch {
+          throw new HttpError(404, '파일이 서버에 없습니다.');
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache',
+          'Content-Disposition': `attachment; filename="file${path.extname(f.name).toLowerCase()}"; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+          ...securityHeaders(),
+        });
+        if (m === 'HEAD') return res.end();
+        return fs.createReadStream(full).pipe(res);
+      }
+      throw new HttpError(404, '파일을 찾을 수 없습니다.');
     }
 
     if (p === '/api/admin/status' && m === 'GET') return send(res, 200, { configured: adminConfigured() });
@@ -379,6 +536,7 @@ function createApp(opts = {}) {
           const target = store.tasks.find((t) => t.id === prop.targetId);
           if (!target) throw bad('고칠 대상 업무가 목록에 없습니다. 이 의견은 반려해 주세요.');
           Object.assign(target, taskFields(prop.task));
+          // Records keep the step names they were written with, so editing a task never changes past records.
           prop.resultId = target.id;
         }
       }
@@ -390,8 +548,19 @@ function createApp(opts = {}) {
       return send(res, 200, { proposal: viewProposal(prop, '') });
     }
 
-    const known = ['/api/config', '/api/tasks', '/api/proposals', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/proposals'];
-    if (known.includes(p) || /^\/api\/(admin\/)?proposals\/[\w-]+\/(vote|decision)$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
+    if ((mt = p.match(/^\/api\/admin\/records\/([\w-]+)\/(\d{4})$/)) && m === 'DELETE') {
+      requireAdmin(req);
+      const r = existingRecord(mt);
+      removeUploads(r);
+      store.records = store.records.filter((x) => x !== r);
+      const task = store.tasks.find((t) => t.id === r.taskId);
+      store.history.push({ at: now(), action: 'deleteRecord', name: `${task ? task.name : '(지운 업무)'} · ${r.year}`, reason: '' });
+      save();
+      return send(res, 200, { ok: true });
+    }
+
+    const known = ['/api/config', '/api/tasks', '/api/proposals', '/api/admin/status', '/api/admin/setup', '/api/admin/login', '/api/admin/logout', '/api/admin/proposals', '/api/records'];
+    if (known.includes(p) || /^\/api\/(admin\/)?proposals\/[\w-]+\/(vote|decision)$/.test(p) || /^\/api\/(admin\/)?records\/[\w-]+\/\d{4}(\/files(\/[\w-]+)?)?$/.test(p) || /^\/api\/files\/[\w-]+$/.test(p)) throw new HttpError(405, '허용되지 않는 요청 방식입니다.');
     throw new HttpError(404, '없는 주소입니다.');
   }
 
@@ -413,10 +582,11 @@ function createApp(opts = {}) {
     const ext = path.extname(parts[parts.length - 1]).toLowerCase();
     let full;
     let type;
-    if (parts[0] === 'files' && parts.length > 1) {
-      type = FILE_EXT[ext];
-      full = path.resolve(filesDir, ...parts.slice(1));
-      if (!full.startsWith(filesDir + path.sep)) throw new HttpError(404, '없는 주소입니다.');
+    let cache = 'no-cache';
+    if (parts[0] === 'fonts' && parts.length === 2 && ext === '.woff2') {
+      type = 'font/woff2';
+      full = path.join(rootDir, 'fonts', parts[1]);
+      cache = 'public, max-age=2592000';
     } else if (parts.length === 1) {
       // Only top-level pages/scripts/styles. server/, data/ and every .json file are never served.
       type = ROOT_EXT[ext];
@@ -427,10 +597,10 @@ function createApp(opts = {}) {
     try {
       st = fs.statSync(full);
     } catch {
-      throw new HttpError(404, '파일을 찾을 수 없습니다. files 폴더에 파일이 있는지 확인해 주세요.');
+      throw new HttpError(404, '파일을 찾을 수 없습니다.');
     }
     if (!st.isFile()) throw new HttpError(404, '없는 주소입니다.');
-    const headers = { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': 'no-cache', ...securityHeaders() };
+    const headers = { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': cache, ...securityHeaders() };
     if (ext === '.html') headers['Content-Security-Policy'] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     res.writeHead(200, headers);
     if (req.method === 'HEAD') return res.end();
@@ -449,7 +619,7 @@ function createApp(opts = {}) {
     }
   }
 
-  return { server: http.createServer(handler), config, dataDir, filesDir, getStore: () => store };
+  return { server: http.createServer(handler), config, dataDir, getStore: () => store };
 }
 
 function securityHeaders() {

@@ -1,5 +1,24 @@
 <!DOCTYPE html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>관리자 · 학교 업무 타임라인</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
-<body><main class="page"><section class="panel"><h2>관리자 화면</h2><p>준비 중입니다(시안 확인 뒤 만듭니다). <a href="/">메인으로</a></p></section></main></body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무 타임라인 · 관리</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/">업무 타임라인</a>
+    <span class="muted">관리</span>
+    <span class="sp"></span>
+    <button type="button" id="logout" class="toplink linkbtn" hidden>나가기</button>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main id="view" class="view"></main>
+</div>
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
 </html>
