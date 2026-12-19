@@ -176,7 +176,7 @@ function Start-ProgressWindow([string]$name, [string]$title, [string]$sub, [obje
   }
 }
 
-# 진행 창에서 묻는다. $ask: @{ title; body; info = @(@("이름", "값")…); fields = @(@{ id; label; type = "password"?; value }…);
+# 진행 창에서 묻는다. $ask: @{ title; body; info = @(@("이름", "값")…) (한 줄뿐이면 @(, @("이름", "값"))); fields = @(@{ id; label; type = "password"?; value }…);
 #   error; foot; buttons = @(@{ id; label; primary = $true }…) }
 # 돌려주는 값: @{ button = 누른 버튼 id; fields = @{ id = 값 } } (비밀번호 칸도 풀어서). 창을 닫았으면 button = "__close".
 # 창이 없으면(열지 못했거나 사라짐) $null: 부르는 쪽이 검은 창에서 묻는다
