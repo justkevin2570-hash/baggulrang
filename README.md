@@ -128,7 +128,7 @@
 
 ## 기술 구성
 - Next.js 15 (App Router, 서버 액션) + TypeScript + Tailwind CSS
-- SQLite(파일 하나, libsql) + Drizzle ORM. 학교 PC 한 대에서 Docker 없이 Node.js 로 실행
+- SQLite(파일 하나, libsql) + Drizzle ORM. 학교 PC 한 대에서 Node.js 로 실행
 - 시간표 계산·교체 추천은 DB와 분리된 순수 함수 (`src/lib/timetable/`), Vitest로 테스트
 
 ## 로컬에서 실행
@@ -149,16 +149,15 @@ http://localhost:3000 접속. 데모 계정:
 
 테스트: `npm test`. DB 구조를 바꾸면 `npm run db:generate`(drizzle-kit, SQLite)로 마이그레이션을 만듭니다.
 
-## 학교 PC에 배포(Docker 없이)
+## 학교 PC에 배포
 
-- **학교 PC에는 `설치.cmd` 더블클릭**으로 설치합니다(점검 → Node.js·Git 설치 → 앱 만들기 → 예전 Docker 판 데이터 옮기기(있으면) → 서버 등록 → 관리자 계정 → 방화벽·절전·자동 백업·바탕화면 바로가기). 재부팅은 필요 없습니다. 점검을 통과하면 설치할지 물으므로, 설치 전에 그 PC에서 돌아가는지만 먼저 볼 수도 있습니다.
+- **학교 PC에는 `설치.cmd` 더블클릭**으로 설치합니다(점검 → Node.js·Git 설치 → 앱 만들기 → 서버 등록 → 관리자 계정 → 방화벽·절전·자동 백업·바탕화면 바로가기). 재부팅은 필요 없습니다. 점검을 통과하면 설치할지 물으므로, 설치 전에 그 PC에서 돌아가는지만 먼저 볼 수도 있습니다.
 - 실행 방식: `npm run build:runtime` 이 `next build` 결과를 `runtime.new` 실행 폴더로 모으고(`scripts/assemble-runtime.mjs`), 작업 스케줄러 `baggulrang server`(SYSTEM, PC 켤 때)가 `scripts/run-server.ps1` 로 DB 마이그레이션 → `node runtime/server.js` 를 실행합니다. 서버가 멈추면 다시 켭니다.
 - **데이터는 `C:\BaggulrangData`**(DB `baggulrang.db`, `backups`, `logs`). OneDrive 같은 동기화 폴더 밖 고정 자리입니다(`BAGGULRANG_DATA` 환경 변수로 바꿀 수 있음).
 - 내부망 http로만 쓴다면 `.env` 에 `INSECURE_COOKIES=1`(설치.cmd 가 넣습니다).
 - **처음 설치는 `setup`** 으로 관리자 계정 하나만 만듭니다(데모 데이터 없음, 기존 데이터는 건드리지 않음). 관리자 비밀번호를 잊으면: `$env:DB_FILE="C:\BaggulrangData\baggulrang.db"; node runtime\scripts\setup.cjs <아이디> <새 비밀번호>`
 - 모든 사용자(관리자 포함)는 위쪽 메뉴의 **비밀번호**에서 자기 비밀번호를 바꿀 수 있습니다. 바꾸면 다른 PC의 로그인은 끊깁니다.
 - `db:seed`(데모 데이터)는 **기존 데이터를 모두 지우고** 가짜 계정을 만들기 때문에, 운영 서버(`NODE_ENV=production`)이거나 실제 계정이 있으면 `--force` 없이는 실행되지 않습니다.
-- **예전 Docker(PostgreSQL) 판에서 넘어오기**: `설치.cmd` 가 Docker 의 DB 컨테이너를 찾아 `scripts/pg-to-sqlite.ts` 로 옮기고 표마다 행 수를 대조합니다(직접: `npm run db:from-pg -- --docker` 또는 `--url postgresql://…`).
 - 손으로 설치하는 순서, 문제 해결은 [docs/school-install.md](docs/school-install.md), 정보부에 드릴 협조 요청서는 [docs/it-request.md](docs/it-request.md)에 있습니다.
 
 ### 업데이트 · 백업 · 되살리기 (Windows, 프로젝트 폴더에서)
@@ -172,7 +171,6 @@ powershell -ExecutionPolicy Bypass -File scripts\uninstall.ps1       # 지우기
 ```
 
 - 백업은 `VACUUM INTO` 로 DB 를 통째로 복사한 파일 하나라 서버가 켜져 있어도 됩니다. 9~19시 매시 자동 백업(`baggulrang backup`, SYSTEM)은 설치·업데이트 때 등록합니다. 오래된 백업은 가장 최근 백업 기준 세대별로 정리합니다(`src/lib/backupFiles.ts`). 관리 화면 **USB 백업**에서 USB 를 한 번 고르면 그 USB 의 `바꿀랑 백업` 폴더에 자동 백업 때마다 복사합니다(`src/lib/usbBackup.ts`, 7일 넘으면 알림). 자료 파일이 없어지면 서버는 빈 DB 로 켜지지 않고(프로그램 폴더 `data-location.txt`), 설치.cmd 가 백업으로 되살리기를 묻습니다.
-- 예전 Docker 판의 `.sql` 백업은 새 방식으로 되살릴 수 없습니다(옮기기는 설치.cmd 가 실제 PostgreSQL 에서 합니다).
 
 ## 폴더 구조
 
@@ -184,7 +182,6 @@ src/
   lib/server/         인증, 데이터 로딩, 변경 확정/취소, 교체 신청, 알림
 scripts/seed.ts       데모 데이터
 scripts/*.ps1         학교 PC 설치·업데이트·백업·되살리기·서버 지킴이(common.ps1 에 자리·도움 함수)
-scripts/pg-to-sqlite.ts  예전 PostgreSQL 데이터 → SQLite
 tests/                엔진 단위 테스트
 ```
 

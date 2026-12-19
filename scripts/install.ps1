@@ -1,4 +1,4 @@
-﻿# 학교 PC 원클릭 설치(Docker 없이): 점검 → Node.js·Git 설치 → 앱 만들기 → (예전 Docker 판이면 데이터 옮기기)
+﻿# 학교 PC 원클릭 설치: 점검 → Node.js·Git 설치 → 앱 만들기
 #   → 서버 등록(PC 를 켜면 저절로) → 관리자 계정 → 방화벽·절전·자동 백업·바탕화면 바로가기 → 선생님들께 안내할 주소
 # 실행: 프로젝트 폴더의 '설치.cmd' 더블클릭(관리자 권한을 묻습니다)
 # 먼저 이 PC 를 점검하고, 통과하면 설치할 곳을 보여 주고 '예' 를 입력해야 설치한다(아니면 점검만 하고 끝)
@@ -162,7 +162,7 @@ if (-not $resumed) {
     New-Item -ItemType Directory -Force $target | Out-Null
     robocopy $here $target /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" "$here\.next" | Out-Null
     if ($LASTEXITCODE -ge 8) { Stop-Install "$target 에 파일을 복사하지 못했습니다(robocopy $LASTEXITCODE)." }
-    # 설정(.env)은 덮어쓰지 않지만, 그 자리에 아직 없으면 가져간다(예전 Docker 판 폴더의 HTTPS 주소 등)
+    # 설정(.env)은 덮어쓰지 않지만, 그 자리에 아직 없으면 가져간다(받은 폴더에 둔 HTTPS 주소 등)
     if ((Test-Path -LiteralPath (Join-Path $here ".env")) -and -not (Test-Path -LiteralPath (Join-Path $target ".env"))) { Copy-Item -LiteralPath (Join-Path $here ".env") (Join-Path $target ".env") }
     Say "  복사했습니다." Green
     # 받은 폴더를 지울 수 있게 그 안에 머물지 않는다
@@ -254,33 +254,7 @@ if (-not (Test-Path $DbFile) -and (Get-KnownDbFile)) {
   }
 }
 
-# ── 5. 예전 Docker 판 데이터 ──
-$docker = $null
-if (-not (Test-Path $DbFile) -and -not (Get-KnownDbFile)) { $docker = Find-DockerApp }
-if ($docker -and $docker.NotRunning) {
-  Step "5. 예전 Docker 판 데이터"
-  Set-UiStep 4 "예전 Docker 판 데이터를 찾는 중입니다."
-  Say "  Docker 가 깔려 있지만 켜지지 않아 예전 데이터가 있는지 볼 수 없습니다." Yellow
-  $r = Ask-Ui @{ title = "Docker 가 꺼져 있어 예전 데이터를 볼 수 없습니다."; body = "예전 Docker 판 데이터를 옮기려면 멈추고 Docker Desktop 을 켠 뒤(작업 표시줄 고래 아이콘) 설치.cmd 를 다시 실행하세요."
-    buttons = @(@{ id = "new"; label = "예전 데이터 없이 새로 시작" }, @{ id = "stop"; label = "멈추기"; primary = $true }) }
-  $a = if ($r) { @{ new = "예" }[$r.button] } else { Read-Host "  예전 Docker 판 데이터 없이 새로 시작할까요? (예 = 새로 시작 / 아니요 = 멈추고 Docker 를 켠 뒤 다시 실행)" }
-  if ($a -ne "예") { Stop-Install "Docker Desktop 을 켠 뒤(작업 표시줄 고래 아이콘) 설치.cmd 를 다시 실행하세요. 예전 데이터를 옮깁니다." }
-  $docker = $null
-}
-if ($docker) {
-  Step "5. 예전 Docker 판 데이터 옮기기"
-  Set-UiStep 4 "예전 Docker 판 데이터를 찾았습니다."
-  Say "  이 PC 에서 쓰던 Docker 판 시간표 데이터를 새 방식(SQLite 파일 $DbFile)으로 옮깁니다."
-  Say "  옮기는 동안(1분 안팎) 예전 앱은 멈춥니다. 예전 데이터는 지우지 않습니다."
-  $r = Ask-Ui @{ title = "예전 Docker 판 데이터를 옮길까요?"; body = "이 PC 에서 쓰던 Docker 판 시간표 데이터를 새 방식으로 옮깁니다. 옮기는 동안(1분 안팎) 예전 앱은 멈춥니다. 예전 데이터는 지우지 않습니다."
-    info = @(, @("옮길 곳", $DbFile))
-    buttons = @(@{ id = "no"; label = "옮기지 않기" }, @{ id = "yes"; label = "옮기기"; primary = $true }) }
-  $a = if ($r) { @{ yes = "예" }[$r.button] } else { Read-Host "  옮길까요? (예 / 아니요)" }
-  if ($a -eq "예") { try { Move-DockerData $docker } catch { Stop-Install $_.Exception.Message } }
-  else { Say "  옮기지 않았습니다. 빈 DB 로 시작합니다(나중에 옮기려면 DB 파일을 지우고 설치.cmd 를 다시 실행)." Yellow }
-}
-
-# 되살리기 · Docker 옮기기가 없었으면 '자료 준비'는 필요 없음
+# 되살리기가 없었으면 '자료 준비'는 필요 없음
 if ($global:UiStatus -and $global:UiStatus.steps[3].state -eq "wait") { Set-UiStepState 4 "skip" "필요 없음" }
 
 # ── 6. 서버 등록·켜기 ──
@@ -408,7 +382,7 @@ if ($restoredFrom) { $lines += "※ 자료 파일을 이 백업으로 되살렸�
 $lines += "※ 처음 할 일: 관리자로 로그인 → 설정 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
 $lines += "※ 프로그램 폴더: $Root"
 if ($From -and (Test-Path -LiteralPath $From)) { $lines += "※ 받은 폴더($From)와 내려받은 ZIP 은 이제 지워도 됩니다." }
-# 예전 Docker 판에서 HTTPS 를 쓰던 PC: .env 에 주소·토큰이 남아 있으면 새 방식으로 켜라고 알린다
+# HTTPS 를 쓰던 PC(다시 설치): .env 에 주소·토큰이 남아 있으면 새 방식으로 켜라고 알린다
 $envNow = Read-DotEnv $envFile
 if ($envNow["DOMAIN"] -and $envNow["CF_API_TOKEN"] -and -not (Test-HttpsTask)) {
   $lines += ""

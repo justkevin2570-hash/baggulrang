@@ -182,7 +182,7 @@ Stop-HttpsProxy
 $busy = Get-NetTCPConnection -LocalPort 80, 443 -State Listen -ErrorAction SilentlyContinue
 if ($busy) {
   $names = $busy | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; "$($_.LocalPort)번: $(if ($p) { $p.ProcessName } else { "PID $($_.OwningProcess)" })" } | Sort-Object -Unique
-  $hint = if ($names -match "docker|wslrelay|vpnkit") { "예전 Docker 판의 caddy 컨테이너일 수 있습니다: docker update --restart=no (이름); docker stop (이름)  (이름은 docker ps 로 확인)" } else { "그 프로그램(IIS·다른 웹 서버 등)을 끄고 다시 실행하세요." }
+  $hint = "그 프로그램(IIS·다른 웹 서버 등)을 끄고 다시 실행하세요."
   Fail "80·443 번을 이미 다른 프로그램이 쓰고 있습니다($($names -join ', ')).`n$hint"
 }
 if (-not (Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue)) {

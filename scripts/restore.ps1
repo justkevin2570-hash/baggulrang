@@ -32,9 +32,6 @@ if (-not $File) {
 }
 if (-not (Test-Path $File)) { Close-Failed "파일을 찾을 수 없습니다: $File" }
 $File = (Resolve-Path $File).Path
-if ($File -like "*.sql") {
-  Close-Failed "예전(Docker·PostgreSQL) 방식 백업(.sql)이라 그대로 되살릴 수 없습니다. 관리하는 분께 문의하세요.`n(Docker 판 데이터를 옮기는 것은 설치.cmd 가 처음 한 번 저절로 합니다)"
-}
 # SQLite 파일인지(맨 앞 16바이트 'SQLite format 3')
 $head = New-Object byte[] 16
 $fs = [IO.File]::OpenRead($File); try { $null = $fs.Read($head, 0, 16) } finally { $fs.Close() }

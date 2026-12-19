@@ -728,68 +728,6 @@ function Invoke-DbScript([string]$name, [string[]]$scriptArgs = @()) {
   return $LASTEXITCODE
 }
 
-# ── Docker(PostgreSQL) 시절 데이터 ──
-
-# 예전 Docker 판의 컨테이너(db, app). Docker 가 없으면 $null.
-# Docker 는 깔려 있는데 꺼져 있으면 켜 보고, 그래도 안 되면 NotRunning 표시를 돌려준다(빈 DB 로 잘못 시작하지 않게)
-function Find-DockerApp {
-  if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { return $null }
-  cmd /c "docker info >nul 2>&1"
-  if ($LASTEXITCODE -ne 0) {
-    $exe = @((Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe")) + @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Root)Docker\Docker\Docker Desktop.exe" }) |
-      Where-Object { Test-Path $_ } | Select-Object -First 1
-    if ($exe) {
-      Say "  예전 Docker 판 데이터가 있는지 보려고 Docker 를 켜는 중…(1~3분)"
-      Start-Process $exe
-      for ($i = 0; $i -lt 36; $i++) { Start-Sleep -Seconds 5; cmd /c "docker info >nul 2>&1"; if ($LASTEXITCODE -eq 0) { break } }
-    }
-    cmd /c "docker info >nul 2>&1"
-    if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ NotRunning = $true } }
-  }
-  $rows = @(docker ps -a --filter "label=com.docker.compose.service=db" --format "{{.Names}}|{{.Label `"com.docker.compose.project`"}}|{{.Image}}" 2>$null) | Where-Object { $_ -match "\|postgres" }
-  if (-not $rows) { return $null }
-  $folder = (Split-Path -Leaf $Root).ToLower()
-  $pick = $rows | Where-Object { $_.Split("|")[1] -eq $folder } | Select-Object -First 1
-  if (-not $pick) { $pick = $rows | Where-Object { $_.Split("|")[1] -like "*timetable*" } | Select-Object -First 1 }
-  if (-not $pick) { $pick = $rows | Select-Object -First 1 }
-  $project = $pick.Split("|")[1]
-  $app = docker ps -a --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=app" --format "{{.Names}}" 2>$null | Select-Object -First 1
-  # HTTPS 를 켰던 PC 의 Caddy 컨테이너(80·443 을 잡고 있으므로 새 방식의 scripts\https.ps1 전에 멈춰야 한다)
-  $caddy = docker ps -a --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=caddy" --format "{{.Names}}" 2>$null | Select-Object -First 1
-  return [pscustomobject]@{ NotRunning = $false; Project = $project; Db = $pick.Split("|")[0]; App = $app; Caddy = $caddy }
-}
-
-# Docker 의 PostgreSQL 데이터를 SQLite 파일로 옮기고, 옛 컨테이너는 멈춘다(지우지는 않음: 문제가 생기면 되돌릴 수 있게)
-function Move-DockerData($d) {
-  Say "  예전 Docker 판 데이터를 찾았습니다(프로젝트 '$($d.Project)', DB 컨테이너 '$($d.Db)')."
-  # 옮기는 동안 아무도 바꾸지 못하게 옛 앱부터 멈춘다(포트 3000 도 비운다)
-  if ($d.App) { docker stop $d.App | Out-Null }
-  docker start $d.Db | Out-Null
-  for ($i = 0; $i -lt 30; $i++) { cmd /c "docker exec $($d.Db) pg_isready -q >nul 2>&1"; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 2 }
-  # 옮기기 직전 PostgreSQL 백업(.sql)도 남긴다
-  $sql = Join-Path $BackupDir ("before-sqlite-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".sql")
-  cmd /c "docker exec $($d.Db) pg_dump -U timetable timetable > `"$sql`""
-  Push-Location $Root
-  try {
-    $env:DB_FILE = $DbFile
-    # GitHub 이 만든 실행 폴더를 받아 설치했으면 옮기는 도구(tsx)가 없으니 먼저 받는다
-    if (-not (Test-Path (Join-Path $Root "node_modules\.bin\tsx.cmd"))) {
-      Say "  옮기는 도구 받는 중…(npm ci, 몇 분)"
-      cmd /c "npm ci --no-audit --no-fund --loglevel=error"
-    }
-    cmd /c "npx tsx --conditions=react-server scripts/pg-to-sqlite.ts --container $($d.Db)"
-    $ok = ($LASTEXITCODE -eq 0)
-  } finally { Pop-Location }
-  if (-not $ok) {
-    Remove-Item $DbFile, "$DbFile-wal", "$DbFile-shm" -ErrorAction SilentlyContinue
-    if ($d.App) { docker start $d.App | Out-Null }
-    throw "데이터를 옮기지 못했습니다. 예전 Docker 판을 다시 켜 두었습니다(그대로 쓸 수 있습니다). 위의 문구를 관리하는 분께 보여 주세요."
-  }
-  # PC 를 켤 때 옛 컨테이너가 다시 뜨지 않게
-  foreach ($c in @($d.App, $d.Db, $d.Caddy) | Where-Object { $_ }) { docker update --restart=no $c | Out-Null; docker stop $c | Out-Null }
-  Say "  옮겼습니다. 예전 Docker 판은 멈춰 두었습니다(지우지 않음). 며칠 써 보고 문제가 없으면 Docker Desktop 을 지워도 됩니다." Green
-}
-
 # ── HTTPS(Caddy) ──
 # scripts\https.ps1 이 켠다. caddy.exe·설정·인증서는 데이터 폴더의 caddy\ 에 둔다(프로젝트 폴더를 덮어써도 그대로).
 # (작업 이름 $HttpsTask 와 자리 $CaddyDir · $CaddyExe · $CaddyConfig 는 이 파일 맨 위에서 정한다)
