@@ -367,3 +367,33 @@ test('admin can delete a record (with its files); others cannot', async (t) => {
   const h = (await call('GET', '/api/admin/proposals', undefined, tok)).json.history;
   assert.equal(h[0].action, 'deleteRecord');
 });
+
+test('admin password can be set only from the server PC itself', async (t) => {
+  const lan = Object.values(os.networkInterfaces()).flat().find((a) => a && a.family === 'IPv4' && !a.internal);
+  if (!lan) return t.skip('no LAN address in this machine');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-'));
+  const app = createApp({ dataDir, config: { minVotes: 10, minDays: 7, approvalRatio: 0.8 } });
+  await new Promise((r) => app.server.listen(0, '0.0.0.0', r));
+  t.after(() => new Promise((r) => app.server.close(r)));
+  const port = app.server.address().port;
+  const post = (host) => fetch(`http://${host}:${port}/api/admin/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret-pw' }) });
+  const far = await post(lan.address);
+  assert.equal(far.status, 403);
+  assert.match((await far.json()).error, /서버 PC/);
+  assert.equal((await post('127.0.0.1')).status, 200);
+});
+
+test('school settings in the data folder win over the shipped config; version is reported', async (t) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-'));
+  fs.writeFileSync(path.join(dataDir, 'config.json'), '\uFEFF{ "minVotes": 3, "port": 9123 }');
+  const app = createApp({ dataDir });
+  assert.equal(app.config.minVotes, 3);
+  assert.equal(app.config.port, 9123);
+  assert.equal(app.config.minDays, 7);
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise((r) => app.server.close(r)));
+  const c = await (await fetch(`http://127.0.0.1:${app.server.address().port}/api/config`)).json();
+  assert.equal(c.minVotes, 3);
+  assert.equal(typeof c.version, 'string');
+  assert.equal((await fetch(`http://127.0.0.1:${app.server.address().port}/version.json`)).status, 404);
+});

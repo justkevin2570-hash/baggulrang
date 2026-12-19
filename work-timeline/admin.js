@@ -104,6 +104,7 @@
   async function start() {
     try {
       cfg = await api('/api/config');
+      document.getElementById('ver').textContent = cfg.version && cfg.version !== 'dev' ? cfg.version : '';
       const st = await api('/api/admin/status');
       if (!st.configured || !token) return login(st.configured);
       main();

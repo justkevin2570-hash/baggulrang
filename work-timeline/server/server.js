@@ -166,7 +166,15 @@ function createApp(opts = {}) {
   const configFile = opts.configFile || path.join(rootDir, 'server', 'config.json');
   const seedFile = opts.seedFile || path.join(rootDir, 'server', 'seed.json');
   const now = opts.now || Date.now;
-  const config = normalizeConfig(opts.config || (fs.existsSync(configFile) ? readJson(configFile) : {}));
+  // School settings live in the data folder (data/config.json) so an app update never resets them.
+  const schoolConfigFile = path.join(dataDir, 'config.json');
+  const config = normalizeConfig(opts.config || {
+    ...(fs.existsSync(configFile) ? readJson(configFile) : {}),
+    ...(fs.existsSync(schoolConfigFile) ? readJson(schoolConfigFile) : {}),
+    ...(process.env.PORT && /^\d+$/.test(process.env.PORT) ? { port: Number(process.env.PORT) } : {}),
+  });
+  const versionFile = path.join(rootDir, 'version.json');
+  const version = fs.existsSync(versionFile) ? String(readJson(versionFile).version || 'dev') : 'dev';
   const storeFile = path.join(dataDir, 'store.json');
   const adminFile = path.join(dataDir, 'admin.json');
   const uploadDir = path.join(dataDir, 'uploads');
@@ -362,7 +370,7 @@ function createApp(opts = {}) {
     let mt;
 
     if (p === '/api/config' && m === 'GET') {
-      return send(res, 200, { minVotes: config.minVotes, minDays: config.minDays, approvalRatio: config.approvalRatio, categories: CATEGORIES });
+      return send(res, 200, { minVotes: config.minVotes, minDays: config.minDays, approvalRatio: config.approvalRatio, categories: CATEGORIES, version });
     }
     if (p === '/api/tasks' && m === 'GET') {
       return send(res, 200, { tasks: store.tasks.map((t) => ({ id: t.id, ...taskFields(t) })) });
@@ -480,6 +488,8 @@ function createApp(opts = {}) {
     if (p === '/api/admin/setup' && m === 'POST') {
       const b = await body(req);
       if (adminConfigured()) throw bad('관리자 비밀번호가 이미 정해져 있습니다. 로그인해 주세요.');
+      // Only on the server PC itself: nobody else in the school can claim the admin password first.
+      if (!isLoopback(req)) throw new HttpError(403, '관리 비밀번호는 서버 PC에서 처음 정합니다. 서버 PC에서 http://localhost:' + config.port + '/admin 을 열어 주세요.');
       const pw = str(b.password, '비밀번호', 6, 200, { trim: false });
       const salt = crypto.randomBytes(16);
       writeJsonAtomic(adminFile, {
@@ -619,7 +629,12 @@ function createApp(opts = {}) {
     }
   }
 
-  return { server: http.createServer(handler), config, dataDir, getStore: () => store };
+  return { server: http.createServer(handler), config, dataDir, version, getStore: () => store };
+}
+
+function isLoopback(req) {
+  const a = req.socket.remoteAddress || '';
+  return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 }
 
 function securityHeaders() {
@@ -688,7 +703,7 @@ if (require.main === module) {
     process.exit(1);
   });
   app.server.listen(port, host, () => {
-    console.log('School work timeline is running.');
+    console.log(`School work timeline (${app.version}) is running.`);
     console.log(`  This PC:     http://localhost:${port}/`);
     if (host === '0.0.0.0' || host === '::') for (const ip of lanAddresses()) console.log(`  Other PCs:   http://${ip}:${port}/`);
     console.log(`  Admin page:  http://localhost:${port}/admin`);
