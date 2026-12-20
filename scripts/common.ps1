@@ -322,7 +322,7 @@ function Write-UrlShortcuts {
   Write-UrlShortcut $AdminShortcutName "$Url/"
   $t = Get-TeacherUrl
   if ($t) { Write-UrlShortcut $TeacherShortcutName $t }
-  else { Say "  이 PC 의 교내망 주소를 찾지 못해 '바꿀랑 (교사)' 바로가기는 만들지 않았습니다(랜선 연결 뒤 '바꿀랑 업데이트')." Yellow }
+  else { Say "  이 PC의 교내망 주소를 찾지 못해 '바꿀랑 (교사)' 바로가기는 만들지 않았습니다(랜선 연결 뒤 '바꿀랑 업데이트')." Yellow }
 }
 
 # 바탕화면 바로가기 세 개를 만들고 예전 바로가기는 지운다(설치·업데이트 때).
@@ -376,7 +376,7 @@ function Restart-AsAdmin([string]$scriptPath, [string[]]$extraArgs = @()) {
 # 진행 창이 열려 있으면 그 창에 알리고 끝낸다($message: 다 됐을 때 창에 크게 보일 말)
 function Close-Done([int]$seconds = 5, [string]$message = "", [string]$body = "", [string]$sub = "모두 끝났습니다.", [string]$openUrl = "") {
   if ($global:UiStatus) {
-    if (Complete-ProgressWindow "done" $sub $(if ($message) { $message } else { "다 했습니다." }) $body "" $openUrl -autoClose $seconds) { exit 0 }
+    if (Complete-ProgressWindow "done" $sub $(if ($message) { $message } else { "마쳤습니다." }) $body "" $openUrl -autoClose $seconds) { exit 0 }
     Set-ConsoleVisible $true
   }
   Say "${seconds}초 뒤 이 창은 저절로 닫힙니다." Gray; Start-Sleep -Seconds $seconds; exit 0
@@ -454,7 +454,7 @@ function Show-ServerLog([int]$lines = 30) {
 
 # 데이터 폴더 만들기: 서버(SYSTEM)와 지금 사용자가 모두 읽고 쓸 수 있게
 function Initialize-DataDir {
-  if (Test-SyncedPath $DataDir) { throw "데이터 폴더($DataDir)가 OneDrive 같은 동기화 폴더 안에 있습니다. 학생·선생님 자료가 학교 밖으로 나가지 않도록 다른 자리를 쓰세요." }
+  if (Test-SyncedPath $DataDir) { throw "자료 폴더($DataDir)가 OneDrive 같은 동기화 폴더 안에 있습니다. 학생·선생님 자료가 학교 밖으로 나가지 않도록 다른 위치를 지정하세요." }
   foreach ($d in @($DataDir, $BackupDir, $LogDir)) { New-Item -ItemType Directory -Force $d | Out-Null }
   $me = "$env:USERDOMAIN\$env:USERNAME"
   cmd /c "icacls `"$DataDir`" /grant `"${me}:(OI)(CI)M`" /grant `"*S-1-5-18:(OI)(CI)F`" /grant `"*S-1-5-32-544:(OI)(CI)F`" >nul 2>&1" | Out-Null
@@ -526,13 +526,13 @@ function Get-CodeCommit {
 # GitHub 이 만들어 둔 실행 폴더를 받아 runtime.new 로 푼다. 이 코드($commit)로 만든 것이고 확인값이 맞을 때만. 되면 $true
 function Install-PrebuiltRuntime($manifest, [string]$commit) {
   if (-not $commit -or -not $manifest) { return $false }
-  if ($manifest.commit -ne $commit) { Say "  GitHub 에 만들어 둔 것은 다른 버전($("$($manifest.commit)".Substring(0, 7)))이라 쓰지 않습니다." Yellow; return $false }
+  if ($manifest.commit -ne $commit) { Say "  GitHub에 만들어 둔 것은 다른 버전($("$($manifest.commit)".Substring(0, 7)))이라 쓰지 않습니다." Yellow; return $false }
   if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { Say "  이 PC($env:PROCESSOR_ARCHITECTURE)에 맞게 미리 만든 것이 없습니다." Yellow; return $false }
   $new = Join-Path $Root "runtime.new"
   $tmp = Join-Path $env:TEMP ("baggulrang-runtime-" + [guid]::NewGuid().ToString("N") + ".zip")
   try {
     $mb = [math]::Max(1, [math]::Round([double]$manifest.size / 1MB))
-    Say "  GitHub 이 만들어 둔 새 버전 받는 중…(${mb}MB)"
+    Say "  GitHub이 만들어 둔 새 버전 받는 중…(${mb}MB)"
     Save-Url "$ReleaseBase/$RuntimeZipName" $tmp 900
     # 받은 파일이 runtime.json 에 적힌 것과 같은지(중간에 끊기거나 바뀐 파일은 쓰지 않는다)
     $hash = (Get-FileHash -Path $tmp -Algorithm SHA256).Hash.ToLower()
@@ -549,7 +549,7 @@ function Install-PrebuiltRuntime($manifest, [string]$commit) {
     return $true
   } catch {
     Remove-Item -Recurse -Force $new -ErrorAction SilentlyContinue
-    Say "  GitHub 이 만들어 둔 새 버전을 받지 못했습니다: $($_.Exception.Message)" Yellow
+    Say "  GitHub이 만들어 둔 새 버전을 받지 못했습니다: $($_.Exception.Message)" Yellow
     return $false
   } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
@@ -560,7 +560,7 @@ function Get-Runtime([string]$commit, $manifest = $null) {
     if (-not $manifest) { $manifest = Get-RuntimeManifest }
     if (Install-PrebuiltRuntime $manifest $commit) { return }
   }
-  Say "  이 PC 에서 직접 만듭니다(몇 분 걸립니다)." Yellow
+  Say "  이 PC에서 직접 만듭니다(몇 분 걸립니다)." Yellow
   Build-Runtime
 }
 
@@ -666,14 +666,14 @@ function Find-GoodBackup([object[]]$files) {
 #   (디스크의 backup.ps1 을 부르지 않는다: 새 코드를 받은 뒤라 지금 실행 폴더와 버전이 다를 수 있다)
 function Backup-WithRuntimes([string[]]$runtimeDirs, [string[]]$extraArgs = @()) {
   $node = Find-Node
-  if (-not $node) { throw "Node.js 를 찾지 못했습니다. 설치.cmd 를 다시 실행하세요." }
+  if (-not $node) { throw "Node.js를 찾지 못했습니다. 설치.cmd를 다시 실행하세요." }
   New-Item -ItemType Directory -Force $BackupDir | Out-Null
   $env:DB_FILE = $DbFile
   $tried = 0
   foreach ($rt in $runtimeDirs) {
     $cjs = Join-Path $rt "scripts\backup.cjs"
     if (-not (Test-Path -LiteralPath $cjs)) { continue }
-    if ($tried -gt 0) { Say "  이 백업 프로그램으로는 되지 않아, 새로 받은 버전의 것으로 다시 합니다." Yellow; Start-Sleep -Seconds 1 }
+    if ($tried -gt 0) { Say "  지금 버전으로는 백업할 수 없어, 새로 받은 버전으로 다시 백업합니다." Yellow; Start-Sleep -Seconds 1 }
     $tried++
     # 이름은 초까지라, 같은 초에 만든 백업이 이미 있으면 다음 초를 기다린다(앞의 백업을 덮거나, 실패했을 때 지우지 않게)
     do {
@@ -721,7 +721,7 @@ function Restore-DbBeforeUpdate([string]$backupFile) {
 # 서버 스크립트(runtime\scripts\*.cjs)를 DB 위치를 알려 주고 실행. 종료 코드를 돌려준다
 function Invoke-DbScript([string]$name, [string[]]$scriptArgs = @()) {
   $node = Find-Node
-  if (-not $node) { throw "Node.js 를 찾지 못했습니다. 설치.cmd 를 다시 실행하세요." }
+  if (-not $node) { throw "Node.js를 찾지 못했습니다. 설치.cmd를 다시 실행하세요." }
   $env:DB_FILE = $DbFile
   $env:MIGRATIONS_DIR = Join-Path $RuntimeDir "drizzle"
   & $node (Join-Path $RuntimeDir "scripts\$name.cjs") @scriptArgs | Out-Host
@@ -861,7 +861,7 @@ function Move-OldNames([switch]$InServer, [scriptblock]$Log = { param($m) Say " 
       & $Log "자료 폴더: $OldDataDir → $NewDataDir"
     } else {
       $ok = $false
-      & $Log "자료 폴더를 아직 옮기지 못했습니다(쓰는 중인 파일이 있음). 그동안 $OldDataDir 를 그대로 쓰고, 다음에 다시 옮깁니다."
+      & $Log "자료 폴더를 아직 옮기지 못했습니다(쓰는 중인 파일이 있음). 그동안 ${OldDataDir}를 그대로 쓰고, 다음에 다시 옮깁니다."
     }
   }
   # DB 파일 이름: 서버가 쓰던 임시 파일(-wal · -shm)이 남아 있으면 함께 바꾸고, 하나라도 안 되면 되돌린다
@@ -877,7 +877,7 @@ function Move-OldNames([switch]$InServer, [scriptblock]$Log = { param($m) Say " 
     } catch {
       foreach ($sfx in $done) { Rename-Item -LiteralPath "$newDb$sfx" -NewName "timetable.db$sfx" -ErrorAction SilentlyContinue }
       $ok = $false
-      & $Log "DB 파일 이름을 아직 바꾸지 못했습니다(쓰는 중). 그동안 timetable.db 를 그대로 씁니다."
+      & $Log "DB 파일 이름을 아직 바꾸지 못했습니다(쓰는 중). 그동안 timetable.db를 그대로 씁니다."
     }
     Set-DataPaths $DataDir
   }

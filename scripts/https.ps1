@@ -36,7 +36,7 @@ $FirewallRule = $HttpsFirewallRule
 # ── 업데이트 때: 켜져 있을 때만, 새 설정이 검사를 통과하면 바꿔 끼운다 ──
 if ($Refresh) {
   if (-not (Test-HttpsTask)) { return }
-  if (-not (Test-CaddyExe)) { throw "caddy.exe 가 없거나 Cloudflare 모듈이 없습니다($CaddyExe). scripts\https.ps1 -NewCaddy 로 다시 받으세요." }
+  if (-not (Test-CaddyExe)) { throw "caddy.exe가 없거나 Cloudflare 모듈이 없습니다($CaddyExe). scripts\https.ps1 -NewCaddy로 다시 받으세요." }
   $cfg = Read-DotEnv $envFile
   $next = "$CaddyConfig.new"
   Write-CaddyConfig $cfg $next
@@ -48,11 +48,11 @@ if ($Refresh) {
   return
 }
 
-$global:UiFailSub = if ($Off) { "HTTPS 를 끄지 못했습니다." } else { "HTTPS 를 켜지 못했습니다." }
+$global:UiFailSub = if ($Off) { "HTTPS를 끄지 못했습니다." } else { "HTTPS를 켜지 못했습니다." }
 function Fail([string]$msg) { Close-Failed $msg }
 if ($wantWindow) {
-  $hsteps = if ($Off) { @(@("HTTPS 끄기", ""), @("앱을 http 용으로 다시 켜기", "")) }
-            else { @(@("주소 · Cloudflare 토큰", ""), @("HTTPS 프로그램(Caddy) 받기", ""), @("설정 검사", ""), @("방화벽 · 자동 실행 등록", ""), @("앱을 HTTPS 용으로 다시 켜기", ""), @("인증서 받기", "Let's Encrypt, 1~3분")) }
+  $hsteps = if ($Off) { @(@("HTTPS 끄기", ""), @("앱을 http용으로 다시 켜기", "")) }
+            else { @(@("주소 · Cloudflare 토큰", ""), @("HTTPS 프로그램(Caddy) 받기", ""), @("설정 검사", ""), @("방화벽 · 자동 실행 등록", ""), @("앱을 HTTPS용으로 다시 켜기", ""), @("인증서 받기", "Let's Encrypt, 1~3분")) }
   $ui = Start-ProgressWindow "https" $(if ($Off) { "바꿀랑 HTTPS 끄기" } else { "바꿀랑 HTTPS 켜기" }) "설정하는 중입니다." $hsteps
   if ($global:UiStatus) {
     $global:UiStatus.closeNote = "이 창을 닫아도 설정은 계속됩니다."
@@ -65,17 +65,17 @@ function Restart-App {
   Say "  앱 서버를 다시 켜는 중…"
   Stop-AppServer
   Start-AppServer
-  if (Wait-AppReady 120) { Say "  앱 : 열림" Green } else { Show-ServerLog; Say "  앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요." Red }
+  if (Wait-AppReady 120) { Say "  바꿀랑 : 열림" Green } else { Show-ServerLog; Say "  바꿀랑이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요." Red }
 }
 
 
-if (-not (Test-Path $envFile)) { Fail "설정 파일(.env)이 없습니다. 먼저 '설치.cmd' 로 설치하세요." }
-if (-not (@($ServerTask, $OldServerTask) | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue })) { Fail "앱 서버가 등록돼 있지 않습니다. 먼저 '설치.cmd' 로 설치하세요." }
+if (-not (Test-Path $envFile)) { Fail "설정 파일(.env)이 없습니다. 먼저 '설치.cmd'로 설치하세요." }
+if (-not (@($ServerTask, $OldServerTask) | Where-Object { Get-ScheduledTask -TaskName $_ -ErrorAction SilentlyContinue })) { Fail "앱 서버가 등록돼 있지 않습니다. 먼저 '설치.cmd'로 설치하세요." }
 
 # ── 끄기 ──
 if ($Off) {
-  Step "HTTPS 끄기(내부망 http 로 되돌리기)"
-  Set-UiStep 1 "HTTPS 를 끄는 중입니다."
+  Step "HTTPS 끄기(내부망 http로 되돌리기)"
+  Set-UiStep 1 "HTTPS를 끄는 중입니다."
   Stop-HttpsProxy
   foreach ($t in @($HttpsTask, $OldHttpsTask)) { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
   foreach ($r in @($FirewallRule, $OldHttpsFirewallRule)) { Get-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
@@ -84,8 +84,8 @@ if ($Off) {
   Restart-App
   Write-UrlShortcuts  # 바탕화면 '바꿀랑 (교사)' 주소를 맞춤(관리자는 늘 localhost)
   Say ""
-  Say "HTTPS 를 껐습니다. 다시 http://(이 PC 주소):$Port 로 접속합니다. (받아 둔 인증서·caddy.exe 는 $CaddyDir 에 그대로 있어, 다시 켜면 바로 씁니다)" Green
-  if (Complete-ProgressWindow "done" "모두 끝났습니다." "HTTPS 를 껐습니다." "다시 http://(이 PC 주소):$Port 로 접속합니다. 받아 둔 인증서 · caddy.exe 는 $CaddyDir 에 그대로 있어, 다시 켜면 바로 씁니다." $(try { Get-TeacherUrl } catch { "" })) { exit 0 }
+  Say "HTTPS를 껐습니다. 다시 http://(이 PC 주소):${Port}로 접속합니다. (받아 둔 인증서·caddy.exe는 ${CaddyDir}에 그대로 있어, 다시 켜면 바로 씁니다)" Green
+  if (Complete-ProgressWindow "done" "모두 끝났습니다." "HTTPS를 껐습니다." "다시 http://(이 PC 주소):${Port}로 접속합니다. 받아 둔 인증서 · caddy.exe는 ${CaddyDir}에 그대로 있어, 다시 켜면 바로 씁니다." $(try { Get-TeacherUrl } catch { "" })) { exit 0 }
   Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null
   exit 0
 }
@@ -102,16 +102,16 @@ if ($global:UiStatus) {
   $err = ""; $dv = $domain
   while ($true) {
     $tokenLabel = if ($token) { "새 토큰(바꿀 때만)" } else { "Cloudflare 토큰" }
-    $r = Ask-Ui @{ title = "HTTPS 주소와 Cloudflare 토큰을 적으세요."
-      body = "선생님들이 접속할 주소입니다('https://' 는 빼고. 예: baggulrang.ourtt.kr). 토큰은 Cloudflare › 내 프로필 › API 토큰 에서 만든 'DNS 편집' 토큰을 붙여 넣습니다.$(if ($token) { "`n지금 토큰을 그대로 쓰려면 토큰 칸을 비워 두세요." })"
+    $r = Ask-Ui @{ title = "HTTPS 주소와 Cloudflare 토큰을 입력하세요."
+      body = "선생님들이 접속할 주소입니다('https://' 없이 입력. 예: baggulrang.ourtt.kr). 토큰은 Cloudflare › 내 프로필 › API 토큰 에서 만든 'DNS 편집' 토큰을 붙여 넣습니다.$(if ($token) { "`n지금 토큰을 그대로 쓰려면 토큰 칸을 비워 두세요." })"
       fields = @(@{ id = "domain"; label = "HTTPS 주소"; value = $dv }, @{ id = "token"; label = $tokenLabel; type = "password" })
       error = $err
       buttons = @(@{ id = "no"; label = "그만두기" }, @{ id = "ok"; label = "다음"; primary = $true }) }
     if (-not $r) { break }
-    if ($r.button -ne "ok") { Close-Done 3 "HTTPS 를 켜지 않았습니다." "아무것도 바뀌지 않았습니다." "멈췄습니다." }
+    if ($r.button -ne "ok") { Close-Done 3 "HTTPS를 켜지 않았습니다." "아무것도 바뀌지 않았습니다." "멈췄습니다." }
     $dv = "$($r.fields["domain"])".Trim().ToLower() -replace '^https?://', '' -replace '/.*$', ''
     $nt = "$($r.fields["token"])".Trim()
-    if ($dv -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { $err = "주소 모양이 이상합니다: '$dv' (예: baggulrang.ourtt.kr)"; continue }
+    if ($dv -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { $err = "주소 형식이 올바르지 않습니다: '$dv' (예: baggulrang.ourtt.kr)"; continue }
     if (-not $nt -and -not $token) { $err = "토큰을 붙여 넣으세요."; continue }
     $domain = $dv
     if ($nt) { $token = $nt }
@@ -124,11 +124,11 @@ if ($domain) {
   $a = Read-Host "  HTTPS 주소: $domain  (그대로면 Enter, 바꾸려면 새 주소)"
   if ($a) { $domain = $a }
 } else {
-  Say "  선생님들이 접속할 주소를 적습니다(예: baggulrang.ourtt.kr). 'https://' 는 빼고 적습니다."
+  Say "  선생님들이 접속할 주소를 적습니다(예: baggulrang.ourtt.kr). 'https://'는 빼고 적습니다."
   $domain = Read-Host "  HTTPS 주소"
 }
 $domain = $domain.Trim().ToLower() -replace '^https?://', '' -replace '/.*$', ''
-if ($domain -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { Fail "주소 모양이 이상합니다: '$domain' (예: baggulrang.ourtt.kr)" }
+if ($domain -notmatch '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') { Fail "주소 형식이 올바르지 않습니다: '$domain' (예: baggulrang.ourtt.kr)" }
 
 $token = $cfg["CF_API_TOKEN"]
 if ($token) {
@@ -145,7 +145,7 @@ if (-not $token) { Fail "토큰이 비어 있습니다." }
 Set-DotEnvValue $envFile "DOMAIN" $domain
 Set-DotEnvValue $envFile "CF_API_TOKEN" $token
 $cfg = Read-DotEnv $envFile
-Say "  .env 에 적었습니다: DOMAIN=$domain" Green
+Say "  .env에 적었습니다: DOMAIN=$domain" Green
 if ($cfg["ACME_OVERRIDE_DOMAIN"]) { Say "  학교 도메인 방식: 확인 기록은 $($cfg["ACME_OVERRIDE_DOMAIN"]) 쪽에서 합니다" Green }
 
 # ── 2. caddy.exe ──
@@ -156,13 +156,13 @@ if ((-not $NewCaddy) -and (Test-CaddyExe)) {
   Say "  이미 있음: $CaddyExe ($((& $CaddyExe version) -split ' ' | Select-Object -First 1))" Green
 } else {
   $tmp = Join-Path $CaddyDir "caddy-new.exe"
-  Say "  caddyserver.com 에서 받는 중…(약 50MB, 1~3분)"
+  Say "  caddyserver.com에서 받는 중…(약 50MB, 1~3분)"
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = "SilentlyContinue"
     Invoke-WebRequest -Uri $CaddyDownloadUrl -OutFile $tmp -UseBasicParsing -TimeoutSec 600
-  } catch { Remove-Item $tmp -ErrorAction SilentlyContinue; Fail "Caddy 를 받지 못했습니다: $($_.Exception.Message)`n인터넷 연결(caddyserver.com)을 확인하세요." }
-  if (-not (Test-CaddyExe $tmp)) { Remove-Item $tmp -ErrorAction SilentlyContinue; Fail "받은 파일이 Cloudflare 모듈이 든 Caddy 가 아닙니다. 잠시 뒤 다시 실행하세요." }
+  } catch { Remove-Item $tmp -ErrorAction SilentlyContinue; Fail "Caddy를 받지 못했습니다: $($_.Exception.Message)`n인터넷 연결(caddyserver.com)을 확인하세요." }
+  if (-not (Test-CaddyExe $tmp)) { Remove-Item $tmp -ErrorAction SilentlyContinue; Fail "받은 파일이 Cloudflare 모듈이 든 Caddy가 아닙니다. 잠시 뒤 다시 실행하세요." }
   Stop-HttpsProxy
   Move-Item $tmp $CaddyExe -Force
   Say "  받았습니다: $CaddyExe ($((& $CaddyExe version) -split ' ' | Select-Object -First 1))" Green
@@ -191,13 +191,13 @@ if (-not (Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyCo
 Say "  방화벽: 80·443 번을 열었습니다" Green
 Register-HttpsTask
 Start-HttpsProxy
-Say "  작업 스케줄러 '$HttpsTask' 를 등록하고 켰습니다(PC 를 켜면 저절로 켜짐)" Green
+Say "  작업 스케줄러 '$HttpsTask'를 등록하고 켰습니다(PC를 켜면 저절로 켜짐)" Green
 
 # ── 5. 보안 쿠키·앱 다시 켜기 ──
-Step "5. 앱을 HTTPS 용으로 다시 켜기"
-Set-UiStep 5 "앱을 HTTPS 용으로 다시 켜는 중입니다."
+Step "5. 앱을 HTTPS용으로 다시 켜기"
+Set-UiStep 5 "앱을 HTTPS용으로 다시 켜는 중입니다."
 Set-DotEnvValue $envFile "INSECURE_COOKIES" ""
-Say "  .env 의 INSECURE_COOKIES 를 비웠습니다(로그인 쿠키는 https 에서만)" Green
+Say "  .env의 INSECURE_COOKIES를 비웠습니다(로그인 쿠키는 https 에서만)" Green
 Restart-App
 Write-UrlShortcuts  # 바탕화면 '바꿀랑 (교사)' 주소를 맞춤(관리자는 늘 localhost)
 
@@ -217,24 +217,24 @@ if ($global:UiStatus) {
   if ($result -eq "ok") {
     $global:UiStatus["bigUrl"] = $true
     $global:UiStatus["todo"] = @("· 선생님들께 이 주소를 안내하세요(휴대폰은 교사 와이파이에서).", "· 예전 http://(IP):$Port 주소로 들어오면 새 주소 안내만 보입니다. PC 알림 프로그램은 새 주소에서 다시 내려받아야 합니다.", "· 인증서는 3개월마다 저절로 갱신됩니다.")
-    if (Complete-ProgressWindow "done" "모두 끝났습니다." "HTTPS 를 켰습니다." "" "https://$domain" "https://$domain/") { exit 0 }
+    if (Complete-ProgressWindow "done" "모두 끝났습니다." "HTTPS를 켰습니다." "" "https://$domain" "https://$domain/") { exit 0 }
   } else {
     $tail = if (Test-Path $caddyLog) { (Get-Content $caddyLog -Tail 15 -Encoding UTF8 | Where-Object { $_ -match 'error|warn' } | Select-Object -Last 3) -join "`n" } else { "" }
-    $msg = "아직 인증서를 받지 못했습니다(Caddy 는 계속 다시 시도합니다).`n'API token' · '403' · 'Authentication' 이 보이면 토큰 권한('영역 › DNS › 편집', 그 도메인)을 확인하세요.`n토큰 · 주소를 고쳤으면 이 스크립트를 다시 실행하면 됩니다. 자세한 내용: docs\school-install.md 6번"
+    $msg = "아직 인증서를 받지 못했습니다(Caddy는 계속 다시 시도합니다).`n'API token' · '403' · 'Authentication'이 보이면 토큰 권한('영역 › DNS › 편집', 그 도메인)을 확인하세요.`n토큰 · 주소를 고쳤으면 이 스크립트를 다시 실행하면 됩니다. 자세한 내용: docs\school-install.md 6번"
     if ($tail) { $msg += "`n기록 끝부분:`n$tail" }
     if (Complete-UiFailure $msg "인증서를 아직 받지 못했습니다." "기다리는 중") { exit 1 }
   }
 }
 if ($result -eq "ok") {
   Say "==============================================" Green
-  Say "HTTPS 를 켰습니다: https://$domain" Green
+  Say "HTTPS를 켰습니다: https://$domain" Green
   Say "· 선생님들께 이 주소를 안내하세요(휴대폰은 교사 와이파이에서). 예전 http://(IP):$Port 주소로 들어오면 새 주소 안내만 보입니다. PC 알림 프로그램은 새 주소에서 다시 내려받아야 합니다." Green
   Say "· 인증서는 3개월마다 저절로 갱신됩니다. 기록: $caddyLog" Green
   Say "==============================================" Green
 } else {
-  Say "아직 인증서를 받지 못했습니다(Caddy 는 계속 다시 시도합니다). 기록 끝부분:" Yellow
+  Say "아직 인증서를 받지 못했습니다(Caddy는 계속 다시 시도합니다). 기록 끝부분:" Yellow
   if (Test-Path $caddyLog) { Get-Content $caddyLog -Tail 15 -Encoding UTF8 | Where-Object { $_ -match 'error|warn' } | Select-Object -Last 6 | Out-Host }
-  Say "· 'API token' · '403' · 'Authentication' 이 보이면 토큰 권한('영역 › DNS › 편집', 그 도메인)을 확인하세요." Yellow
+  Say "· 'API token' · '403' · 'Authentication'이 보이면 토큰 권한('영역 › DNS › 편집', 그 도메인)을 확인하세요." Yellow
   Say "· 토큰·주소를 고쳤으면 이 스크립트를 다시 실행하면 됩니다. 자세한 내용: docs\school-install.md 6번" Yellow
 }
 Read-Host "Enter를 누르면 창이 닫힙니다" | Out-Null

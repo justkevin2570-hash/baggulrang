@@ -88,7 +88,7 @@ function Build-Content($s) {
   <Button Grid.Column='1' Name='btnCopy' Style='{StaticResource Plain}' Content='주소 복사' VerticalAlignment='Stretch'/>
 </Grid>
 "@
-    } elseif ($s.url) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0'><Run Text='선생님 주소  '/><Run Text='$(X $s.url)' FontFamily='Consolas' Foreground='#111111'/></TextBlock>" } else { "" }
+    } elseif ($s.url) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0'><Run Text='선생님 접속 주소  '/><Run Text='$(X $s.url)' FontFamily='Consolas' Foreground='#111111'/></TextBlock>" } else { "" }
     $todo = if ($s.todo) { "<TextBlock FontSize='12.5' Foreground='#55554f' Margin='0,10,0,0' TextWrapping='Wrap' Text='$(X ((@($s.todo)) -join "`n"))' LineHeight='19'/>" } else { "" }
     $bodyLine = if ($s.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $s.body)'/>" } else { "" }
     $middle = @"
@@ -236,7 +236,7 @@ if ($Shot) {
   $s = Read-Status
   if (-not $s) { throw "상태 파일을 읽지 못했습니다: $Status" }
   $el = [Windows.Markup.XamlReader]::Parse((Build-Content $s))
-  $now = $el.FindName("nowRight"); if ($now) { $now.Text = if ("$($s.phase)" -eq "ask") { "답을 기다리는 중" } else { "하는 중… 0:42" } }
+  $now = $el.FindName("nowRight"); if ($now) { $now.Text = if ("$($s.phase)" -eq "ask") { "선택을 기다리는 중" } else { "진행 중 0:42" } }
   foreach ($f in @($s.ask.fields)) { if ($f -and "$($f.type)" -eq "password" -and $f.value) { $el.FindName("f_$($f.id)").Password = "$($f.value)" } }
   if ("$($s.phase)" -eq "done" -and [int]$s.autoClose -gt 0) { $el.FindName("footLeft").Text = "$([int]$s.autoClose)초 뒤 저절로 닫힙니다." }
   $el.Measure([Windows.Size]::new(600, [double]::PositiveInfinity))
@@ -344,8 +344,8 @@ function Show-StateCore($s) {
 function Update-Live {
   if (-not $win.Content) { return }
   $now = $win.Content.FindName("nowRight")
-  if ($now -and "$($script:cur.phase)" -eq "running") { $now.Text = "하는 중… " + (Format-Elapsed ((Get-Date) - $script:stepAt)) }
-  elseif ($now -and "$($script:cur.phase)" -eq "ask") { $now.Text = "답을 기다리는 중" }
+  if ($now -and "$($script:cur.phase)" -eq "running") { $now.Text = "진행 중 " + (Format-Elapsed ((Get-Date) - $script:stepAt)) }
+  elseif ($now -and "$($script:cur.phase)" -eq "ask") { $now.Text = "선택을 기다리는 중" }
   if ("$($script:cur.phase)" -eq "done" -and [int]$script:cur.autoClose -gt 0 -and $script:doneAt) {
     $left = [int]$script:cur.autoClose - [int][Math]::Floor(((Get-Date) - $script:doneAt).TotalSeconds)
     if ($left -le 0) { $script:forceClose = $true; $win.Close(); return }
@@ -368,7 +368,7 @@ function Poll {
       $s = $script:cur
       foreach ($st in @($s.steps)) { if ("$($st.state)" -eq "now") { $st.state = "fail"; $st.right = "멈춤" } }
       $s.phase = "failed"; $s.sub = "중간에 멈췄습니다."
-      $s.message = "끝을 알리지 않고 멈췄습니다."
+      $s.message = "작업이 예기치 않게 멈췄습니다."
       $s.body = if ($s.stuckNote) { "$($s.stuckNote)" } else { "'기록 열기'로 어디까지 했는지 확인하세요." }
       Show-State $s
     }

@@ -44,11 +44,11 @@ $env:NEXT_TELEMETRY_DISABLED = "1"
 
 while ($true) {
   $node = Find-Node
-  if (-not $node) { Log "Node.js 를 찾지 못했습니다. 1분 뒤 다시 봅니다."; Start-Sleep -Seconds 60; continue }
+  if (-not $node) { Log "Node.js를 찾지 못했습니다. 1분 뒤 다시 봅니다."; Start-Sleep -Seconds 60; continue }
   if (-not (Test-Path (Join-Path $RuntimeDir "server.js"))) {
     # 업데이트가 바꿔 끼우는 중이 아니면 지난번 실행 폴더로 되살린다
     if (-not $TestRuntime) {
-      try { if (Repair-Runtime) { Log "실행 폴더가 없어 runtime.old/runtime.new 로 되살렸습니다."; continue } } catch { Log "실행 폴더를 되살리지 못했습니다: $($_.Exception.Message)" }
+      try { if (Repair-Runtime) { Log "실행 폴더가 없어 runtime.old/runtime.new로 되살렸습니다."; continue } } catch { Log "실행 폴더를 되살리지 못했습니다: $($_.Exception.Message)" }
     }
     Log "실행 폴더가 없습니다: $RuntimeDir (업데이트 중이면 곧 생깁니다)"; Start-Sleep -Seconds 15; continue
   }
@@ -58,7 +58,7 @@ while ($true) {
     if (Test-Path $DbFile) {
       if ($known -ne $DbFile) { try { Set-KnownDbFile $DbFile } catch { Log "자료 파일 위치를 적지 못했습니다: $($_.Exception.Message)" } }
     } elseif ($known) {
-      Log "자료 파일(DB)이 없습니다: $DbFile (지난번에 쓰던 곳: $known). 빈 시간표로 켜지 않습니다. 자료 폴더가 옮겨졌는지 확인하거나, 설치.cmd 를 실행해 백업에서 되살리세요. 1분 뒤 다시 봅니다."
+      Log "자료 파일(DB)이 없습니다: $DbFile (지난번에 쓰던 곳: $known). 빈 시간표로 켜지 않습니다. 자료 폴더가 옮겨졌는지 확인하거나, 설치.cmd를 실행해 백업에서 되살리세요. 1분 뒤 다시 봅니다."
       Start-Sleep -Seconds 60
       continue
     }
@@ -75,7 +75,7 @@ while ($true) {
   Log "DB 마이그레이션 확인: $DbFile"
   $m = Start-Process -FilePath $node -ArgumentList "`"$(Join-Path $RuntimeDir 'scripts\migrate.cjs')`"" -WorkingDirectory $RuntimeDir -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
   if ($m.ExitCode -ne 0) {
-    Log "DB 마이그레이션 실패(코드 $($m.ExitCode)). server-error.log 를 보세요. 1분 뒤 다시 합니다."
+    Log "DB 마이그레이션 실패(코드 $($m.ExitCode)). server-error.log를 보세요. 1분 뒤 다시 합니다."
     Start-Sleep -Seconds 60
     continue
   }

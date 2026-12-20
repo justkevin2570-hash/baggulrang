@@ -20,7 +20,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 # 관리자 창을 남기지 않는다: 끝의 'Enter를 누르면 창이 닫힙니다'에서 실제로 닫힌다
 $global:AutoCloseWindow = $true
-trap { Close-Failed "제거 중 문제가 생겼습니다: $($_.Exception.Message)`n다시 '제거.cmd' 를 실행하면 남은 것만 이어서 지웁니다." }
+trap { Close-Failed "제거 중 문제가 생겼습니다: $($_.Exception.Message)`n다시 '제거.cmd'를 실행하면 남은 것만 이어서 지웁니다." }
 $wantWindow = -not $NoWindow -and -not $env:CI -and [Environment]::UserInteractive
 $global:RestartMinimized = $wantWindow
 $global:UiFailSub = "제거를 멈췄습니다."
@@ -31,7 +31,7 @@ if ($wantWindow) {
   $ui = Start-ProgressWindow "uninstall" "바꿀랑 제거" "지울 것을 찾는 중입니다." @(@("서버 멈추기", ""), @("작업 · 방화벽 · 바로가기 지우기", ""), @("자료 폴더", ""), @("설치 폴더 지우기", ""))
   if ($global:UiStatus) {
     $global:UiStatus.closeNote = "제거는 이 창을 닫아도 계속됩니다."
-    $global:UiStatus.stuckNote = "'기록 열기'로 어디까지 했는지 확인하세요. 제거.cmd 를 다시 실행하면 남은 것만 이어서 지웁니다."
+    $global:UiStatus.stuckNote = "'기록 열기'로 어디까지 했는지 확인하세요. 제거.cmd를 다시 실행하면 남은 것만 이어서 지웁니다."
   }
 }
 
@@ -67,13 +67,13 @@ if ($tasksFound) { Say "  · 작업 스케줄러  $($tasksFound -join ', ')" }
 if ($rulesFound) { Say "  · 방화벽 규칙  $($rulesFound -join ', ')" }
 if ($shortcutsFound) { Say "  · 바탕화면 바로가기 $($shortcutsFound.Count)개" }
 if (-not ($folders -or $tasksFound -or $rulesFound -or $shortcutsFound -or $dataFound)) {
-  Say "이 PC 에서 설치된 바꿀랑을 찾지 못했습니다. 지울 것이 없습니다." Yellow
-  if (Complete-ProgressWindow "done" "지울 것이 없습니다." "이 PC 에서 설치된 바꿀랑을 찾지 못했습니다." "지울 것이 없습니다.") { exit 0 }
+  Say "이 PC에서 설치된 바꿀랑을 찾지 못했습니다. 지울 것이 없습니다." Yellow
+  if (Complete-ProgressWindow "done" "지울 것이 없습니다." "이 PC에서 설치된 바꿀랑을 찾지 못했습니다." "지울 것이 없습니다.") { exit 0 }
   Close-Failed ""
 }
 if ($dataFound) { Say "자료 폴더  $($dataDirs -join ', ')  (시간표 · 선생님 · 복무 자료와 백업): 다음에 남길지 묻습니다." }
-Say "남기는 것: Node.js · Git, 절전 설정, 선생님 PC 의 'PC 알림 프로그램'" Gray
-if (-not ($folders | Where-Object { $_ -ieq $Root.TrimEnd('\') })) { Say "이 폴더($Root)는 설치에 쓰이지 않아 남깁니다(다시 설치할 때 여기의 설치.cmd 를 쓰면 됩니다)." Gray }
+Say "남기는 것: Node.js · Git, 절전 설정, 선생님 PC의 'PC 알림 프로그램'" Gray
+if (-not ($folders | Where-Object { $_ -ieq $Root.TrimEnd('\') })) { Say "이 폴더($Root)는 설치에 쓰이지 않아 남깁니다(다시 설치할 때 여기의 설치.cmd를 쓰면 됩니다)." Gray }
 Say ""
 # 진행 창: 지울 것을 보여 주고 묻는다
 $info = @()
@@ -81,9 +81,9 @@ foreach ($f in $folders) { $info += , @("설치 폴더", $f) }
 if ($tasksFound) { $info += , @("작업 스케줄러", ($tasksFound -join ", ")) }
 if ($rulesFound) { $info += , @("방화벽 규칙", ($rulesFound -join ", ")) }
 if ($shortcutsFound) { $info += , @("바탕화면 바로가기", "$($shortcutsFound.Count)개") }
-$keepNote = "남기는 것: Node.js · Git, 절전 설정, 선생님 PC 의 'PC 알림 프로그램'"
+$keepNote = "남기는 것: Node.js · Git, 절전 설정, 선생님 PC의 'PC 알림 프로그램'"
 if ($dataFound) { $keepNote = "자료 폴더($($dataDirs -join ', '))는 다음에 남길지 묻습니다.`n" + $keepNote }
-$r = Ask-Ui @{ title = "바꿀랑을 이 PC 에서 지울까요?"; body = $keepNote; info = $info
+$r = Ask-Ui @{ title = "바꿀랑을 이 PC에서 지울까요?"; body = $keepNote; info = $info
   buttons = @(@{ id = "no"; label = "그만두기" }, @{ id = "yes"; label = "제거하기"; primary = $true }) }
 $answer = if ($r) { @{ yes = "예" }[$r.button] } else { Read-Host "제거하려면 예 를 입력하세요" }
 if ($answer -ne "예") { Say "멈췄습니다. 아무것도 지우지 않았습니다."; Close-Done 3 "제거하지 않았습니다." "아무것도 지우지 않았습니다." "멈췄습니다." }
@@ -161,7 +161,7 @@ $left = @()
 if ($deleteData) {
   Say "▶ 자료 폴더 지우기" Cyan
   Set-UiStep 3 "자료 폴더를 지우는 중입니다."
-  foreach ($full in $dataDirs) { if ($full.Length -le 3) { Close-Failed "자료 폴더 자리($full)가 이상해서 지우지 않았습니다. 손으로 확인하세요." } }
+  foreach ($full in $dataDirs) { if ($full.Length -le 3) { Close-Failed "자료 폴더 위치($full)가 예상과 달라 지우지 않았습니다. 직접 확인해 주세요." } }
   # 지우기 전에 마지막 자료(DB) 를 바탕화면에 남긴다. 못 남기면 자료는 지우지 않는다
   $dbFiles = @(foreach ($full in $dataDirs) { Get-ChildItem -LiteralPath $full -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(baggulrang|timetable)\.db' } })
   if ($dbFiles) {
@@ -194,7 +194,7 @@ foreach ($f in $later) { Say "  창을 닫으면 지웁니다: $f" }
 
 Say ""
 if ($left) {
-  Say "다 지우지 못한 폴더가 있습니다(쓰는 중인 파일이 있어서). PC 를 다시 켠 뒤 손으로 지우세요:" Yellow
+  Say "사용 중인 파일이 있어 지우지 못한 폴더가 있습니다. PC를 다시 켠 뒤 직접 지워 주세요:" Yellow
   foreach ($f in $left) { Say "  $f" Yellow }
 } else {
   Say "바꿀랑을 지웠습니다." Green
@@ -203,12 +203,12 @@ if (-not $deleteData -and $dataFound) { Say "다시 설치하면 남겨 둔 자�
 $shown = $false
 if ($global:UiStatus) {
   $body = @()
-  if ($left) { $body += "다 지우지 못한 폴더가 있습니다(쓰는 중인 파일이 있어서). PC 를 다시 켠 뒤 손으로 지우세요:"; $body += @($left | ForEach-Object { "  $_" }) }
+  if ($left) { $body += "사용 중인 파일이 있어 지우지 못한 폴더가 있습니다. PC를 다시 켠 뒤 직접 지워 주세요:"; $body += @($left | ForEach-Object { "  $_" }) }
   foreach ($f in $later) { $body += "창을 닫으면 지웁니다: $f" }
   if ($deleteData -and $keep) { $body += "마지막 자료를 바탕화면에 남겼습니다: $keep" }
   if (-not $deleteData -and $dataFound) { $body += "다시 설치하면 남겨 둔 자료($($dataDirs -join ', '))를 그대로 씁니다." }
   $proc = $global:UiProcess
-  if (Complete-ProgressWindow "done" $(if ($left) { "거의 다 지웠습니다." } else { "모두 끝났습니다." }) $(if ($left) { "다 지우지 못한 폴더가 있습니다." } else { "바꿀랑을 지웠습니다." }) ($body -join "`n")) {
+  if (Complete-ProgressWindow "done" $(if ($left) { "거의 다 지웠습니다." } else { "모두 끝났습니다." }) $(if ($left) { "지우지 못한 폴더가 있습니다." } else { "바꿀랑을 지웠습니다." }) ($body -join "`n")) {
     # 창을 닫을 때까지 기다린다(이 프로그램이 든 폴더는 창이 닫힌 뒤에 지움)
     $shown = $true
     while (-not $proc.HasExited) { Start-Sleep -Milliseconds 500 }

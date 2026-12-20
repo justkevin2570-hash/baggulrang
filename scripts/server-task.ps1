@@ -12,4 +12,4 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
   -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -Priority 5
 $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -TaskName $ServerTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-  -Description "바꿀랑(시간표·수업교체) 앱 서버(http://localhost:$Port). PC 를 켜면 저절로 켜지고, 멈추면 다시 켠다. 기록: $LogDir" -Force | Out-Null
+  -Description "바꿀랑(시간표·수업교체) 앱 서버(http://localhost:$Port). PC를 켜면 저절로 켜지고, 멈추면 다시 켠다. 기록: $LogDir" -Force | Out-Null

@@ -21,8 +21,8 @@ function Stop-Backup([int]$code) {
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common.ps1")
 
-if (-not (Test-Path $DbFile)) { Say "DB 파일이 없습니다: $DbFile (아직 설치하지 않았으면 설치.cmd 를 먼저 실행하세요)" Red; Stop-Backup 1 }
-if (-not (Test-Path (Join-Path $RuntimeDir "scripts\backup.cjs"))) { Say "실행 폴더가 없습니다: $RuntimeDir (설치.cmd 를 다시 실행하세요)" Red; Stop-Backup 1 }
+if (-not (Test-Path $DbFile)) { Say "DB 파일이 없습니다: $DbFile (아직 설치하지 않았으면 설치.cmd를 먼저 실행하세요)" Red; Stop-Backup 1 }
+if (-not (Test-Path (Join-Path $RuntimeDir "scripts\backup.cjs"))) { Say "실행 폴더가 없습니다: $RuntimeDir (설치.cmd를 다시 실행하세요)" Red; Stop-Backup 1 }
 # 업데이트가 실행 폴더를 바꿔 끼우는 중이면 자동 백업은 이번 회차를 건너뛴다(업데이트가 직접 백업한다).
 # 백업이 실행 폴더의 파일을 잡고 있으면 업데이트가 폴더 이름을 바꾸지 못한다
 if ($Auto -and (Test-UpdateRunning)) { Say "업데이트 중이라 이번 자동 백업은 건너뜁니다." Gray; Stop-Backup 0 }

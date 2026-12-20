@@ -13,8 +13,8 @@ while ($true) {
   if ((Test-Path $runLog) -and (Get-Item $runLog).Length -gt 1MB) { Move-Item $runLog "$runLog.1" -Force }
   # .env 는 매번 다시 읽는다(토큰을 바꾼 뒤 작업만 다시 켜면 되게)
   $cfg = Read-DotEnv (Join-Path $Root ".env")
-  if (-not $cfg["DOMAIN"] -or -not $cfg["CF_API_TOKEN"]) { Log ".env 에 DOMAIN 또는 CF_API_TOKEN 이 없습니다. scripts\https.ps1 을 다시 실행하세요. 5분 뒤 다시 봅니다."; Start-Sleep -Seconds 300; continue }
-  if (-not (Test-Path $CaddyExe)) { Log "caddy.exe 가 없습니다: $CaddyExe (scripts\https.ps1 을 다시 실행하세요). 5분 뒤 다시 봅니다."; Start-Sleep -Seconds 300; continue }
+  if (-not $cfg["DOMAIN"] -or -not $cfg["CF_API_TOKEN"]) { Log ".env에 DOMAIN 또는 CF_API_TOKEN이 없습니다. scripts\https.ps1을 다시 실행하세요. 5분 뒤 다시 봅니다."; Start-Sleep -Seconds 300; continue }
+  if (-not (Test-Path $CaddyExe)) { Log "caddy.exe가 없습니다: $CaddyExe (scripts\https.ps1을 다시 실행하세요). 5분 뒤 다시 봅니다."; Start-Sleep -Seconds 300; continue }
   if (-not (Test-Path $CaddyConfig)) { Write-CaddyConfig $cfg }
   Set-CaddyEnv $cfg
 
@@ -25,6 +25,6 @@ while ($true) {
   # Caddy 는 기록을 stderr 로 낸다 → caddy.log. stdout(거의 없음) → caddy-out.log
   $c = Start-Process -FilePath $CaddyExe -ArgumentList "run --config `"$CaddyConfig`" --adapter caddyfile" -WorkingDirectory $CaddyDir `
     -NoNewWindow -Wait -PassThru -RedirectStandardOutput $err -RedirectStandardError $out
-  Log "Caddy 가 멈췄습니다(코드 $($c.ExitCode)). caddy.log 를 보세요. 10초 뒤 다시 켭니다."
+  Log "Caddy가 멈췄습니다(코드 $($c.ExitCode)). caddy.log를 보세요. 10초 뒤 다시 켭니다."
   Start-Sleep -Seconds 10
 }

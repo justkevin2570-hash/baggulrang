@@ -21,4 +21,4 @@ Set-UiStep 2 "서버를 켜는 중입니다(보통 1분 안팎)."
 Say "서버를 켜는 중…"
 Start-AppServer
 if (Wait-AppReady 120) { Say "다시 켰습니다: $Url" Green; Close-Done 5 "다시 켰습니다." "" "모두 끝났습니다." "$Url/" }
-else { Show-ServerLog; Close-Failed "앱이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요." }
+else { Show-ServerLog; Close-Failed "바꿀랑이 열리지 않습니다. 위의 기록을 관리하는 분께 보여 주세요." }
