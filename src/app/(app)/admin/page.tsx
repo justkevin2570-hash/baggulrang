@@ -145,7 +145,7 @@ export default async function AdminToday({ searchParams }: { searchParams: Promi
               <div className="flex flex-wrap justify-end gap-2">
                 {r.warnings.length > 0 ? (
                   <Link href="/requests" className="btn min-h-10">
-                    주의 보고 정하기
+                    주의 확인 후 처리
                   </Link>
                 ) : (
                   <ActionForm action={decide} blocked={phone ? PC_ONLY_SHORT : undefined} className="flex gap-2">

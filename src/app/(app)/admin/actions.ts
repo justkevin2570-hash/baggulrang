@@ -22,6 +22,7 @@ import { LOGIN_ID_MAX, passwordRuleError } from "@/lib/passwordRules";
 import { phoneRefusal } from "@/lib/server/device";
 import { flashUrl } from "@/lib/server/flash";
 import { guardDb } from "@/lib/server/dbGuard";
+import { josa } from "@/lib/josa";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -158,7 +159,7 @@ async function writeTeacher(t: TeacherInput, meId: number): Promise<string> {
   if (existing && existing.id === meId && !values.active) stop("지금 로그인한 본인 계정은 재직을 해제할 수 없습니다. 다른 관리자 계정으로 해 주세요.");
   if (loginId) {
     const [dup] = await db.select().from(schema.users).where(and(sameLoginId(loginId), existing ? ne(schema.users.id, existing.id) : undefined));
-    if (dup) stop(`${values.name}: 아이디 ${loginId}는 이미 사용 중입니다(대소문자는 가리지 않습니다).`);
+    if (dup) stop(`${values.name}: 아이디 ${josa(loginId, "은/는")} 이미 사용 중입니다(대소문자는 가리지 않습니다).`);
     if (!existing && !password) stop(`${values.name}: 새 계정은 비밀번호가 필요합니다.`);
   }
   // 공개 이름: 바뀐 것만, 저장하기 전에 검사(실명·남이 쓰는 이름·5자)
@@ -208,7 +209,7 @@ async function leftAfterLeave(teacherId: number, name: string): Promise<string> 
     (r) => r.teacherId === teacherId || r.ops.some((op) => op.teacherId === teacherId),
   ).length;
   const parts = [lessons && `앞으로의 기본 수업 ${lessons}시간`, covers && `맡기로 한 대강·자습 ${covers}건`, open && `진행 중 교체 신청 ${open}건`].filter(Boolean);
-  return parts.length ? `${name} 선생님의 재직을 해제했지만 ${parts.join(", ")}이(가) 남아 있습니다. 수업은 '수업 넘기기'나 기본 시간표 편집으로, 대강·자습은 교체 화면에서 다른 선생님으로, 신청은 신청 메뉴에서 처리해 주세요.` : "";
+  return parts.length ? `${name} 선생님의 재직을 해제했지만 ${josa(parts.join(", "), "이/가")} 남아 있습니다. 수업은 '수업 넘기기'나 기본 시간표 편집으로, 대강·자습은 교체 화면에서 다른 선생님으로, 신청은 신청 메뉴에서 처리해 주세요.` : "";
 }
 
 async function saveTeacherImpl(f: FormData): Promise<FormResult> {
@@ -472,7 +473,7 @@ function tieMessage(who: string, from: string, ties: Awaited<ReturnType<typeof l
     return `${who}에 이미 한 교체가 걸려 있습니다(${list}). 이 교체를 취소하면 지난 시간표가 바뀌므로 취소하지 말고, '언제부터'를 ${formatDateShort(addDays(last, 1))} 이후로 잡아 주세요.`;
   }
   const moved = ties.movedIn.length
-    ? ` 그 가운데 ${ties.movedIn.map((d) => `${formatDateShort(d.date)} 수업을 ${formatDateShort(d.at)}로 옮겨 둔 교체`).join(", ")}는 그대로 두면 ${formatDateShort(from)} 뒤에도 원래대로 남습니다.`
+    ? ` 그 가운데 ${ties.movedIn.map((d) => `${formatDateShort(d.date)} 수업을 ${josa(formatDateShort(d.at), "으로/로")} 옮겨 둔 교체`).join(", ")}는 그대로 두면 ${formatDateShort(from)} 뒤에도 원래대로 남습니다.`
     : "";
   return `${who}에 ${formatDateShort(from)}부터의 교체 ${ties.future}건, 진행 중 신청 ${ties.open}건이 걸려 있습니다.${moved} 신청·기록 메뉴에서 먼저 취소한 뒤 ${what}.`;
 }
@@ -732,7 +733,7 @@ async function handOverLessonsRun(f: FormData): Promise<FormResult> {
   });
   revalidatePath("/", "layout");
   const what = [count && `수업 ${count}개`, withHomeroom && a.homeroomClassId && "담임 반"].filter(Boolean).join(", ");
-  return done(`${a.name} 선생님의 ${what}을(를) ${formatDateShort(from)}부터 ${b.name} 선생님에게 넘겼습니다. 그 전 시간표와 교체 기록은 그대로입니다. 휴직이면 ${a.name} 선생님의 '재직 해제'도 해 주세요. 해제하지 않으면 수업이 없는 선생님으로 보여 대강 후보에 계속 나옵니다.`);
+  return done(`${a.name} 선생님의 ${josa(what, "을/를")} ${formatDateShort(from)}부터 ${b.name} 선생님에게 넘겼습니다. 그 전 시간표와 교체 기록은 그대로입니다. 휴직이면 ${a.name} 선생님의 '재직 해제'도 해 주세요. 해제하지 않으면 수업이 없는 선생님으로 보여 대강 후보에 계속 나옵니다.`);
 }
 
 /* 계정 한꺼번에 만들기: 로그인 계정이 없는 재직 선생님 모두 */
@@ -782,7 +783,7 @@ async function saveAdminAccountRun(f: FormData): Promise<FormResult> {
   const pwRule = password ? passwordRuleError(password, loginId) : null;
   if (pwRule) fail("/admin/teachers", pwRule);
   const [dup] = await db.select().from(schema.users).where(and(sameLoginId(loginId), id ? ne(schema.users.id, id) : undefined));
-  if (dup) fail("/admin/teachers", `아이디 ${loginId}는 이미 사용 중입니다(대소문자는 가리지 않습니다).`);
+  if (dup) fail("/admin/teachers", `아이디 ${josa(loginId, "은/는")} 이미 사용 중입니다(대소문자는 가리지 않습니다).`);
   if (password) clearLoginFails(loginId);
   if (id) {
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, id));

@@ -36,8 +36,8 @@ const MOVED = new RegExp(String.raw`^(${DATE}) (\d+)교시로 이동(?:, (.+))?$
 
 function toneOf(title: string): { tone: NotifyTone; badge: string } {
   if (/무효/.test(title)) return { tone: "bad", badge: "무효" };
-  if (/받아들여지지/.test(title)) return { tone: "bad", badge: "안 됨" };
-  if (/없던 일/.test(title)) return { tone: "bad", badge: "없던 일" };
+  if (/받아들여지지|돌려보냈/.test(title)) return { tone: "bad", badge: "안 됨" };
+  if (/없던 일|무산/.test(title)) return { tone: "bad", badge: "무산" };
   if (/취소/.test(title)) return { tone: "bad", badge: "취소" };
   if (/들어왔습니다/.test(title)) return { tone: "ask", badge: "확인" };
   if (/^교체 신청/.test(title)) return { tone: "request", badge: "새 신청" };

@@ -141,7 +141,7 @@ export function recommend(ctx: RecommendContext, target: { lessonId: number; ori
     }
     if (t.classIds.some((c) => teachesClass.get(tid)?.has(c))) {
       score += 5;
-      merits.push("해당 학급 수업 담당");
+      merits.push("이 학급을 가르치는 선생님");
     }
     const cnt = ctx.substituteCounts.get(tid) ?? 0;
     score -= cnt * 4;
@@ -167,7 +167,7 @@ export function recommend(ctx: RecommendContext, target: { lessonId: number; ori
     score: 5,
     ops: [{ lessonId: t.lessonId, date: t.origDate, status: "self_study", teacherId: null }],
     merits: [],
-    warnings: ["수업 결손 발생"],
+    warnings: ["수업이 비게 됨"],
     moves: [],
   });
 
@@ -215,7 +215,7 @@ export function chainShapeErrors(picks: Occurrence[]): string[] {
   const errors: string[] = [];
   if (new Set(picks.map((o) => o.key)).size < picks.length) errors.push("같은 수업을 두 번 고를 수 없습니다.");
   if (picks.some(isFixedSet)) errors.push("세트수업은 시간을 옮길 수 없습니다(대강·자습만 가능).");
-  if (picks.some((o) => o.overrideId)) errors.push("이미 변경된 수업이 들어 있습니다. 변경 이력에서 기존 변경을 먼저 취소하세요.");
+  if (picks.some((o) => o.overrideId)) errors.push("이미 변경된 수업이 들어 있습니다. 신청·기록 메뉴에서 기존 변경을 먼저 취소하세요.");
   const cls = (o: Occurrence) => [...o.classIds].sort((a, b) => a - b).join(",");
   if (picks.some((o) => cls(o) !== cls(picks[0]))) errors.push("같은 학급 수업끼리만 바꿀 수 있습니다.");
   for (let i = 0; i < picks.length; i++) {

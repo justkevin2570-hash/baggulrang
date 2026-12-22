@@ -9,6 +9,7 @@ import { db, schema } from "@/db";
 import { LOGIN_ID_MAX, LOGIN_PASSWORD_MAX, passwordRuleError } from "@/lib/passwordRules";
 import { adminUserIds, notifyUsers } from "./notify";
 import { serverSecret } from "./serverSecret";
+import { josa } from "@/lib/josa";
 
 export const SESSION_COOKIE = "tt_session";
 const SESSION_DAYS = 30;
@@ -172,7 +173,7 @@ export async function login(loginId: string, password: string, shared = false): 
     if (accountLock && user) {
       await notifyUsers(await adminUserIds(), {
         title: "로그인 잠김",
-        body: `아이디 '${user.loginId}'로 여러 곳에서 비밀번호를 여러 번 틀려 ${accountLock} 잠갔습니다. 본인이 아니면 비밀번호를 바꾸게 하고, 본인이면 교사 관리에서 잠금을 풀 수 있습니다(늘 쓰던 PC 에서는 잠기지 않습니다).`,
+        body: `아이디 ${josa(`'${user.loginId}'`, "으로/로")} 여러 곳에서 비밀번호를 여러 번 틀려 ${accountLock} 잠갔습니다. 본인이 아니면 비밀번호를 바꾸게 하고, 본인이면 교사 관리에서 잠금을 풀 수 있습니다(늘 쓰던 PC 에서는 잠기지 않습니다).`,
         url: "/admin/teachers",
       });
     }
@@ -314,7 +315,7 @@ export async function changeOwnPassword(userId: number, current: string, next: s
   // '지금 비밀번호'를 맞혀 보지 못하게: 10분 안에 5번 틀리면 이 로그인을 끊고 10분 막는다(공용 PC 에 남은 로그인, AE9)
   const now = Date.now();
   const pf = pwFails.get(userId);
-  if (pf && pf.until > now) return "지금 비밀번호를 여러 번 틀려 잠시 막았습니다. 10분 뒤에 다시 해 주세요.";
+  if (pf && pf.until > now) return "지금 비밀번호를 여러 번 틀려 잠시 막았습니다. 10분 뒤에 다시 시도해 주세요.";
   if (current.length > LOGIN_PASSWORD_MAX || !(await bcrypt.compare(current, user.passwordHash))) {
     const cur = pf && now - pf.first < LOCK_MS ? pf : { n: 0, first: now, until: 0 };
     cur.n++;

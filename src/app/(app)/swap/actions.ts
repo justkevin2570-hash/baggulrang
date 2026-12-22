@@ -51,7 +51,7 @@ async function submitBoardNow(_prev: SubmitState, f: FormData): Promise<SubmitSt
   try {
     parsed = Input.parse(JSON.parse(String(f.get("draft") ?? "")));
   } catch {
-    return { error: "교체 내용이 올바르지 않습니다. 새로고침 후 다시 해 주세요." };
+    return { error: "교체 내용이 올바르지 않습니다. 새로고침 후 다시 시도해 주세요." };
   }
   const reason = String(f.get("reason") ?? "").trim().slice(0, 200) || null;
   const back = safeBack(f.get("back"), "/swap");
@@ -108,7 +108,7 @@ async function deleteSlotActionImpl(raw: unknown): Promise<{ ok: true; message: 
   // 일부만 지워지는 일이 없도록 한 번에 하나씩 처리하고, 지우기 전에 행사를 모두 확인한다(하나라도 안 되면 아무것도 지우지 않음)
   return withChangeLock(async () => {
     const blocked = (await Promise.all(eventIds.map((id) => checkEventSlot(id, d, period)))).filter((x): x is string => !!x);
-    if (blocked.length) return { ok: false as const, errors: [...new Set(blocked), "아무것도 지우지 않았습니다. 새로고침 후 다시 해 주세요."] };
+    if (blocked.length) return { ok: false as const, errors: [...new Set(blocked), "아무것도 지우지 않았습니다. 새로고침 후 다시 시도해 주세요."] };
     const done: string[] = [];
     // 미리 확인했으므로 여기서 실패하는 것은 드문 경우(그 사이 다른 사람이 바꿈·서버 오류)뿐: 어디까지 지워졌는지 분명히 알린다
     const partial = (errors: string[]) => ({ ok: false as const, errors: [...errors, done.length ? `일부만 지워졌습니다(${done.join(", ")}). 새로고침해 남은 것을 확인하세요.` : "아무것도 지우지 않았습니다."] });
@@ -158,7 +158,7 @@ async function setBlockActionImpl(raw: unknown): Promise<{ ok: true; message: st
   if (!t) return { ok: false, error: "선생님을 찾을 수 없습니다." };
   if (day) {
     const where = and(eq(schema.teacherDayBlocks.teacherId, teacherId), eq(schema.teacherDayBlocks.date, day), eq(schema.teacherDayBlocks.period, period));
-    const slot = `${formatDateShort(day)} ${period}교시(이 날만)`;
+    const slot = `${formatDateShort(day)} ${period}교시`;
     if (on) {
       await db
         .insert(schema.teacherDayBlocks)
@@ -166,7 +166,7 @@ async function setBlockActionImpl(raw: unknown): Promise<{ ok: true; message: st
         .onConflictDoUpdate({ target: [schema.teacherDayBlocks.teacherId, schema.teacherDayBlocks.date, schema.teacherDayBlocks.period], set: { label: label || null } });
     } else await db.delete(schema.teacherDayBlocks).where(where);
     revalidatePath("/", "layout");
-    return { ok: true, message: on ? `${t.name} 선생님 ${slot}를 교체 불가 시간${label ? `(${label})` : ""}으로 정했습니다. 바꿀 수는 있지만 경고가 나옵니다.` : `${t.name} 선생님 ${slot} 교체 불가를 풀었습니다.` };
+    return { ok: true, message: on ? `${t.name} 선생님 ${slot}를 이 날만 교체 불가 시간${label ? `(${label})` : ""}으로 정했습니다. 바꿀 수는 있지만 경고가 나옵니다.` : `${t.name} 선생님 ${slot} 교체 불가를 풀었습니다.` };
   }
   const where = and(eq(schema.teacherBlocks.teacherId, teacherId), eq(schema.teacherBlocks.weekday, weekday), eq(schema.teacherBlocks.period, period));
   const slot = `매주 ${"월화수목금"[weekday - 1]}요일 ${period}교시`;

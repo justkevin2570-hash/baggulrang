@@ -8,7 +8,7 @@ import { LOGIN_ID_MAX } from "@/lib/passwordRules";
 export type LoginState = { error?: string; loginId?: string; shared?: boolean };
 
 const MESSAGE: Record<string, string> = {
-  locked: "여러 번 틀려서 잠겼습니다. 잠시 뒤(여러 번 잠기면 길게는 하루) 다시 해 주시거나, 관리자에게 잠금 풀기를 부탁하세요.",
+  locked: "여러 번 틀려서 잠겼습니다. 잠시 뒤 다시 시도하세요(여러 번 잠기면 최대 하루). 급하면 관리자에게 잠금 풀기를 부탁하세요.",
   inactive: "재직 해제된 계정입니다. 관리자에게 문의하세요.",
   bad: "아이디 또는 비밀번호가 올바르지 않습니다.",
 };

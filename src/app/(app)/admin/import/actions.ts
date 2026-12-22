@@ -17,6 +17,7 @@ import { isListWorkbook, parseListWorkbook } from "@/lib/import/listSheet";
 import { formatBlocks } from "@/lib/timetable/blocks";
 import { getMaster } from "@/lib/server/data";
 import { guardDb } from "@/lib/server/dbGuard";
+import { josa } from "@/lib/josa";
 
 export type PreviewState = {
   error?: string;
@@ -216,7 +217,7 @@ async function moveTermTo(from: string | null): Promise<string> {
   const [s] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
   if (!s?.termEnd || from <= s.termEnd) return "";
   await db.update(schema.settings).set({ termStart: from, termEnd: null }).where(eq(schema.settings.id, 1));
-  return `학기 시작을 ${formatDateShort(from)}로 바꿨습니다. 관리 › 학교 설정에서 학기 끝을 적어 주세요. `;
+  return `학기 시작을 ${josa(formatDateShort(from), "으로/로")} 바꿨습니다. 관리 › 학교 설정에서 학기 끝을 적어 주세요. `;
 }
 
 function importFailed(error: string): never {

@@ -24,7 +24,7 @@ function unzip(buf: Uint8Array): Map<string, Uint8Array> {
   }
   if (eocd < 0) {
     // 옛 엑셀(.xls)은 zip 이 아니다.
-    if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new XlsxError("옛 엑셀(.xls) 파일입니다. 엑셀에서 .xlsx 로 다시 저장해 올려 주세요.");
+    if (buf[0] === 0xd0 && buf[1] === 0xcf) throw new XlsxError("옛 엑셀(.xls) 파일입니다. 엑셀에서 .xlsx로 다시 저장해 올려 주세요.");
     throw new XlsxError("엑셀(.xlsx) 파일이 아닙니다.");
   }
   const count = view.getUint16(eocd + 10, true);

@@ -277,7 +277,7 @@ export async function rejectRequest(id: number, admin: SessionUser, comment: str
     .returning();
   if (!r) return { ok: false, errors: ["이미 처리되었거나 없는 신청입니다."] };
   await notifyUsers([r.requestedBy], {
-    title: "교체 신청이 받아들여지지 않았습니다",
+    title: "관리자가 교체 신청을 돌려보냈습니다",
     body: `${r.summary}${comment ? ` (사유: ${comment})` : ""}`,
     url: "/requests",
   });

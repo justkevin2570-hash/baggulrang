@@ -2,6 +2,7 @@ import { formatDateShort, lessonWeekday } from "./dates";
 import { applyOps } from "./effective";
 import { eventCoversClass, eventOnSlot, type SchoolEvent } from "./events";
 import type { BaseLesson, Occurrence, Op } from "./types";
+import { josa } from "../josa";
 
 /*
  * 교체 불가 시간. 막지는 않고, 그 시간에 걸리는 교체를 하면 경고한다(신청이면 관리자도 본다).
@@ -81,7 +82,7 @@ export function parseBlockText(text: string, periodsPerDay?: number[]): { slots:
     const weekday = DAYS.indexOf(m[1]) + 1;
     for (const part of m[2].split(/[,·.\s]+/).filter(Boolean)) {
       const range = part.split(/[~\-–]/).filter(Boolean).map(Number);
-      if (!range.length || range.length > 2 || range.some((n) => !Number.isInteger(n))) return { slots: [], error: `'${m[0].trim()}'을(를) 읽지 못했습니다. 예: 화5-7, 목5·6` };
+      if (!range.length || range.length > 2 || range.some((n) => !Number.isInteger(n))) return { slots: [], error: `${josa(`'${m[0].trim()}'`, "을/를")} 읽지 못했습니다. 예: 화5-7, 목5·6` };
       const [a, b] = range.length === 2 ? range : [range[0], range[0]];
       if (a < 1 || b < a || b > 12) return { slots: [], error: `'${m[0].trim()}'의 교시가 올바르지 않습니다.` };
       const max = periodsPerDay?.[weekday - 1];
@@ -91,7 +92,7 @@ export function parseBlockText(text: string, periodsPerDay?: number[]): { slots:
   }
   // 요일·숫자가 아닌 글자가 남으면 잘못 적은 것
   const rest = src.replace(re, "").replace(/[\s,·]+/g, "");
-  if (rest || !used) return { slots: [], error: `'${src}'을(를) 읽지 못했습니다. 예: 화5-7, 목5·6` };
+  if (rest || !used) return { slots: [], error: `${josa(`'${src}'`, "을/를")} 읽지 못했습니다. 예: 화5-7, 목5·6` };
   return { slots: slots.sort((x, y) => x.weekday - y.weekday || x.period - y.period) };
 }
 

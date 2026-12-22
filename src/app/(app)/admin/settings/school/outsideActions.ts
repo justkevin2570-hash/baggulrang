@@ -45,7 +45,7 @@ async function disableOutsideImpl(f: FormData): Promise<FormResult> {
   return run(async () => {
     const del = f.get("delete") === "1";
     const err = await disableOutsideView(del);
-    if (err) return done(`학교 밖 보기를 껐습니다. 다만 GitHub 저장소는 지우지 못했습니다(GitHub 에서 직접 지워 주세요): ${err}`);
+    if (err) return done(`학교 밖 보기를 껐습니다. 다만 GitHub 저장소는 지우지 못했습니다(GitHub에서 직접 지워 주세요): ${err}`);
     return done(del ? "학교 밖 보기를 끄고 GitHub 저장소도 지웠습니다." : "학교 밖 보기를 껐습니다. GitHub 저장소와 주소는 마지막 시간표로 남아 있습니다.");
   });
 }

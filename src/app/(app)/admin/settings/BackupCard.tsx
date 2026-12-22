@@ -57,7 +57,7 @@ export default function BackupCard() {
             ))}
           </ul>
         ) : (
-          <p className="mt-2 box-warn">USB가 보이지 않습니다. 교무실 서버 PC에 USB를 꽂은 뒤 이 화면을 새로 고쳐 주세요.</p>
+          <p className="mt-2 box-warn">USB가 보이지 않습니다. 교무실 서버 PC에 USB를 꽂은 뒤 이 화면을 새로고침해 주세요.</p>
         )}
       </div>
     </section>

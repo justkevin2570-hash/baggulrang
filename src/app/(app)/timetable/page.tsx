@@ -48,7 +48,7 @@ function swapWhy(o: Occurrence, user: SessionUser, now: { date: string; period: 
   if (o.date < now.date || (o.date === now.date && o.period < now.period)) return "지난 수업은 바꿀 수 없습니다";
   if (pending.has(o.key)) return "신청 중인 수업입니다(신청 내역에서 확인)";
   if (o.eventOff) return "행사로 수업이 없는 시간입니다";
-  if (o.status !== "normal") return "자습·결강으로 바뀐 수업입니다. 다시 바꾸려면 관리자에게 말해 주세요";
+  if (o.status !== "normal") return "자습·결강으로 바뀐 수업입니다. 다시 바꾸려면 관리자에게 문의하세요";
   return undefined;
 }
 

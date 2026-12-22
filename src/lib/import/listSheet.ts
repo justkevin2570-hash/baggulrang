@@ -5,6 +5,7 @@ import { formatBlocks, parseBlockText } from "../timetable/blocks";
 import { colName, type Cell, type CellStyle, type WriteSheet } from "./xlsxWrite";
 import { AI_CHECKS, AI_CURRICULUM_RULES, AI_MISTAKES, AI_PROMPT, AI_RULES, AI_SOURCE_RULES, AI_STEPS } from "./aiGuide";
 import { CURRICULUM_2022 } from "./curriculum2022";
+import { josa } from "../josa";
 
 /*
  * 앱 양식(시간표 가져오기용): 시트 네 장 + 숨긴 목록 시트.
@@ -498,7 +499,7 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
       if (hoursRaw && Number.isFinite(Number(hoursRaw))) teacherHours.set(name, Number(hoursRaw));
       const hr = get(r, "담임반") || get(r, "담임");
       const homeroom = hr ? classKey(hr) : null;
-      if (hr && !homeroom) errors.push(`${line}: 담임 반 '${hr}'은(는) 1-1처럼 적어 주세요.`);
+      if (hr && !homeroom) errors.push(`${line}: 담임 반 ${josa(`'${hr}'`, "은/는")} 1-1처럼 적어 주세요.`);
       const order = Number(get(r, "순서"));
       // 교체 불가 시간 + 사유(옆 칸). 예전 양식처럼 시간 칸 끝 괄호에 적은 사유도 받는다: "화5-7 (겸임)"
       // 시간 칸이 없는 옛 양식이면 지금 그대로
@@ -549,9 +550,9 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
     const bad: string[] = [];
     const dayRaw = get(r, "요일").replace(/요일$/, "");
     const weekday = DAYS.indexOf(dayRaw) + 1;
-    if (!weekday) bad.push(`요일 '${get(r, "요일")}'은(는) 월~금 가운데 하나로 적어 주세요`);
+    if (!weekday) bad.push(`요일 ${josa(`'${get(r, "요일")}'`, "은/는")} 월~금 가운데 하나로 적어 주세요`);
     const period = Number(get(r, "교시").replace(/교시$/, "").trim());
-    if (!Number.isInteger(period) || period < 1 || period > 12) bad.push(`교시 '${get(r, "교시")}'은(는) 1~12 숫자로 적어 주세요`);
+    if (!Number.isInteger(period) || period < 1 || period > 12) bad.push(`교시 ${josa(`'${get(r, "교시")}'`, "은/는")} 1~12 숫자로 적어 주세요`);
     else if (weekday && period > periodsPerDay[weekday - 1]) bad.push(`${DAYS[weekday - 1]}요일은 ${periodsPerDay[weekday - 1]}교시까지입니다(설정 시트의 교시 수를 늘리거나 교시를 고치세요)`);
     const classRaw = get(r, "반");
     const parts = classRaw.split(/[,，、/]+/).map((x) => x.trim()).filter(Boolean);
@@ -563,15 +564,15 @@ export function parseListWorkbook(sheets: Sheet[]): TeacherSheetParse {
     const creativeBlank = !teacher && CREATIVE.test(subjectText.replace(/\s+/g, ""));
     const byHomeroom = teacher.replace(/\s+/g, "") === HOMEROOM_WORD || creativeBlank;
     if (!parts.length && !byHomeroom) bad.push("반을 적어 주세요(모든 반의 담임 수업이면 선생님 칸에 '담임')");
-    else if (classes.includes(null)) bad.push(`반 '${classRaw}'은(는) 1-1처럼, 여러 반은 쉼표로 이어 적어 주세요`);
+    else if (classes.includes(null)) bad.push(`반 ${josa(`'${classRaw}'`, "은/는")} 1-1처럼, 여러 반은 쉼표로 이어 적어 주세요`);
     if (!teacher && !creativeBlank) bad.push("선생님을 적어 주세요");
     else if (!byHomeroom && ts && th && !teacherRow.has(teacher)) bad.push(`선생님 시트에 없는 이름 '${teacher}'`);
     const groupName = (lh.col.has("세트") ? get(r, "세트") : "").slice(0, 50) || null;
     // 표시 반: 세트 수업에서 이 선생님이 들어가는 반. 칸이 없거나 비면 null(앱에 있던 값을 그대로 둔다)
     const displayRaw = has("표시 반") ? get(r, "표시 반") : "";
     const displayClass = displayRaw ? classKey(displayRaw) : null;
-    if (displayRaw && !displayClass) bad.push(`표시 반 '${displayRaw}'은(는) 1-1처럼 반 하나만 적어 주세요`);
-    else if (displayClass && !classes.includes(displayClass)) bad.push(`표시 반 '${displayRaw}'은(는) 반 칸에 적은 반 가운데 하나여야 합니다`);
+    if (displayRaw && !displayClass) bad.push(`표시 반 ${josa(`'${displayRaw}'`, "은/는")} 1-1처럼 반 하나만 적어 주세요`);
+    else if (displayClass && !classes.includes(displayClass)) bad.push(`표시 반 ${josa(`'${displayRaw}'`, "은/는")} 반 칸에 적은 반 가운데 하나여야 합니다`);
     let subject = get(r, "과목").slice(0, 50);
     if (!subject) {
       if (groupName) subject = BARE_SET_SUBJECT;

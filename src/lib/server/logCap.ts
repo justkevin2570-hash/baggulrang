@@ -22,7 +22,7 @@ export function capStream(stream: Writable, cap = LOG_CAP_BYTES): () => void {
     used += n;
     if (used > cap) {
       full = true;
-      return orig.call(stream, `\n[${new Date().toISOString()}] 서버 기록이 ${Math.round(cap / 1024 / 1024)}MB 를 넘어 이후 기록은 남기지 않습니다(서버를 다시 켜면 새로 남깁니다).\n`, ...rest);
+      return orig.call(stream, `\n[${new Date().toISOString()}] 서버 기록이 ${Math.round(cap / 1024 / 1024)}MB를 넘어 이후 기록은 남기지 않습니다(서버를 다시 켜면 새로 남깁니다).\n`, ...rest);
     }
     return orig.call(stream, chunk, ...rest);
   } as Writable["write"];

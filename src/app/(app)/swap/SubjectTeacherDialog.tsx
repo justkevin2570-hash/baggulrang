@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { TeacherGroup } from "@/components/TeacherPicker";
+import { josa } from "@/lib/josa";
 
 export type EditKind = "substitute" | "self_study";
 
@@ -122,7 +123,7 @@ export default function SubjectTeacherDialog({
   const unchanged = sameTeacher && subject === currentSubjectId && !roomChanged && kind === (currentSelfStudy ? "self_study" : "substitute");
   const explain =
     kind === "substitute" && typeof teacher === "number" && subject != null && !plain
-      ? `${teacherName(teacher)} 선생님이 ${subjectName(subject)}을(를) 가르칩니다(대강).${crossDept ? ` 교과가 달라도 관리자 판단으로 대강으로 넣습니다.` : ""}`
+      ? `${teacherName(teacher)} 선생님이 ${josa(subjectName(subject), "을/를")} 가르칩니다(대강).${crossDept ? ` 교과가 달라도 관리자 판단으로 대강으로 넣습니다.` : ""}`
       : kind === "self_study" && subject != null && teacher != null
         ? `시간표에 '자습'으로 나옵니다${teacher === NOBODY ? "(선생님 없음)" : ` · ${teacherName(teacher)} 선생님 감독`}.${subject !== STUDY && teacher !== NOBODY ? ` ${teacherName(teacher)} 선생님은 ${subjectName(subject)} 교과가 아니어서 자습이 됩니다.` : ""}`
         : "";

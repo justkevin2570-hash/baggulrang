@@ -9,6 +9,7 @@ import { formatStamp, todayKST } from "@/lib/timetable/dates";
 import { cancelChange } from "./actions";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_SHORT } from "@/lib/device";
+import { josa } from "@/lib/josa";
 
 const when = formatStamp;
 
@@ -151,7 +152,7 @@ export default async function History({ head, isAdmin, q, page, base = "/request
         </span>
       </form>
       {rows.length === 0 ? (
-        <p className="box p-4 text-muted">{q ? `'${q}'(으)로 찾은 기록이 없습니다.` : "아직 바뀐 수업이 없습니다."}</p>
+        <p className="box p-4 text-muted">{q ? `${josa(`'${q}'`, "으로/로")} 찾은 기록이 없습니다.` : "아직 바뀐 수업이 없습니다."}</p>
       ) : (
         <ul className="box overflow-hidden">
           {rows.map(({ b, by }) => {

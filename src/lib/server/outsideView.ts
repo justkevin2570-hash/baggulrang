@@ -17,6 +17,7 @@ import { addDays, dayPlanOf, schoolDaysOfWeek, todayKST, weekStart } from "@/lib
 import { buildPublicSnapshot, type PublicSnapshot } from "@/lib/outsideView/snapshot";
 import { VIEWER_HTML } from "@/lib/outsideView/viewer";
 import { OUTSIDE_ICONS } from "@/lib/outsideView/icons";
+import { josa } from "@/lib/josa";
 
 /* ───────── 설정 파일 ───────── */
 
@@ -144,7 +145,7 @@ async function gh(token: string, method: string, url: string, body?: unknown): P
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
-    throw new GitHubError("GitHub 에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+    throw new GitHubError("GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
   }
   const text = await res.text();
   let json: unknown = null;
@@ -166,8 +167,8 @@ function explain(status: number, msg: string, url: string): string {
   if (status === 403 && /approv|pending/i.test(msg)) return "조직이 아직 이 열쇠를 승인하지 않았습니다. 조직 설정에서 승인해 주세요.";
   if (status === 403 || (status === 404 && url.startsWith("/orgs/")))
     return `열쇠에 필요한 권한이 없습니다(조직 선택, Administration·Contents·Pages 읽기·쓰기를 확인해 주세요). [${status} ${msg}]`;
-  if (status === 404) return `GitHub 에서 찾지 못했습니다(조직·저장소 이름과 열쇠 권한을 확인해 주세요). [${msg}]`;
-  if (status === 422) return `GitHub 가 요청을 받지 않았습니다. [${msg}]`;
+  if (status === 404) return `GitHub에서 찾지 못했습니다(조직·저장소 이름과 열쇠 권한을 확인해 주세요). [${msg}]`;
+  if (status === 422) return `GitHub가 요청을 받지 않았습니다. [${msg}]`;
   return `GitHub 오류 ${status}: ${msg}`;
 }
 
@@ -242,7 +243,7 @@ export async function enableOutsideView(orgRaw: string, tokenRaw: string): Promi
   const org = orgRaw.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/.*$/, "");
   const token = tokenRaw.trim();
   if (!ORG_RE.test(org)) throw new GitHubError("조직 이름이 올바르지 않습니다(영문·숫자·- 만).");
-  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) throw new GitHubError("열쇠 모양이 아닙니다. github_pat_ 로 시작하는 글자 전체를 붙여 넣어 주세요.");
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) throw new GitHubError("열쇠 형식이 올바르지 않습니다. github_pat_로 시작하는 글자 전체를 붙여 넣어 주세요.");
   if (readConfig()) throw new GitHubError("이미 켜져 있습니다. 먼저 끄거나 열쇠만 바꿔 주세요.");
 
   // 어느 단계에서 막혔는지 알려 준다(조직을 못 찾음 / 저장소를 못 만듦). 승인 대기는 그 문구 그대로
@@ -253,7 +254,7 @@ export async function enableOutsideView(orgRaw: string, tokenRaw: string): Promi
     });
   const orgRes = await step(
     gh(token, "GET", `/orgs/${enc(org)}`),
-    `조직 '${org}'을(를) 찾지 못했습니다. 조직 이름 칸에는 조직 주소 github.com/○○○ 의 ○○○를 적어 주세요(열쇠 이름이 아님). 열쇠의 Resource owner 가 그 조직인지도 확인해 주세요.`,
+    `조직 ${josa(`'${org}'`, "을/를")} 찾지 못했습니다. 조직 이름 칸에는 조직 주소 github.com/○○○의 ○○○를 적어 주세요(열쇠 이름이 아님). 열쇠의 Resource owner가 그 조직인지도 확인해 주세요.`,
   );
   const login: string = orgRes.json.login ?? org;
   const tokenExpiresAt = expiryOf(orgRes.headers) ?? null;
@@ -267,7 +268,7 @@ export async function enableOutsideView(orgRaw: string, tokenRaw: string): Promi
     has_issues: false,
     has_projects: false,
     has_wiki: false,
-  }), `이 열쇠로 조직 '${login}'에 저장소를 만들 수 없습니다. 열쇠의 Resource owner 가 '${login}'인지, Administration·Contents·Pages 가 모두 Read and write 인지 확인해 주세요.`);
+  }), `이 열쇠로 조직 '${login}'에 저장소를 만들 수 없습니다. 열쇠의 Resource owner가 '${login}'인지, Administration·Contents·Pages가 모두 Read and write인지 확인해 주세요.`);
   const branch: string = created.json.default_branch ?? "main";
   const base = { org: login, repo, branch, token };
   const snap = await buildSnapshotNow();
@@ -297,7 +298,7 @@ export async function replaceToken(tokenRaw: string) {
   const c = readConfig();
   if (!c) throw new GitHubError("학교 밖 보기가 꺼져 있습니다.");
   const token = tokenRaw.trim();
-  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) throw new GitHubError("열쇠 모양이 아닙니다. github_pat_ 로 시작하는 글자 전체를 붙여 넣어 주세요.");
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) throw new GitHubError("열쇠 형식이 올바르지 않습니다. github_pat_로 시작하는 글자 전체를 붙여 넣어 주세요.");
   const r = await gh(token, "GET", `/repos/${enc(c.org)}/${enc(c.repo)}`);
   if (r.json?.permissions && !r.json.permissions.push) throw new GitHubError("이 열쇠로는 저장소에 올릴 수 없습니다(Contents 쓰기 권한).");
   writeConfig({ ...c, token, tokenExpiresAt: expiryOf(r.headers) ?? null, lastError: undefined, lastErrorAt: undefined, failures: 0, lastHash: undefined });
@@ -332,7 +333,7 @@ const g = globalThis as unknown as { outsideBusy?: boolean; outsideTimer?: Retur
  */
 export async function uploadIfNeeded(force = false): Promise<boolean> {
   if (g.outsideBusy) {
-    if (force) throw new GitHubError("지금 올리는 중입니다. 잠시 뒤에 다시 해 주세요.");
+    if (force) throw new GitHubError("지금 올리는 중입니다. 잠시 뒤에 다시 시도해 주세요.");
     return false;
   }
   const c = readConfig();

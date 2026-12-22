@@ -6,7 +6,7 @@ const WAIT_MS = 30_000;
 
 export class ChangeBusyError extends Error {
   constructor() {
-    super("다른 변경을 처리하느라 오래 걸리고 있습니다. 잠시 뒤에 다시 해 주세요.");
+    super("다른 변경을 처리하느라 오래 걸리고 있습니다. 잠시 뒤에 다시 시도해 주세요.");
   }
 }
 

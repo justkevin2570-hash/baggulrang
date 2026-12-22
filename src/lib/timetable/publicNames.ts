@@ -1,3 +1,4 @@
+import { josa } from "../josa";
 /**
  * 학교 밖 보기에 실명 대신 보이는 '공개 이름'.
  *
@@ -124,6 +125,6 @@ export function publicNameError(raw: string, teacherId: number, teachers: Pick<P
   if ([...name].length > PUBLIC_NAME_MAX) return `공개 이름은 ${PUBLIC_NAME_MAX}자까지입니다.`;
   const unsafe = unsafePublicName(name, teachers);
   if (unsafe) return unsafe;
-  if (teachers.some((t) => t.id !== teacherId && t.publicName && key(t.publicName) === key(name))) return `'${name}'은(는) 다른 선생님이 쓰고 있습니다.`;
+  if (teachers.some((t) => t.id !== teacherId && t.publicName && key(t.publicName) === key(name))) return `${josa(`'${name}'`, "은/는")} 다른 선생님이 쓰고 있습니다.`;
   return null;
 }

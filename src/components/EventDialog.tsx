@@ -269,7 +269,7 @@ export default function EventDialog({
           {preview && (
             <>
               {" "}
-              · 학교 가는 날 {preview.days}일 · 걸리는 수업 <b>{preview.lessons}개</b> (선생님 {preview.teachers}명)
+              · 수업하는 날 {preview.days}일 · 걸리는 수업 <b>{preview.lessons}개</b> (선생님 {preview.teachers}명)
               {preview.pending > 0 &&
                 (v.cancelsLessons ? (
                   <span className="block text-xs font-semibold text-[#b42318]">
@@ -283,7 +283,7 @@ export default function EventDialog({
               {v.cancelsLessons && preview.moved > 0 && (
                 <span className="block text-xs font-semibold text-[#b42318]">· 이미 확정된 교체로 이 시간에 옮겨 온 수업 {preview.moved}개도 하지 않게 됩니다. 필요하면 등록한 뒤 기록 메뉴에서 그 교체를 취소하세요.</span>
               )}
-              {preview.days === 0 && <span className="block text-xs text-[#b42318]">· 기간 안에 학교 가는 날(월~금)이 없습니다.</span>}
+              {preview.days === 0 && <span className="block text-xs text-[#b42318]">· 기간 안에 수업하는 날이 없습니다.</span>}
             </>
           )}
         </div>

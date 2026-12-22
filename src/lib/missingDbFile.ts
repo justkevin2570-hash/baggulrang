@@ -5,6 +5,6 @@
  */
 export function missingDbFile(env: NodeJS.ProcessEnv = process.env): string | null {
   return env.NODE_ENV === "production" && !env.DB_FILE && env.NEXT_PHASE !== "phase-production-build"
-    ? "DB 위치(DB_FILE)를 받지 못해 서버를 켜지 않습니다. 학교 PC 는 PC 를 다시 켜면 알맞게 켜집니다(scripts\\run-server.ps1)."
+    ? "DB 위치(DB_FILE)를 받지 못해 서버를 켜지 않습니다. 학교 PC는 PC를 다시 켜면 알맞게 켜집니다(scripts\\run-server.ps1)."
     : null;
 }

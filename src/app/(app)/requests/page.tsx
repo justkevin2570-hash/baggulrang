@@ -18,6 +18,7 @@ import { requestViews, type RequestView } from "@/lib/server/requestView";
 import { isPhone } from "@/lib/server/device";
 import { PC_ONLY_MESSAGE, PC_ONLY_SHORT } from "@/lib/device";
 import { readFlash } from "@/lib/server/flash";
+import { josa } from "@/lib/josa";
 
 /** 탭 제목도 메뉴 이름과 같게: 관리자는 신청함, 교사는 신청 내역 */
 export async function generateMetadata() {
@@ -141,7 +142,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         {r.reason && <p className="text-sm text-muted">사유: {r.reason}</p>}
         {r.adminComment && (
           <p className="text-sm">
-            {r.status === "expired" ? "까닭" : "관리자 말"}: {r.adminComment}
+            {r.status === "expired" ? "이유" : "관리자 의견"}: {r.adminComment}
           </p>
         )}
         {/* 글만 보고 정하지 않게: 그 주 시간표를 바로 연다 */}
@@ -386,7 +387,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           )}
         </form>
         {done.length === 0 ? (
-          <p className="box p-4 text-muted">{dq ? `'${dq}'(으)로 찾은 신청이 없습니다.` : "처리한 신청이 없습니다."}</p>
+          <p className="box p-4 text-muted">{dq ? `${josa(`'${dq}'`, "으로/로")} 찾은 신청이 없습니다.` : "처리한 신청이 없습니다."}</p>
         ) : (
           <ul className="box overflow-hidden">
             {done.map((r) => (

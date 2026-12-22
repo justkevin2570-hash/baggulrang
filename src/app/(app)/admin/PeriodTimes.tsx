@@ -74,7 +74,7 @@ export default function PeriodTimes(props: { maxP: number; level: string; minute
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="lessonMinutes">한 교시 수업 시간(분) · 시작 시각을 적을 때 끝 시각을 채우는 데만 씀(그날만 단축은 아직 없음)</label>
+          <label className="label" htmlFor="lessonMinutes">한 교시 수업 시간(분) · 시작 시각을 입력하면 끝 시각을 자동으로 채웁니다</label>
           <input id="lessonMinutes" name="lessonMinutes" type="number" min={1} max={180} className="input w-24" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
         </div>
       </div>

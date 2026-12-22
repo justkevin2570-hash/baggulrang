@@ -6,6 +6,7 @@ import { withChangeLock } from "./changeLock";
 import { getMaster } from "./data";
 import { notifyUsers, usersOfTeachers } from "./notify";
 import type { SessionUser } from "./auth";
+import { josa } from "@/lib/josa";
 
 /* 요일 바꾸기: 그날은 다른 요일 시간표로 운영(학교 전체) */
 
@@ -34,7 +35,7 @@ async function tiesOn(date: string): Promise<{ changes: number; requests: number
 }
 
 const tieMessage = (date: string, t: { changes: number; requests: number }, doing: string) =>
-  `${formatDateShort(date)}에 ${[t.changes ? `확정된 교체 ${t.changes}건` : "", t.requests ? `진행 중 신청 ${t.requests}건` : ""].filter(Boolean).join(", ")}이 걸려 있어 ${doing} 수 없습니다. 신청·기록 메뉴에서 먼저 취소하거나 처리한 뒤 다시 해 주세요.`;
+  `${formatDateShort(date)}에 ${[t.changes ? `확정된 교체 ${t.changes}건` : "", t.requests ? `진행 중 신청 ${t.requests}건` : ""].filter(Boolean).join(", ")}이 걸려 있어 ${doing} 수 없습니다. 신청·기록 메뉴에서 먼저 취소하거나 처리한 뒤 다시 시도해 주세요.`;
 
 /** 모든 재직 선생님께 소식 */
 async function tellEveryone(title: string, body: string, date: string) {
@@ -54,10 +55,10 @@ export function addDayPlan(user: SessionUser, date: string, weekday: number, not
     const real = weekdayOf(date);
     if (real > 5) return { ok: false, error: "토·일요일은 바꿀 수 없습니다." };
     if (!(weekday >= 1 && weekday <= 5)) return { ok: false, error: "어느 요일 시간표로 할지 고르세요." };
-    if (weekday === real) return { ok: false, error: `${formatDateShort(date)}은(는) 원래 ${weekdayName(real)}요일입니다. 다른 요일을 고르세요.` };
+    if (weekday === real) return { ok: false, error: `${josa(formatDateShort(date), "은/는")} 원래 ${weekdayName(real)}요일입니다. 다른 요일을 고르세요.` };
     if (date < todayKST()) return { ok: false, error: "지난 날짜는 바꿀 수 없습니다." };
     const [had] = await db.select().from(schema.dayPlans).where(eq(schema.dayPlans.date, date));
-    if (had) return { ok: false, error: `${formatDateShort(date)}은(는) 이미 ${weekdayName(had.weekday)}요일 시간표로 되어 있습니다. 먼저 지우고 다시 넣으세요.` };
+    if (had) return { ok: false, error: `${josa(formatDateShort(date), "은/는")} 이미 ${weekdayName(had.weekday)}요일 시간표로 되어 있습니다. 먼저 지우고 다시 넣으세요.` };
     const ties = await tiesOn(date);
     if (ties.changes || ties.requests) return { ok: false, error: tieMessage(date, ties, "요일을 바꿀") };
     await db.insert(schema.dayPlans).values({ date, weekday, createdBy: user.id });

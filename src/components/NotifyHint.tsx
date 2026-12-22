@@ -14,7 +14,7 @@ const TEXT: Record<NotifyHintKind, { title: string; body: string; button: string
   },
   never: {
     title: "내려받은 PC 알림 프로그램이 아직 연결되지 않았습니다",
-    body: "압축을 푼 폴더에서 install.cmd 를 더블클릭해야 알림이 옵니다.",
+    body: "압축을 푼 폴더에서 install.cmd를 더블클릭해야 알림이 옵니다.",
     button: "설치 방법 보기",
   },
   idle: {

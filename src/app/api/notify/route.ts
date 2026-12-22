@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (isPlainHttp(req.headers.get("host"))) {
     const old = bearer ? await userFromNotifyToken(bearer) : null;
     if (old) await revokeNotifyToken(old.id);
-    return NextResponse.json({ error: "주소가 https 로 바뀌었습니다. 새 주소의 내 계정에서 알림 프로그램을 다시 내려받아 주세요." }, { status: 401, headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" } });
+    return NextResponse.json({ error: "주소가 https로 바뀌었습니다. 새 주소의 내 계정에서 알림 프로그램을 다시 내려받아 주세요." }, { status: 401, headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" } });
   }
   const user = bearer ? await userFromNotifyToken(bearer) : await getUser();
   if (!user) return NextResponse.json({ error: bearer ? "연결이 끊겼습니다. 시간표 › 내 계정에서 알림 프로그램을 다시 내려받아 주세요." : "로그인이 필요합니다." }, { status: 401, headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" } });

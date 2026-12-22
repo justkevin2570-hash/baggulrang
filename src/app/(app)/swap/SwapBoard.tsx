@@ -113,7 +113,7 @@ type Hover = { nums: Map<string, number>; targets: { date: string; period: numbe
 /** 교체 종류를 쉬운 말로 */
 const KIND_WORD: Record<string, string> = { swap: "두 수업 맞바꾸기", cycle: "여러 선생님이 돌려 바꾸기", move: "빈 시간으로 옮기기", substitute: "대강", self_study: "자습" };
 /** 선생님이 다른 선생님 수업에 대강·자습을 넣으려 할 때 */
-const OTHERS_COVER = "다른 선생님 수업은 과목/교사를 바꿀 수 없습니다. 그 선생님이나 관리자에게 말씀해 주세요.";
+const OTHERS_COVER = "다른 선생님 수업은 바꿀 수 없습니다. 그 선생님이나 관리자에게 문의하세요.";
 
 const md = (d: string) => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
 
@@ -938,7 +938,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
               void toggleBlock(blockDlg.teacherId, blockDlg.weekday, blockDlg.period, blockDlg.label.trim() || null, true, blockDlg.date);
             }}
           >
-            <div className="h2">{blockDlg.date ? "교체 불가 시간으로(이 날만)" : "교체 불가 시간으로"}</div>
+            <div className="h2">{blockDlg.date ? "이 시간 교체 불가" : "매주 이 시간 교체 불가"}</div>
             <p className="text-sm">
               <b>{names.teacher(blockDlg.teacherId)}</b> 선생님 · {blockDlg.date ? `${formatDateShort(blockDlg.date)} ${blockDlg.period}교시 하루만` : `매주 ${"월화수목금"[blockDlg.weekday - 1]}요일 ${blockDlg.period}교시`}
             </p>
@@ -1158,7 +1158,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                         {planView[i]?.after ? "처음 모습" : "결과 보기"}
                       </button>
                       <button type="button" className={i === 0 ? "btn-primary min-h-9" : "btn min-h-9"} onClick={() => applyPlan(plan)}>
-                        이걸로 하기
+                        이대로 하기
                       </button>
                     </span>
                   </li>
@@ -1232,7 +1232,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           <span className="inline-flex items-center gap-2 rounded-md border border-[#ffc2ad] bg-signal-soft px-3 py-0.5 text-[15px] text-ink">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-signal" />
             <b>교체할 시간을 클릭하세요.</b>
-            <span className="text-muted">({isAdmin ? "대강·자습은" : "대강·자습 신청은"} 우클릭)</span>
+            <span className="text-muted">({isAdmin ? "대강·자습은" : "대강·자습 신청은"} 오른쪽 클릭)</span>
           </span>
         ) : (
           <>
@@ -1254,9 +1254,9 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                   <path d="M5 1.5 A3.5 3.5 0 0 1 8.5 5 V6 H5 Z" fill="currentColor" />
                   <path d="M1 6 H9 M5 1 V6" stroke="currentColor" strokeWidth="1" />
                 </svg>
-                마우스 우클릭
+                오른쪽 클릭
               </b>{" "}
-              대강 및 자습 처리
+              대강·자습
             </span>
           </>
         )}
@@ -1742,7 +1742,7 @@ function BoardGrid(props: {
                       )}
                       {isSource && (
                         <div className="text-xs leading-tight font-bold">
-                          선택함<span className="hidden text-[11px] font-semibold text-muted sm:block">Esc 누르면 취소</span>
+                          선택함<span className="hidden text-[11px] font-semibold text-muted sm:block">Esc를 누르면 취소</span>
                         </div>
                       )}
                       {pt || occs.some((o) => o.status === "self_study") ? (

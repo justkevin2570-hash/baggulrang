@@ -16,7 +16,7 @@ export default function TimetablePicker({ view, id, date, teachers, classes, myT
   ];
   return (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3 print:hidden">
-      <div role="group" aria-label="누구 시간표" className="flex overflow-hidden rounded-md border border-edge bg-white">
+      <div role="group" aria-label="시간표 고르기" className="flex overflow-hidden rounded-md border border-edge bg-white">
         {tabs.map((x, i) => (
           <button
             key={x.v}

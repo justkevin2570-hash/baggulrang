@@ -14,6 +14,7 @@ import { syncPublicNames } from "@/lib/server/publicNames";
 import SaveAll from "./SaveAll";
 import RowSave from "./RowSave";
 import { readFlash } from "@/lib/server/flash";
+import { josa } from "@/lib/josa";
 
 export const metadata = { title: "교사 · 계정" };
 
@@ -122,7 +123,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
       <details className="card">
         <summary className="h2 cursor-pointer">수업 넘기기 (휴직·기간제 선생님으로 바뀔 때)</summary>
         <ActionForm action={handOverLessons} className="mt-3 flex flex-wrap items-end gap-3">
-          <p className="w-full text-sm text-muted">한 선생님의 기본 수업을 고른 날부터 다른 선생님에게 모두 넘깁니다. 그 전 시간표와 교체 기록은 원래 선생님 이름 그대로 남습니다. 기간제 선생님은 먼저 위 &apos;교사 추가&apos;로 넣으세요. 하나라도 겹치면 아무것도 바꾸지 않고 까닭을 알려 줍니다.</p>
+          <p className="w-full text-sm text-muted">한 선생님의 기본 수업을 고른 날부터 다른 선생님에게 모두 넘깁니다. 그 전 시간표와 교체 기록은 원래 선생님 이름 그대로 남습니다. 기간제 선생님은 먼저 위 &apos;교사 추가&apos;로 넣으세요. 하나라도 겹치면 아무것도 바꾸지 않고 이유를 알려 줍니다.</p>
           <label>
             <span className="label">넘기는 선생님</span>
             <select name="fromTeacher" className="input" defaultValue="" required>
@@ -328,7 +329,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
                   ) : (
                     <ActionForm action={deleteAdminAccount}>
                       <input type="hidden" name="id" value={u.id} />
-                      <SubmitButton className="btn text-xs" confirm={`관리자 계정 ${u.loginId}를 지울까요?`}>지우기</SubmitButton>
+                      <SubmitButton className="btn text-xs" confirm={`관리자 계정 ${josa(u.loginId, "을/를")} 지울까요?`}>지우기</SubmitButton>
                     </ActionForm>
                   )}
                 </td>
@@ -343,7 +344,7 @@ export default async function TeachersAdmin({ searchParams }: { searchParams: Pr
           <SubmitButton className="btn">관리자 계정 추가</SubmitButton>
         </ActionForm>
       </section>
-      <p className="text-xs text-muted">아이디는 대소문자를 가리지 않습니다. 계정이 없는 선생님은 아이디 칸에 이름이 미리 들어 있어, 비밀번호만 넣고 저장하면 이름으로 계정이 만들어집니다. &apos;삭제 불가&apos;에 마우스를 올리면(휴대폰은 길게 누르면) 까닭이 나옵니다. 재직을 해제한 선생님은 로그인할 수 없습니다. 비활성(재직 해제) 교사는 대강 후보에서 빠집니다. 지우기는 맡은 수업과 교체·신청·복무 기록이 없는 교사만 됩니다. 행사 처리 권한을 받은 교사는 행사(체육대회·시험 등)를 등록·수정·취소할 수 있고, 수업 교체 확정은 여전히 관리자만 합니다.</p>
+      <p className="text-xs text-muted">아이디는 대소문자를 가리지 않습니다. 계정이 없는 선생님은 아이디 칸에 이름이 미리 들어 있어, 비밀번호만 넣고 저장하면 이름으로 계정이 만들어집니다. &apos;삭제 불가&apos;에 마우스를 올리면(휴대폰은 길게 누르면) 이유가 나옵니다. 재직을 해제한 선생님은 로그인할 수 없습니다. 비활성(재직 해제) 교사는 대강 후보에서 빠집니다. 지우기는 맡은 수업과 교체·신청·복무 기록이 없는 교사만 됩니다. 행사 처리 권한을 받은 교사는 행사(체육대회·시험 등)를 등록·수정·취소할 수 있고, 수업 교체 확정은 여전히 관리자만 합니다.</p>
     </div>
   );
 }

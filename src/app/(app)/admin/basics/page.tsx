@@ -5,6 +5,7 @@ import SubmitButton from "@/components/SubmitButton";
 import AdminHead, { Notice } from "@/components/AdminHead";
 import { addBasic, deleteBasic, renameBasic } from "../actions";
 import { readFlash } from "@/lib/server/flash";
+import { josa } from "@/lib/josa";
 
 export const metadata = { title: "학급 · 과목 · 특별실" };
 
@@ -27,7 +28,7 @@ function Item({ label, mark, kind, id, what, children }: { label: string; mark?:
         <ActionForm action={deleteBasic} className="ml-auto">
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={id} />
-          <SubmitButton className="btn-danger" confirm={`${what} '${label}'을(를) 지울까요? 시간표에서 쓰고 있으면 지워지지 않습니다.`}>
+          <SubmitButton className="btn-danger" confirm={`${what} ${josa(`'${label}'`, "을/를")} 지울까요? 시간표에서 쓰고 있으면 지워지지 않습니다.`}>
             지우기
           </SubmitButton>
         </ActionForm>

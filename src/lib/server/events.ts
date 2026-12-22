@@ -14,6 +14,7 @@ import type { Op } from "@/lib/timetable/types";
 import { loadDays } from "./views";
 import { e } from "./eventRows";
 import { ChangeBusyError, withChangeLock } from "./changeLock";
+import { josa } from "@/lib/josa";
 
 export { listEvents, loadEvents, type EventTab } from "./eventRows";
 
@@ -212,13 +213,13 @@ async function saveEventRun(user: SessionUser, raw: unknown, id?: number | null)
     if (ids.length) {
       expired = await db
         .update(schema.changeRequests)
-        .set({ status: "expired", decidedAt: new Date(), decidedBy: user.id, adminComment: `행사 '${v.name}'로 그 시간 수업이 없어졌습니다.` })
+        .set({ status: "expired", decidedAt: new Date(), decidedBy: user.id, adminComment: `행사 ${josa(`'${v.name}'`, "으로/로")} 그 시간 수업이 없어졌습니다.` })
         .where(and(inArray(schema.changeRequests.id, ids), inArray(schema.changeRequests.status, admin ? ["pending", "approved"] : ["pending"])))
         .returning({ requestedBy: schema.changeRequests.requestedBy, teacherId: schema.changeRequests.teacherId, ops: schema.changeRequests.ops, summary: schema.changeRequests.summary });
       const lessonTeacher = new Map((await getMaster()).lessons.map((l) => [l.id, l.teacherId]));
       for (const r of expired) {
         await notifyUsers([r.requestedBy], { title: "교체 신청 무효", body: `행사 '${v.name}'(${what(v)})로 그 시간 수업이 없어져 신청이 무효가 되었습니다: ${r.summary}`, url: "/requests" });
-        await notifyCounterparts(r, lessonTeacher, `행사 '${v.name}'로 그 시간 수업이 없어졌습니다`);
+        await notifyCounterparts(r, lessonTeacher, `행사 ${josa(`'${v.name}'`, "으로/로")} 그 시간 수업이 없어졌습니다`);
       }
     }
     await notifyTeachers(v, "행사로 수업 없음", `행사 '${v.name}'(${what(v)})로 그 시간 수업은 하지 않습니다.`, savedId);
@@ -253,7 +254,7 @@ async function cancelEventRun(user: SessionUser, id: number): Promise<{ ok: true
 export async function checkEventSlot(id: number, date: string, period: number): Promise<string | null> {
   const row = await findEvent(id);
   if (!row || row.cancelledAt) return "이미 취소되었거나 없는 행사입니다.";
-  return eventOnSlot({ ...row, createdByName: null }, date, period) ? null : `행사 '${row.name}'는 그 칸에 걸려 있지 않습니다(이미 뺐을 수 있습니다).`;
+  return eventOnSlot({ ...row, createdByName: null }, date, period) ? null : `행사 ${josa(`'${row.name}'`, "은/는")} 그 칸에 걸려 있지 않습니다(이미 뺐을 수 있습니다).`;
 }
 
 export async function skipEventSlot(user: SessionUser, id: number, date: string, period: number): Promise<{ ok: true; name: string; cancelled: boolean } | { ok: false; error: string }> {

@@ -279,7 +279,7 @@ describe("앱 양식(수업 한 줄씩)", () => {
         ["월", "7", "3-1, 3-2", "일본어", "김하나", "3학년 A세트", "삼반", ""],
       ]),
     );
-    expect(bad.errors).toEqual([expect.stringContaining("수업 시트 2번째 줄: 표시 반 '3-3'은(는) 반 칸에 적은 반"), expect.stringContaining("수업 시트 3번째 줄: 표시 반 '삼반'")]);
+    expect(bad.errors).toEqual([expect.stringContaining("수업 시트 2번째 줄: 표시 반 '3-3'은 반 칸에 적은 반"), expect.stringContaining("수업 시트 3번째 줄: 표시 반 '삼반'")]);
     // 비워 두면 null(앱에 있던 값을 그대로 둔다)
     expect(parseListWorkbook(withLessons([["월", "7", "3-1, 3-2", "세계사", "홍길동", "3학년 A세트", "", ""]])).lessons[0].displayClass).toBeNull();
   });

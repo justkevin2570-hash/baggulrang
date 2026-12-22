@@ -33,9 +33,9 @@ export async function counterpartUsers(r: { teacherId: number; requestedBy: numb
   return (await usersOfTeachers(ids)).filter((u) => u !== r.requestedBy);
 }
 
-/** 상대 선생님께: 선생님 수업이 든 신청이 없던 일이 되었다고 알린다(신청할 때 미리 알렸으므로) */
+/** 상대 선생님께: 선생님 수업이 포함된 신청이 무산되었다고 알린다(신청할 때 미리 알렸으므로) */
 export async function notifyCounterparts(r: { teacherId: number; requestedBy: number; ops: Op[]; summary: string }, lessonTeacher: Map<number, number>, why: string) {
-  await notifyUsers(await counterpartUsers(r, lessonTeacher), { title: "선생님 수업이 든 교체 신청이 없던 일이 되었습니다", body: `${why}: ${r.summary}`, url: "/requests" });
+  await notifyUsers(await counterpartUsers(r, lessonTeacher), { title: "선생님 수업이 포함된 교체 신청이 무산되었습니다", body: `${why}: ${r.summary}`, url: "/requests" });
 }
 
 /** 교사 id → 사용자 id */

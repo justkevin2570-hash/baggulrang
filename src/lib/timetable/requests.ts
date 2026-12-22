@@ -83,8 +83,8 @@ export function loadWarnings(before: Occurrence[], ops: Op[], lessons: Map<numbe
   return out;
 }
 
-export const PENDING_LOCK_MESSAGE = "변경 승인을 기다리는 수업이어서 교체가 불가합니다.";
-export const PENDING_SLOT_MESSAGE = "승인을 기다리는 다른 교체와 시간이 겹쳐 교체가 불가합니다.";
+export const PENDING_LOCK_MESSAGE = "승인을 기다리는 수업이라 교체할 수 없습니다.";
+export const PENDING_SLOT_MESSAGE = "승인을 기다리는 다른 교체와 시간이 겹쳐 교체할 수 없습니다.";
 
 /** 진행 중(승인 대기·승인됨, 알림 전) 신청 */
 export type OpenRequest = { id: number; ops: Op[] };
@@ -183,7 +183,7 @@ export function requestScopeErrors(ops: Op[], occOf: (lessonId: number, date: st
     const changes = !!o && opChangesSomething(op, o);
     return { o, moved, slots, changes, own: o?.teacherId === teacherId };
   });
-  if (nodes.some((n) => !n.o)) return ["신청 내용에 없는 수업이 들어 있습니다. 새로고침 후 다시 해 주세요."];
+  if (nodes.some((n) => !n.o)) return ["신청 내용에 없는 수업이 들어 있습니다. 새로고침 후 다시 시도해 주세요."];
   if (nodes.some((n) => !n.changes)) errors.push(REVERT_REQUEST_MESSAGE);
   // 본인 수업에서 시작해 자리가 이어지는 수업만
   const reached = new Set<number>();
