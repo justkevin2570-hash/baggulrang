@@ -11,7 +11,7 @@
   --color-quiet: #d9d9d2;
   --color-signal: #ff6a3d;
   --color-signal-soft: #fff4ef;
-  /* --font-plex-*: 앱이 직접 주는 글꼴(layout.tsx 의 next/font) */
+  /* --font-plex-*: 앱이 직접 주는 글꼴(fonts/plex.css) */
   /* 본문·표: Windows 에서는 맑은 고딕(작은 글자가 또렷함). 맑은 고딕이 없는 휴대폰·맥은 IBM Plex 그대로 */
   --font-sans: "Malgun Gothic", var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
   /* 제목(큰 글자): IBM Plex. 큰 글자는 Windows 에서도 번지지 않는다 */

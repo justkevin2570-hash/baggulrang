@@ -1,11 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans_KR } from "next/font/google";
+// 글꼴은 저장소에 든 파일을 교무실 PC가 직접 준다. 앱을 만들 때도 쓸 때도 Google Fonts 에 접속하지 않는다
+import "./fonts/plex.css";
 import "./globals.css";
 import MobileGate from "@/components/MobileGate";
-
-// 글꼴은 앱을 만들 때(빌드) 한 번 내려받아 교무실 PC가 직접 준다. 학교망이 Google Fonts 를 막거나 느려도 같은 모양
-const plexSans = IBM_Plex_Sans_KR({ weight: ["400", "500", "600", "700"], subsets: ["latin"], display: "swap", variable: "--font-plex-sans" });
-const plexMono = IBM_Plex_Mono({ weight: ["400", "500", "600"], subsets: ["latin"], display: "swap", variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
   title: { default: "바꿀랑", template: "%s | 바꿀랑" },
@@ -28,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#FF6F61", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang="ko">
       <body className="min-h-screen antialiased">
         <MobileGate />
         {children}

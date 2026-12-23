@@ -460,10 +460,19 @@ function Initialize-DataDir {
   cmd /c "icacls `"$DataDir`" /grant `"${me}:(OI)(CI)M`" /grant `"*S-1-5-18:(OI)(CI)F`" /grant `"*S-1-5-32-544:(OI)(CI)F`" >nul 2>&1" | Out-Null
 }
 
+# 이 PC 의 Node.js 가 Windows 에 등록된 인증서를 쓸 수 있는지(22.15 · 23.8 · 24 이상)
+# 학교망 보안 장비가 https 를 가로채 검사하면, 그 장비의 인증서는 Windows 에만 등록돼 있어 Node.js 가 연결을 거절한다
+function Test-NodeSystemCa {
+  cmd /c "node --use-system-ca -e 0 >nul 2>&1"
+  return ($LASTEXITCODE -eq 0)
+}
+
 # 코드에서 실행 폴더 만들기(npm ci → next build → runtime.new). 서버는 켜진 채로 해도 된다
 function Build-Runtime {
   Push-Location $Root
+  $oldOptions = $env:NODE_OPTIONS
   try {
+    if ("$oldOptions" -notmatch "--use-system-ca" -and (Test-NodeSystemCa)) { $env:NODE_OPTIONS = "$oldOptions --use-system-ca".Trim() }
     Say "  필요한 부품 받는 중…(npm ci, 처음에는 몇 분)"
     cmd /c "npm ci --no-audit --no-fund --loglevel=error"
     if ($LASTEXITCODE -ne 0) { throw "부품을 받지 못했습니다(npm ci). 인터넷 연결을 확인하세요." }
@@ -471,7 +480,7 @@ function Build-Runtime {
     $env:NEXT_TELEMETRY_DISABLED = "1"
     cmd /c "npm run build:runtime"
     if ($LASTEXITCODE -ne 0) { throw "앱을 만들지 못했습니다(npm run build:runtime). 위의 오류 문구를 관리하는 분께 보여 주세요." }
-  } finally { Pop-Location }
+  } finally { $env:NODE_OPTIONS = $oldOptions; Pop-Location }
 }
 
 # ── GitHub 이 미리 만들어 둔 실행 폴더 ──
@@ -493,15 +502,17 @@ function Save-Url([string]$url, [string]$file, [int]$timeout = 60) {
   try { Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing -TimeoutSec $timeout } finally { $ProgressPreference = $old }
 }
 
-# runtime.json 읽기. 못 읽거나 모양이 이상하면 $null
+# runtime.json 읽기. 못 읽거나 모양이 이상하면 $null(이유는 $global:ManifestError 에: Get-Runtime 이 화면과 기록에 남긴다)
 function Get-RuntimeManifest {
   $tmp = Join-Path $env:TEMP ("baggulrang-runtime-" + [guid]::NewGuid().ToString("N") + ".json")
   try {
+    $global:ManifestError = "받은 내용이 올바르지 않습니다."
     Save-Url "$ReleaseBase/runtime.json" $tmp 30
     $m = Get-Content $tmp -Raw -Encoding UTF8 | ConvertFrom-Json
     if ("$($m.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($m.sha256)" -notmatch '^[0-9a-f]{64}$') { return $null }
+    $global:ManifestError = $null
     return $m
-  } catch { return $null } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+  } catch { $global:ManifestError = $_.Exception.Message; return $null } finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
 }
 
 # 실행 폴더 이름표(BUILD.txt)에 적힌 커밋. 없으면 $null(예전 버전이 만든 실행 폴더)
@@ -559,6 +570,7 @@ function Get-Runtime([string]$commit, $manifest = $null) {
   if ($commit) {
     if (-not $manifest) { $manifest = Get-RuntimeManifest }
     if (Install-PrebuiltRuntime $manifest $commit) { return }
+    if (-not $manifest) { Say "  GitHub에 만들어 둔 새 버전 정보를 읽지 못했습니다: $($global:ManifestError)" Yellow }
   }
   Say "  이 PC에서 직접 만듭니다(몇 분 걸립니다)." Yellow
   Build-Runtime
