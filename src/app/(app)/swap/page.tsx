@@ -6,7 +6,6 @@ import { addDays, isDateStr, nextSchoolDay, schoolDaysOfWeek, todayKST, weekStar
 import { MAX_BOARD_WEEKS } from "@/lib/timetable/board";
 import { ABSENCE_TYPES } from "@/db/schema";
 import SwapBoard, { type BoardData } from "./SwapBoard";
-import ViewSwitch from "@/components/ViewSwitch";
 import PcOnly from "@/components/PcOnly";
 import { isPhone } from "@/lib/server/device";
 
@@ -84,12 +83,5 @@ export default async function SwapPage({ searchParams }: { searchParams: Promise
     subCounts: [...subCounts],
     dayPlans: m.dayPlans,
   };
-  return user.role === "admin" ? (
-    <div className="flex flex-col gap-3">
-      <ViewSwitch current="swap" teacherId={Number(sp.t) || null} classId={Number(sp.c) || null} />
-      <SwapBoard data={data} />
-    </div>
-  ) : (
-    <SwapBoard data={data} />
-  );
+  return <SwapBoard data={data} />;
 }

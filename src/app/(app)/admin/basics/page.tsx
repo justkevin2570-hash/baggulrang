@@ -102,7 +102,7 @@ export default async function BasicsAdmin({ searchParams }: { searchParams: Prom
               </Item>
             ))}
           </div>
-          <p className="text-xs text-muted">창체로 표시한 과목(자율·진로·동아리 등)은 교체할 때 추천 목록에 나오지 않고 초록·노랑 칸으로 표시되지 않습니다. 눌러서 바꿀 수는 있습니다.</p>
+          <p className="text-xs text-muted">창체로 표시한 과목(자율·진로·동아리 등)은 교체할 때 초록·노랑 칸으로 표시되지 않습니다. 눌러서 바꿀 수는 있습니다.</p>
           <ActionForm action={addBasic} reset className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             <input type="hidden" name="kind" value="subject" />
             <label className="min-w-0 flex-1">

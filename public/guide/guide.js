@@ -56,13 +56,13 @@ const play=async m=>{mode=m||mode;const my=++run,go=async ms=>{await wait(ms);if
   el("0-0").classList.add("src","up","lit");paint2(first,true);cap.textContent="옮길 수 있는 칸에 색이 들어옵니다";await go(1500);
   if(mode==="g"){
    point("2-1");await go(800);el("2-1").classList.add("lit");TT.classList.add("focus");arrows([["0-0","2-1",true]]);cap.textContent="초록 칸에 마우스를 올리면 화살표가 나옵니다";
-   if(reduce)return;await go(2100);arrows([]);draw();fill("0-0",null,"tr");fill("2-1",base["0-0"],"mv");cap.textContent="누르면 바로 바뀝니다. 아래에서 복무를 고르고";await go(1700);
+   if(reduce)return;await go(2100);cap.textContent="누르면 확인 창이 뜹니다. 예를 누르면";await press("예",1300);btn.textContent=SEND;btn.disabled=true;arrows([]);draw();fill("0-0",null,"tr");fill("2-1",base["0-0"],"mv");cap.textContent="두 수업이 바뀝니다. 아래에서 복무를 고르고";await go(1700);
   }else{
    point("1-2");await go(900);draw();el("0-0").classList.add("src");paint2(second,false);fill("1-2",["1-1",first.y["1-2"][0]],"y","박서연");badge("0-0",1);badge("1-2",2);arrows([["0-0","1-2"]]);
    cap.textContent="노랑 칸을 누르면 ② 수업이 갈 칸이 나옵니다";await go(2300);point("2-0");await go(800);
    fill("2-0",["1-1","통합과학2"],"g","최우진");badge("2-0",3);el("2-0").classList.add("lit");TT.classList.add("focus");arrows([["0-0","1-2"],["1-2","2-0"],["2-0","0-0"]]);
-   cap.textContent="③을 고르면 화살표가 이어집니다";btn.textContent="이대로 바꾸기";btn.disabled=false;if(reduce)return;await go(2600);
-   await press("이대로 바꾸기",1100);draw();fill("0-0",null,"tr");fill("1-2",base["0-0"],"mv");btn.textContent=SEND;btn.disabled=true;cap.textContent="수업 3개가 바뀝니다. 아래에서 복무를 고르고";await go(1700);
+   cap.textContent="③을 고르면 화살표가 이어집니다";if(reduce)return;await go(2600);cap.textContent="확인 창이 뜨면 예를 누릅니다";
+   await press("예",1300);draw();fill("0-0",null,"tr");fill("1-2",base["0-0"],"mv");btn.textContent=SEND;btn.disabled=true;cap.textContent="수업 3개가 바뀝니다. 아래에서 복무를 고르고";await go(1700);
   }
   cap.textContent=SEND+"을 누릅니다";await press(SEND,1200);btn.disabled=true;
   if(admin){btn.textContent="확정됨";cap.textContent="바로 반영되고 관련 선생님께 알림이 갑니다"}

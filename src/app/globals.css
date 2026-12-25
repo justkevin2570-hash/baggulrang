@@ -257,6 +257,7 @@ body {
     .swap-focus .tile { transition: transform .12s, opacity .16s; }
     .tile-pop { animation: tile-pop .28s backwards; }
     .tile-src { animation: tile-lift .18s; }
+    .confirm-swap { animation: confirm-in .18s .25s backwards; } /* 화살표가 그려지는 것을 보고 나서 */
   }
   @media screen and (hover: hover) {
     .tile-live:hover { transform: translateY(-2px); }
@@ -345,6 +346,9 @@ body {
 @keyframes tile-pop {
   from { transform: scale(.82); }
   60% { transform: scale(1.05); }
+}
+@keyframes confirm-in {
+  from { opacity: 0; transform: translateY(8px) scale(.97); }
 }
 @keyframes tile-lift {
   from { transform: none; }

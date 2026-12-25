@@ -211,7 +211,7 @@ export function evaluateSlot(base: Occurrence[], cur: Occurrence[], ctx: BoardCo
   }
   const errors = draftErrors(ctx, next);
   if (!errors.length) return { kind: "ok", ops, mode };
-  // 진행 중 신청이 그 시간을 쓰는 경우 등은 막고, 교사 시간 겹침만 남으면 함께 옮길 방법을 찾아 준다(completeChain)
+  // 진행 중 신청이 그 시간을 쓰는 경우 등은 막고, 교사 시간 겹침만 남으면 이어서 옮길 수 있는 노랑 칸
   if (errors.every((e) => TEACHER_OVERLAP.test(e))) return { kind: "chain", ops, mode, reasons: errors };
   return { kind: "blocked", reasons: errors };
 }
@@ -276,8 +276,11 @@ export function draftKind(base: Occurrence[], draft: Draft): "move" | "swap" | "
   return teachers.size > 2 ? "cycle" : "swap";
 }
 
-/** 교체 화면에서 고를 수 있는 주(최대) */
-export const MAX_BOARD_WEEKS = 5;
+/** 교체 화면 "주 고르기": 3주 · 6주 · 9주 보기. 한 줄에 3주씩 놓는다 */
+export const BOARD_WEEK_CHOICES = [3, 6, 9];
+export const WEEKS_PER_ROW = 3;
+/** 교체 화면에서 펼칠 수 있는 주(최대) */
+export const MAX_BOARD_WEEKS = 9;
 
 export { occKey };
 
