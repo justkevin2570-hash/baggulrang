@@ -159,7 +159,6 @@ function Start-ProgressWindow([string]$name, [string]$title, [string]$sub, [obje
     New-Item -ItemType Directory -Force $app | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "progress-window.ps1") -Destination $app -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "baggulrang.ico") -Destination $app -Force -ErrorAction SilentlyContinue
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "window-jua.ttf") -Destination $app -Force -ErrorAction SilentlyContinue
     Copy-Item -LiteralPath (Join-Path $Root "public\icon-192.png") -Destination $app -Force -ErrorAction SilentlyContinue
     $win = Join-Path $app "progress-window.ps1"
     $a = @("-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", "`"$win`"", "-Status", "`"$global:UiStatusFile`"", "-Log", "`"$global:UiLogFile`"", "-Owner", "$PID")
