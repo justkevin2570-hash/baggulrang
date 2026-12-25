@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import SubmitButton from "@/components/SubmitButton";
 import { BlockTag, SET_COLORS } from "@/components/LessonChip";
 import { setLetter } from "@/components/SetFrame";
-import { addDays, formatDateShort, lessonWeekday, setDayPlans } from "@/lib/timetable/dates";
+import { addDays, formatDateShort, lessonWeekday, setDayPlans, weekStart } from "@/lib/timetable/dates";
 import { absenceAt, lastMovablePeriod, maxPeriods, periodsOn } from "@/lib/timetable/effective";
 import {
   MAX_BOARD_WEEKS,
@@ -27,10 +27,8 @@ import {
   moveLockReason,
   mergeDraft,
   needsMove,
-  overlapPairs,
   linkedMoves,
   simplifyDraft,
-  slotChanges,
   swapPartners,
   type BoardContext,
   MAX_CHAIN_LESSONS,
@@ -55,6 +53,8 @@ import { loadWarnings } from "@/lib/timetable/requests";
 import { blockAt, blockWarnings, type TeacherBlock } from "@/lib/timetable/blocks";
 import TeacherPicker from "@/components/TeacherPicker";
 import { groupTeachersByDept } from "@/lib/timetable/teacherGroups";
+import { nextStage, routeArrows, routeStages, slotKey, type RouteArrow, type RouteStage, type RouteStep } from "@/lib/timetable/swapRoute";
+import SwapArrows from "./SwapArrows";
 import SubjectTeacherDialog from "./SubjectTeacherDialog";
 import NotifyCheck from "@/components/NotifyCheck";
 import PcOnly from "@/components/PcOnly";
@@ -106,8 +106,8 @@ const STORE = "swap-draft-v1";
 const PARKED = "swap-draft-parked-v1";
 const DAYS = ["월", "화", "수", "목", "금"];
 const CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩";
-/** 노란 칸 안내 창: n번 수업(고른 수업)을 (d, p)로 보내면 mover 를 이어서 옮겨야 한다. busy 와 other 가 같은 선생님·같은 시간이라 겹친다 */
-type ChainGuide = { d: string; p: number; n: number; mover: Occurrence; busy: Occurrence; other: Occurrence; displaced: boolean };
+/** 이어 옮기기에서 번호가 붙은 칸 하나: ① 처음 고른 수업, ② 노랑 칸, ③ 다음 칸 … */
+type RouteCell = { n: number; tone: string; cls: string; what: string; who: string; classIds: number[]; /** 누르면 남길 단계 수(-1: 고른 수업까지 풀기) */ back: number };
 /** 추천 목록에서 마우스를 올린 방법 */
 type Hover = { nums: Map<string, number>; targets: { date: string; period: number; occ: Occurrence; n: number }[] };
 
@@ -257,10 +257,15 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** 추천 목록 펼침 */
   /** 노란 칸을 눌렀을 때: 함께 옮길 방법 목록 */
   const [chainPick, setChainPick] = useState<{ d: string; p: number; plans: ChainPlan[] } | null>(null);
-  /** 노란 칸을 눌렀을 때 먼저 보여 주는 안내 창(여러 번 바꾸기) */
-  const [chainGuide, setChainGuide] = useState<ChainGuide | null>(null);
-  /** 여러 번 바꾸기 중 지나온 단계(되돌리기·추천에 쓴다). 마지막 단계의 옮길 수업이 지금 고른 수업이다 */
-  const [trail, setTrail] = useState<{ prevDraft: Draft; prevKey: string; d: string; p: number; moverKey: string }[]>([]);
+  /**
+   * 이어 옮기기: 처음 고른 수업(key)을 노랑 칸으로 보낸 뒤 겹친 수업을 옮겨 가는 단계들.
+   * 다 풀려 '이대로 바꾸기'를 누르기 전에는 바꾸는 내용(draft)을 건드리지 않는다. 고른 수업이나 바꾸는 내용이 달라지면 저절로 무효.
+   * open 은 멀리 떨어진 두 주를 나란히 보려고 자동으로 접었을 때 펼친 주
+   */
+  const [routeState, setRoute] = useState<{ key: string; draft: Draft; steps: RouteStep[]; open: string[] | null } | null>(null);
+  const route = routeState && routeState.key === sourceKey && routeState.draft === draft && routeState.steps.length ? routeState : null;
+  /** 직접 펼치고 접은 주(고른 주가 달라지면 무효). 없으면 앞에서부터 화면에 들어가는 만큼 */
+  const [openPick, setOpenPick] = useState<{ of: string; list: string[] } | null>(null);
   /** 추천마다 "결과 보기" 상태(바뀐 뒤 모습인지, 다시 움직일 때 바뀌는 값) */
   const [planView, setPlanView] = useState<Record<number, { after: boolean; token: number }>>({});
   const [hover, setHover] = useState<Hover | null>(null);
@@ -285,16 +290,17 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       if (e.key !== "Escape") return;
       if (eventDlg) return; // 행사 처리 창은 스스로 닫는다
       if (menu) setMenu(null);
-      else if (chainGuide) setChainGuide(null);
       else if (chainPick) {
         setChainPick(null);
         setHover(null);
       } else if (coverKey) setCoverKey(null);
+      else if (route) stepBack();
       else if (sourceKey) setSourceKey(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [menu, chainGuide, chainPick, coverKey, sourceKey, eventDlg]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menu, chainPick, coverKey, sourceKey, eventDlg, routeState, draft]);
   useEffect(() => {
     // 주 목록을 이번 주가 보이게 내려 둔다
     const box = weekListRef.current;
@@ -370,23 +376,31 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   );
   const toMove = useMemo(() => needsMove(cur, draft), [cur, draft]);
   const toMoveKeys = useMemo(() => new Set(toMove.map((o) => o.key)), [toMove]);
-  const source = useMemo(() => {
+  /** 처음 고른 수업(코티칭이면 여럿) */
+  const first = useMemo(() => {
     const o = sourceKey ? curByKey.get(sourceKey) : undefined;
     return o ? setMembersOf(cur, o) : null;
   }, [sourceKey, curByKey, cur]);
+  const firstKeys = useMemo(() => new Set(first?.map((o) => o.key) ?? []), [first]);
+  /** 이어 옮기기의 단계별 모습. 마지막 단계에 옮길 수업이 없으면 다 풀린 것 */
+  const stages = useMemo<RouteStage[]>(() => routeStages(base, data.lessons, { draft, cur, source: first }, route?.steps ?? []), [base, data.lessons, draft, cur, first, route]);
+  const done = !!route && !stages.at(-1)!.source;
+  /** 지금 칸을 고르고 있는 단계(다 풀렸으면 마지막 칸을 다른 칸으로 바꿔 고를 수 있게 그 앞 단계) */
+  const stage = stages[stages.length - (done ? 2 : 1)];
+  const source = stage.source;
   const sourceKeys = useMemo(() => new Set(source?.map((o) => o.key) ?? []), [source]);
   /** 창체 과목(관리 화면의 '창체' 표시) */
   const creativeSubjects = useMemo(() => new Set(data.subjects.filter((x) => x.creative).map((x) => x.id)), [data.subjects]);
   const isCreative = (o: Occurrence) => creativeSubjects.has(o.subjectId);
   /** 창체 칸: 맞바뀔 수업이 창체이면 초록·노랑으로 칠하지 않는다(눌러서 바꿀 수는 있음) */
-  const quietSlot = (d: string, p: number) => !!source && swapPartners(cur, source, d, p).some(isCreative);
+  const quietSlot = (d: string, p: number) => !!source && swapPartners(stage.cur, source, d, p).some(isCreative);
   const verdicts = useMemo(() => {
     const m = new Map<string, SlotVerdict>();
     if (!source) return m;
     // 그날 교시가 없는 시간(예: 금요일 7교시)도 예외 수업으로 옮길 수 있게 한 주 최대 교시까지
-    for (const d of data.dates) for (let p = 1; p <= maxPeriods(data.settings); p++) m.set(`${d}#${p}`, evaluateSlot(base, cur, ctx, draft, source, d, p));
+    for (const d of data.dates) for (let p = 1; p <= maxPeriods(data.settings); p++) m.set(`${d}#${p}`, evaluateSlot(base, stage.cur, ctx, stage.draft, source, d, p));
     return m;
-  }, [source, base, cur, ctx, draft, data.dates, data.settings]);
+  }, [source, stage, base, ctx, data.dates, data.settings]);
 
   const pendingKeySet = useMemo(() => new Set(data.pending.flatMap((r) => r.ops.map((op) => `${op.lessonId}@${op.date}`))), [data.pending]);
   const draftTeachers = useMemo(() => new Set(Object.keys(draft).flatMap((k) => [baseByKey.get(k)?.teacherId, curByKey.get(k)?.teacherId]).filter((x): x is number => x != null)), [draft, baseByKey, curByKey]);
@@ -431,7 +445,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
 
   /* ── 동작 ── */
   function select(o: Occurrence, from: "teacher" | "class") {
-    if (sourceKeys.has(o.key)) {
+    if (firstKeys.has(o.key)) {
       setSourceKey(null);
       return;
     }
@@ -457,7 +471,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       return;
     }
     setNotice(null);
-    setTrail([]);
     setSourceKey(o.key);
     if (from === "teacher") setClassId(mainClassOf(o));
     else if (o.teacherId && !o.groupName) setTeacherId(o.teacherId);
@@ -474,83 +487,69 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /**
-   * 고른 수업을 (d, p)로 보냈을 때: 바뀐 내용과, 시간이 겹쳐 이어서 옮길 수업(없으면 null).
-   * 이어서 옮길 수업은 누른 칸에 있다가 맞바뀐 수업을 먼저 고른다(겹친 선생님의 원래 수업이 아니라).
-   */
-  function stepAt(d: string, p: number) {
-    const src = source!;
-    const changes = slotChanges(cur, draft, src, d, p);
-    const next = mergeDraft(draft, changes);
-    const after = applyDraft(base, next, data.lessons);
-    const changed = new Set(changes.map((c) => c.key));
-    const pairs = overlapPairs(after, next);
-    const pair = pairs.find(([o]) => changed.has(o.key) && !sourceKeys.has(o.key)) ?? pairs.find(([o]) => changed.has(o.key)) ?? pairs[0];
-    const mover = pair ? (sourceKeys.has(pair[0].key) ? pair[1] : pair[0]) : null;
-    return { next, pair, mover, displaced: !!pair && mover === pair[0] };
-  }
+  const nextAt = (d: string, p: number) => nextStage(base, data.lessons, stage, { d, p }, draft);
 
+  /** 옮길 칸을 눌렀을 때. 한 번에 끝나면 바로 바꾸는 내용에 넣고, 이어서 옮길 수업이 있으면 번호와 화살표로 단계를 쌓는다 */
   function place(d: string, p: number) {
     if (!source || !sourceKey) return;
-    setChainGuide(null);
-    const { next, mover } = stepAt(d, p);
-    setHistory((h) => [...h, draft]);
-    setDraft(next);
-    if (mover) {
-      // 여러 번 바꾸기: 시간이 겹친 수업으로 바로 넘어간다
-      setTrail((t) => [...t, { prevDraft: draft, prevKey: sourceKey, d, p, moverKey: mover.key }]);
-      if (mover.teacherId) setTeacherId(mover.teacherId);
-      setClassId(mainClassOf(mover));
-      setSourceKey(mover.key);
-      setNotice(null);
+    const next = nextAt(d, p);
+    const steps = (route?.steps ?? []).slice(0, stages.length - (done ? 2 : 1));
+    setNotice(null);
+    if (!next.source && !steps.length) {
+      setHistory((h) => [...h, draft]);
+      setDraft(next.draft);
+      setSourceKey(null);
       return;
     }
+    // 멀리 떨어진 주(예: 2주 → 6주)로 가면 사이의 주를 접어 두 주를 나란히 보여 준다
+    let open = route?.open ?? null;
+    if (!steps.length && data.chosen.length > cap) {
+      const [a, b] = [weekStart(first![0].date), weekStart(d)];
+      if (Math.abs(data.chosen.indexOf(a) - data.chosen.indexOf(b)) > 1) open = [a, b];
+    }
+    setRoute({ key: sourceKey, draft, steps: [...steps, { d, p }], open });
+    if (next.source) setClassId(mainClassOf(next.source[0]));
+  }
+
+  /** 노랑 칸: 이어서 옮길 수업으로 넘어간다. 겹친 수업이 없는 노랑(드묾)은 함께 바꿀 방법 목록으로 */
+  function placeChain(d: string, p: number) {
+    if (nextAt(d, p).source) place(d, p);
+    else openChain(d, p);
+  }
+
+  /** 이어 옮기기를 n단계까지만 남긴다 */
+  function backTo(n: number) {
+    if (!route) return;
+    if (n < 0) return setSourceKey(null);
+    setRoute({ ...route, steps: route.steps.slice(0, n), open: n ? route.open : null });
+    const s = stages[n].source;
+    if (s) setClassId(mainClassOf(s[0]));
+    setNotice(null);
+  }
+  const stepBack = () => backTo((route?.steps.length ?? 0) - 1);
+
+  /** '이대로 바꾸기': 다 풀린 이어 옮기기를 바꾸는 내용에 넣는다 */
+  function commitRoute() {
+    if (!route || !done) return;
+    setHistory((h) => [...h, draft]);
+    setDraft(stages.at(-1)!.draft);
+    if (route.open) setOpenPick({ of: data.chosen.join(), list: route.open });
     setSourceKey(null);
-    setNotice(trail.length ? `다 풀렸습니다. 아래에서 확인하고 ${data.role === "admin" ? "확정" : "교체 신청"}을 누르세요.` : null);
-    setTrail([]);
+    setNotice(`${`수업 ${stages.at(-1)!.cur.filter((o) => { const b = curByKey.get(o.key); return b && (b.date !== o.date || b.period !== o.period); }).length}개`}를 바꾸는 내용에 넣었습니다. 아래에서 확인하고 ${data.role === "admin" ? "확정" : "교체 신청"}을 누르세요.`);
   }
 
-  /** 노란 칸을 누르면: 어느 수업을 이어서 옮겨야 하는지 먼저 알려 준다 */
-  function openGuide(d: string, p: number) {
-    if (!source) return;
-    const { pair, mover, displaced } = stepAt(d, p);
-    if (!pair || !mover) return openChain(d, p);
-    setNotice(null);
-    setChainGuide({ d, p, n: trail.length + 1, mover, other: pair[1], busy: pair[0], displaced });
-  }
-
-  /** 여러 번 바꾸기 중: 바로 앞 단계(노란 칸 누르기 전)로 돌아간다 */
-  function stepBack() {
-    const last = trail.at(-1);
+  /** 이어 옮기기 중 '시간표 추천': 앞 단계로 돌아가 그때 누른 노랑 칸의 추천 목록을 연다 */
+  function recommendFromRoute() {
+    const last = route?.steps.at(-1);
     if (!last) return;
-    setDraft(last.prevDraft);
-    setHistory((h) => h.slice(0, -1));
-    setTrail((t) => t.slice(0, -1));
-    const o = applyDraft(base, last.prevDraft, data.lessons).find((x) => x.key === last.prevKey);
-    if (o?.teacherId) setTeacherId(o.teacherId);
-    if (o) setClassId(mainClassOf(o));
-    setSourceKey(last.prevKey);
-    setNotice(null);
-  }
-
-  /** 여러 번 바꾸기 중 '시간표 추천': 앞 단계로 돌아가 그때 누른 노란 칸의 추천 목록을 연다 */
-  function recommendFromTrail() {
-    const last = trail.at(-1);
-    if (!last) return;
+    const prev = stages[route!.steps.length - 1];
     stepBack();
-    const prevCur = applyDraft(base, last.prevDraft, data.lessons);
-    const o = prevCur.find((x) => x.key === last.prevKey);
-    if (o) openChain(last.d, last.p, { cur: prevCur, draft: last.prevDraft, source: setMembersOf(prevCur, o) });
+    openChain(last.d, last.p, { cur: prev.cur, draft: prev.draft, source: prev.source! });
   }
 
-  // 다른 수업을 고르거나 고른 것을 풀면 여러 번 바꾸기 단계도 끝난다
-  useEffect(() => {
-    if (trail.length && sourceKey !== trail.at(-1)!.moverKey) setTrail([]);
-  }, [sourceKey, trail]);
-  const cur0 = cur, draft0 = draft, source0 = source;
   /** 노란 칸: 함께 옮겨야 하는 수업까지 넣은 방법을 찾아 목록으로 보여 준다 */
   function openChain(d: string, p: number, at?: { cur: Occurrence[]; draft: Draft; source: Occurrence[] }) {
-    const { cur, draft, source } = at ?? { cur: cur0, draft: draft0, source: source0 };
+    const { cur, draft, source } = at ?? stage;
     if (!source) return;
     const slots = data.dates.flatMap((date) => Array.from({ length: lastMovablePeriod(data.settings, date) }, (_, i) => ({ date, period: i + 1 })));
     // 창체 수업은 함께 옮기지 않는다(누른 칸에서 맞바뀌는 같은 반 수업만 예외)
@@ -559,7 +558,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       slots,
       canMove: (o) => !isCreative(o) || partnerKeys.has(o.key),
     }).filter((plan) => !ctx.request || !requestRevertErrors(base, mergeDraft(draft, plan.changes)).length);
-    setChainGuide(null);
     setNotice(null);
     setPlanView({});
     setChainPick({ d, p, plans });
@@ -567,9 +565,9 @@ export default function SwapBoard({ data }: { data: BoardData }) {
 
   function applyPlan(plan: ChainPlan) {
     setHistory((h) => [...h, draft]);
-    setDraft(mergeDraft(draft, plan.changes));
+    setDraft(mergeDraft(stage.draft, plan.changes));
+    if (route?.open) setOpenPick({ of: data.chosen.join(), list: route.open });
     setSourceKey(null);
-    setTrail([]);
     setChainPick(null);
     setHover(null);
     setNotice(`수업 ${plan.count}개를 바꾸는 내용에 넣었습니다. 마음에 안 들면 "하나 되돌리기"를 누르세요.`);
@@ -585,10 +583,14 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   }
 
   function clickCell(view: "teacher" | "class", d: string, p: number, occs: Occurrence[], e: React.MouseEvent) {
-    const v = verdicts.get(`${d}#${p}`);
-    if (source && v?.kind === "chain" && !occs.some((o) => sourceKeys.has(o.key))) return openGuide(d, p);
-    if (source && v && v.kind !== "blocked" && !occs.some((o) => sourceKeys.has(o.key))) return place(d, p);
-    if (source && v?.kind === "blocked" && !occs.some((o) => sourceKeys.has(o.key))) return setNotice(`그 칸으로는 옮길 수 없습니다: ${v.reasons[0]}`);
+    const v = verdicts.get(slotKey(d, p));
+    // 번호가 붙은 칸을 다시 누르면 그 앞 단계로 돌아간다
+    const numbered = routeCells?.get(slotKey(d, p));
+    if (numbered) return backTo(numbered.back);
+    const onSource = !route && occs.some((o) => sourceKeys.has(o.key));
+    if (source && v?.kind === "chain" && !onSource) return placeChain(d, p);
+    if (source && v && v.kind !== "blocked" && !onSource) return place(d, p);
+    if (source && v?.kind === "blocked" && !onSource) return setNotice(`그 칸으로는 옮길 수 없습니다: ${v.reasons[0]}`);
     // 세트수업 여러 과목이 한 칸에 있으면 어느 과목인지 고르게 한다
     if (occs.length > 1 && occs.every(isFixedSet)) {
       e.stopPropagation();
@@ -599,7 +601,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
 
   const sourceOcc = source?.[0];
   function undo() {
-    if (trail.length) return stepBack();
+    if (route) return stepBack();
     setDraft(history.at(-1) ?? {});
     setHistory((h) => h.slice(0, -1));
     setSourceKey(null);
@@ -622,7 +624,6 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   }
 
   function clearAll() {
-    setTrail([]);
     setDraft({});
     setHistory([]);
     setSourceKey(null);
@@ -765,8 +766,11 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   const teacherGroups = groupTeachersByDept(activeTeachers);
   /** 관리자가 복무를 적을 수 있는 선생님: 바꾸는 수업의 원래 선생님들 */
   const absenceTeachers = [...new Set(draftOps.map(([k]) => baseByKey.get(k)?.teacherId).filter((x): x is number => x != null))];
-  const shownWeeks = data.chosen;
   const gridBoxRef = useRef<HTMLDivElement>(null);
+  const boxW = useBoxWidth(gridBoxRef);
+  /** 옆으로 밀지 않고 펼칠 수 있는 주 수. 3주까지는 접지 않고, 4주부터는 접힌 주의 띠 자리까지 넣어 잰다(적어도 2주) */
+  const total = data.chosen.length;
+  const cap = total <= 3 ? 3 : !boxW ? 3 : Math.max(2, Math.min(total, Math.floor((boxW - 12 - total * STRIP_W) / (PERIOD_W + 5 * MIN_DAY_W - STRIP_W))));
   const kind = draftOps.length ? draftKind(base, draft) : null;
   const kindWord = kind === "cycle" ? `선생님 ${new Set(draftOps.map(([k]) => baseByKey.get(k)?.teacherId)).size}분이 돌려 바꾸기` : kind ? KIND_WORD[kind] : "";
   /** 알림을 받을 선생님 수(바뀌기 전·후 담당) */
@@ -796,18 +800,105 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** 고른 수업을 (d, p)로 보내면 맞바뀌는 상대: "↔ 정형준 통합과학" / 빈 시간 */
   const partnerOf = (d: string, p: number) => {
     if (!source) return undefined;
-    const ps = swapPartners(cur, source, d, p);
-    if (!ps.length) return { cls: classOf(source[0]), what: "빈 시간", short: "↔ 빈 시간", long: `${slotText(d, p)}는 ${classOf(source[0])} 반이 빈 시간이라 그대로 옮깁니다.` };
+    const ps = swapPartners(stage.cur, source, d, p);
+    if (!ps.length) return { cls: classOf(source[0]), what: "빈 시간", who: "", short: "↔ 빈 시간", long: `${slotText(d, p)}는 ${classOf(source[0])} 반이 빈 시간이라 그대로 옮깁니다.` };
     const one = ps[0];
     const who = ps.length > 1 && ps.every((x) => x.groupName && x.groupName === one.groupName) ? setLabel(one.groupName!) : names.teacher(one.teacherId);
     return {
       cls: classOf(one),
       what: subj(one),
+      who,
       short: `↔ ${who}`,
       long: `${slotText(d, p)} ${classOf(one)} ${ps.map((x) => `${subj(x)}(${names.teacher(x.teacherId)} 선생님)`).join(", ")}과 맞바꿉니다.`,
     };
   };
 
+  /* ── 이어 옮기기: 번호 칸과 화살표 ── */
+  const cellOf = (o: Occurrence) => ({ cls: classOf(o), what: subj(o), who: names.teacher(o.teacherId), classIds: o.classIds });
+  const routeCells = (() => {
+    if (!route || !first) return null;
+    const m = new Map<string, RouteCell>();
+    const add = (k: string, c: Omit<RouteCell, "n">) => {
+      if (!m.has(k)) m.set(k, { ...c, n: m.size + 1 });
+    };
+    add(slotKey(first[0].date, first[0].period), { ...cellOf(first[0]), tone: "tile-src", back: -1 });
+    route.steps.forEach((s, i) => {
+      const next = stages[i + 1];
+      const k = slotKey(s.d, s.p);
+      if (next?.source) add(k, { ...cellOf(next.source[0]), tone: "tile-chain tile-up", back: i });
+      else {
+        // 마지막 칸: 고른 수업과 맞바뀌는 수업(없으면 빈 시간)
+        const pt = partnerOf(s.d, s.p);
+        if (pt) add(k, { cls: pt.cls, what: pt.what, who: pt.who, classIds: source?.[0].classIds ?? [], tone: "tile-ok tile-up", back: i });
+      }
+    });
+    return m;
+  })();
+  /** 마우스를 올린 칸으로 보내면 생길 화살표까지. 다 풀렸으면 정해진 화살표만 */
+  const arrowsFor = (hov: string | null): { list: RouteArrow[]; lit: string[] | null } => {
+    if (!first) return { list: [], lit: null };
+    const fixed = route ? routeArrows(cur, stages.at(-1)!) : [];
+    const numbered = [...(routeCells?.keys() ?? [slotKey(first[0].date, first[0].period)])];
+    if (done) return { list: fixed, lit: numbered };
+    if (!hov || !source || routeCells?.has(hov)) return { list: fixed, lit: null };
+    const v = verdicts.get(hov);
+    if (!v || v.kind === "blocked") return { list: fixed, lit: null };
+    const [d, p] = hov.split("#");
+    return { list: routeArrows(cur, nextAt(d, Number(p))), lit: [...numbered, hov] };
+  };
+
+  /* ── 주 접기: 화면에 들어가는 만큼만 펼치고 나머지는 가는 띠로 ── */
+  const wide = data.chosen.join();
+  const open = route?.open ?? (openPick?.of === wide && openPick.list.length ? openPick.list : data.chosen.slice(0, cap));
+  const keepOpen = new Set([...(routeCells?.keys() ?? []), ...(first ? [first[0].date] : [])].map((k) => weekStart(k.slice(0, 10))));
+  const setOpen = (list: string[]) => (route?.open ? setRoute({ ...route, open: list }) : setOpenPick({ of: wide, list }));
+  function foldWeek(w: string) {
+    if (keepOpen.has(w)) return setNotice("고른 수업이 있는 주는 접을 수 없습니다.");
+    if (open.length > 1) setOpen(open.filter((x) => x !== w));
+  }
+  function unfoldWeek(w: string) {
+    const far = (x: string) => Math.abs(data.chosen.indexOf(x) - data.chosen.indexOf(w));
+    const list = [...open, w];
+    while (list.length > cap) {
+      // 자리가 모자라면 가장 먼 주를 접는다(고른 수업이 있는 주는 남긴다)
+      const drop = list.filter((x) => x !== w && !keepOpen.has(x)).sort((a, b) => far(b) - far(a))[0];
+      if (!drop) break;
+      list.splice(list.indexOf(drop), 1);
+    }
+    setOpen(list);
+  }
+  /** 옮길 수 있는 칸 수(접힌 주의 띠와 안내 줄에 적는다) */
+  const countIn = (dates: string[]) => {
+    let ok = 0, chain = 0;
+    if (source)
+      for (const d of dates)
+        for (let p = 1; p <= maxP; p++) {
+          const v = verdicts.get(slotKey(d, p));
+          if (!v || v.kind === "blocked" || routeCells?.has(slotKey(d, p)) || quietSlot(d, p)) continue;
+          if (v.kind === "ok") ok++;
+          else chain++;
+        }
+    return { ok, chain };
+  };
+  const boardProps = {
+    shownWeeks: data.chosen,
+    open,
+    onFold: foldWeek,
+    onUnfold: unfoldWeek,
+    count: source ? (w: string) => countIn(data.dates.filter((d) => weekStart(d) === w)) : undefined,
+    boxRef: gridBoxRef,
+    data,
+    maxP,
+    classLabel: names.classes,
+    quiet: quietSlot,
+    verdicts,
+    sourceKeys: firstKeys,
+    toMoveKeys,
+    draft,
+    pendingKeySet,
+    hover,
+    arrowsFor,
+  };
 
   // 휴대폰에서는 교체를 하지 않는다(PC에서만)
   if (phone) return <PcOnly />;
@@ -1071,43 +1162,12 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           onClose={() => setCoverKey(null)}
         />
       )}
-      {chainGuide && sourceOcc && (() => {
-        const g = chainGuide;
-        const who = (o: Occurrence) => `${names.teacher(o.teacherId)} 선생님 ${classOf(o)} ${subj(o)}`;
-        const moverName = `${names.teacher(g.mover.teacherId)} 선생님`;
-        return (
-          // 바깥을 눌러도 닫히지 않는다(취소·Esc로만)
-          <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/10 p-4 pt-24">
-            <div role="dialog" aria-label="여러 번 바꾸기 안내" className="card w-full max-w-2xl shadow-xl">
-              <div className="rounded-lg border-2 border-signal bg-[#fff4ef] px-4 py-3.5">
-                <p className="text-lg leading-snug font-bold">
-                  {g.displaced ? "선택하신" : "겹치는"} <span className="bg-yellow-200 px-1">{who(g.mover)}</span> 수업을
-                  <br />
-                  어디로 옮길지 클릭해 주세요.
-                </p>
-              </div>
-              <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                <button type="button" className="btn text-muted" onClick={() => setChainGuide(null)}>
-                  취소
-                </button>
-                <span className="flex-1" />
-                <button type="button" className="btn" title="함께 옮길 방법을 찾아 목록으로 보여 줍니다" onClick={() => openChain(g.d, g.p)}>
-                  시간표 추천
-                </button>
-                <button type="button" className="btn-primary" autoFocus onClick={() => place(g.d, g.p)}>
-                  {moverName} 시간표로 →
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
       {chainPick && sourceOcc && (
         <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/10 p-4 pt-10" onClick={() => (setChainPick(null), setHover(null))}>
           <div role="dialog" aria-label="함께 바꿀 방법" className="card max-h-[80vh] w-full max-w-3xl space-y-3 overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-wrap items-center gap-2">
               <div className="h2">함께 바꿀 방법</div>
-              <button type="button" className="btn ml-auto" onClick={placeByHand} title="지금처럼 이 칸으로 맞바꾼 뒤, 겹친 수업을 한 칸씩 직접 옮깁니다">
+              <button type="button" className="btn ml-auto" onClick={placeByHand} title="이 칸으로 보낸 뒤, 겹친 수업이 갈 칸을 시간표에서 직접 고릅니다">
                 직접 바꾸기
               </button>
             </div>
@@ -1229,8 +1289,22 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         </details>
       </div>
       {/* 선생님·학급 고르는 줄 아래 한 줄: 수업을 고르기 전에는 할 일 안내, 고르면 칸 색 설명(같은 높이라 시간표가 밀리지 않는다) */}
-      <p className="flex min-h-7 flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted" aria-live="polite">
-        {!sourceOcc ? (
+      <div className="flex min-h-[46px] flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted" aria-live="polite">
+        {route && routeCells ? (
+          <RouteBar
+            cells={[...routeCells].map(([k, c]) => ({ ...c, when: slotText(k.slice(0, 10), Number(k.slice(11))) }))}
+            // 마지막 칸의 수업이 가는 번호 칸(빈 시간으로 끝나면 없음). 보통 ①, 4번 이동이면 다른 번호일 수 있다
+            back={(() => {
+              const last = [...routeCells.keys()].at(-1)!;
+              const a = done ? routeArrows(cur, stages.at(-1)!).find((x) => x.from === last || (x.two && x.to === last)) : undefined;
+              return a && routeCells.get(a.from === last ? a.to : a.from)?.n;
+            })()}
+            ask={done || !sourceOcc ? null : { who: `${names.teacher(sourceOcc.teacherId)} 선생님 ${classOf(sourceOcc)} ${subj(sourceOcc)}`, ...countIn(data.dates) }}
+            onCommit={commitRoute}
+            onBack={stepBack}
+            onRecommend={recommendFromRoute}
+          />
+        ) : !sourceOcc ? (
           <span className="inline-flex items-center gap-2 rounded-md border border-[#ffc2ad] bg-signal-soft px-3 py-0.5 text-[15px] text-ink">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-signal" />
             <b>교체할 시간을 클릭하세요.</b>
@@ -1263,40 +1337,18 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             <span>Esc를 누르면 취소</span>
           </>
         )}
-      </p>
+      </div>
       {/* 안내 글상자: 선생님·학급 고르는 줄 바로 아래 */}
-      {trail.length > 0 && sourceOcc && sourceKey === trail.at(-1)!.moverKey ? (
-        <div role="status" className="box-warn flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 text-[15px]">
-          <span className="min-w-0 flex-1">
-            <b>
-              {CIRCLED[trail.length] ?? `(${trail.length + 1})`} {names.teacher(sourceOcc.teacherId)} 선생님 {classOf(sourceOcc)} {subj(sourceOcc)}
-            </b>{" "}
-            수업(지금 {slotText(sourceOcc.date, sourceOcc.period)})을 옮길 칸을 누르세요. 초록 칸은 바로 끝나고, 노랑 칸은 한 번 더 옮깁니다.
-          </span>
-          <span className="flex gap-3 text-sm whitespace-nowrap">
-            <button type="button" className="underline" onClick={recommendFromTrail} title="앞에서 누른 노랑 칸으로 함께 옮길 방법을 찾아 목록으로 보여 줍니다">
-              시간표 추천
-            </button>
-            <button type="button" className="underline" onClick={stepBack}>
-              하나 되돌리기
-            </button>
-          </span>
+      {notice && (
+        <div role="status" className="box-warn px-4 py-3 text-[15px] whitespace-pre-line">
+          {notice}
         </div>
-      ) : (
-        notice && (
-          <div role="status" className="box-warn px-4 py-3 text-[15px] whitespace-pre-line">
-            {notice}
-          </div>
-        )
       )}
 
       <div ref={gridBoxRef} className="min-w-0 space-y-4">
         <BoardGrid
-          shownWeeks={shownWeeks}
-          boxRef={gridBoxRef}
+          {...boardProps}
           title={`${names.teacher(teacherId)} 선생님 시간표`}
-          data={data}
-          maxP={maxP}
           cellOccs={(d, p) => (bySlot.get(`${d}#${p}`) ?? []).filter((o) => o.teacherId === teacherId)}
           render={(o) => ({ title: classOf(o), sub: subj(o), badge: o.groupName ? (o.classIds.length > 1 ? setLetter(o.groupName) : "코") : undefined, square: !!o.groupName && o.classIds.length === 1 })}
           // 복무는 그 선생님 수업이 있던 칸에만(공강 시간에는 적지 않음)
@@ -1309,11 +1361,9 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           partner={partnerOf}
           trace={traceOf}
           onMenu={(e, occs, d, p, evs) => openMenu(e, occs, d, p, evs, "teacher")}
-          classLabel={names.classes}
           events={(d, p, occs) => eventsForCell(data.events, d, p, [...new Set(occs.flatMap((o) => o.classIds))], gradeOf)}
           owns={(o) => o.teacherId === teacherId}
-          quiet={quietSlot}
-          {...{ verdicts, sourceKeys, toMoveKeys, draft, pendingKeySet, hover }}
+          routeCells={routeCells}
         />
         {/* 학급 시간표: 기본은 접어 두고 누르면 펼친다(마지막 상태를 기억) */}
         <button
@@ -1329,11 +1379,8 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         </button>
         {showClass && (
         <BoardGrid
-          shownWeeks={shownWeeks}
-          boxRef={gridBoxRef}
+          {...boardProps}
           title={`${names.classes([classId])} 학급 시간표`}
-          data={data}
-          maxP={maxP}
           cellOccs={(d, p) => (bySlot.get(`${d}#${p}`) ?? []).filter((o) => o.classIds.includes(classId))}
           render={(o, all) =>
             o.groupName && all.length > 1 && all.every((x) => x.groupName === o.groupName)
@@ -1344,11 +1391,13 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           }
           onCell={(d, p, occs, e) => clickCell("class", d, p, occs, e)}
           onMenu={(e, occs, d, p, evs) => openMenu(e, occs, d, p, evs, "class")}
-          classLabel={names.classes}
           events={(d, p) => eventsForCell(data.events, d, p, [classId], gradeOf)}
           owns={(o) => o.classIds.includes(classId)}
-          quiet={quietSlot}
-          {...{ verdicts, sourceKeys, toMoveKeys, draft, pendingKeySet, hover }}
+          routeCells={routeCells && new Map([...routeCells].filter(([, c]) => c.classIds.includes(classId)))}
+          arrowsFor={(hov) => {
+            const a = arrowsFor(hov);
+            return { ...a, list: a.list.filter((x) => x.classIds.includes(classId)) };
+          }}
         />
         )}
 
@@ -1552,6 +1601,10 @@ export default function SwapBoard({ data }: { data: BoardData }) {
 
 /** 요일 칸 너비: 고른 주가 모두 한눈에 들어오게 나누되 MIN_DAY_W 보다 좁아지면 옆으로 민다. 1·2주는 원래 너비(94px)까지만 */
 const MIN_DAY_W = 72;
+/** 교시 번호 칸 너비 */
+const PERIOD_W = 30;
+/** 접힌 주의 띠 너비 */
+const STRIP_W = 56;
 function dayWidth(box: number, weeks: number, periodW: number): number {
   const max = weeks >= 3 ? 120 : 94;
   if (!box || !weeks) return 94;
@@ -1605,8 +1658,17 @@ function useTileMoves(ref: React.RefObject<HTMLTableElement | null>, scope: stri
 }
 
 function BoardGrid(props: {
-  /** 보여 줄 주 */
+  /** 보여 줄 주(접힌 주 포함) */
   shownWeeks: string[];
+  /** 그중 펼친 주. 나머지는 가는 띠로 */
+  open: string[];
+  onFold: (week: string) => void;
+  onUnfold: (week: string) => void;
+  /** 수업을 골랐을 때 그 주의 옮길 수 있는 칸 수 */
+  count?: (week: string) => { ok: number; chain: number };
+  /** 이어 옮기기의 번호 칸 */
+  routeCells: Map<string, RouteCell> | null;
+  arrowsFor: (hov: string | null) => { list: RouteArrow[]; lit: string[] | null };
   /** 표가 들어갈 자리(칸 너비를 이 폭에 맞춘다) */
   boxRef: React.RefObject<HTMLDivElement | null>;
   title: string;
@@ -1620,7 +1682,7 @@ function BoardGrid(props: {
   blocked?: (d: string, p: number) => string | undefined;
   onCell: (d: string, p: number, occs: Occurrence[], e: React.MouseEvent) => void;
   /** 초록·노랑 칸에 적을 맞바꿀 상대(선생님 시간표에서만). 없으면 "바꾸기 가능"만 */
-  partner?: (d: string, p: number) => { cls: string; what: string; short: string; long: string } | undefined;
+  partner?: (d: string, p: number) => { cls: string; what: string; who: string; short: string; long: string } | undefined;
   onMenu: (e: React.MouseEvent, occs: Occurrence[], d: string, p: number, evs: SchoolEvent[]) => void;
   /** 창체 칸: 초록·노랑으로 칠하지 않는다 */
   quiet?: (d: string, p: number) => boolean;
@@ -1640,13 +1702,13 @@ function BoardGrid(props: {
   owns: (o: Occurrence) => boolean;
 }) {
   const { data, verdicts, sourceKeys, toMoveKeys, draft } = props;
-  const weeks = props.shownWeeks;
+  const weeks = props.shownWeeks.filter((w) => props.open.includes(w));
+  const strips = props.shownWeeks.length - weeks.length;
   const dates = data.dates.filter((d) => weeks.some((w) => d >= w && d <= addDays(w, 6)));
   const weekNo = new Map(data.weeks.map((w) => [w.monday, w.no]));
   // 모든 요일 칸을 같은 너비로(내용 길이에 따라 넓어지지 않게). 너비는 화면 폭에 맞춰 3주가 한눈에 들어오게
-  const PERIOD_W = 30;
   // 판 좌우 여백(px-1.5)만큼 뺀 너비를 나눈다
-  const DAY_W = dayWidth(Math.max(0, useBoxWidth(props.boxRef) - 12), weeks.length, PERIOD_W);
+  const DAY_W = dayWidth(Math.max(0, useBoxWidth(props.boxRef) - 12 - strips * STRIP_W), weeks.length, PERIOD_W);
   const tableRef = useRef<HTMLTableElement>(null);
   useTileMoves(tableRef, `${props.title}|${weeks.join()}|${DAY_W}`, draft);
   const periods = Array.from({ length: props.maxP }, (_, i) => i + 1);
@@ -1654,17 +1716,30 @@ function BoardGrid(props: {
     <div className="board w-fit max-w-full rounded-xl px-1.5 pb-2.5">
       <div className="jua px-3 pt-2.5 pb-0.5 text-[19px]">{props.title}</div>
       <div className="overflow-x-auto">
-        <table ref={tableRef} className={`table-fixed border-collapse leading-tight text-[13px]`} style={{ width: weeks.length * (PERIOD_W + 5 * DAY_W) }}>
+        <SwapArrows arrowsFor={props.arrowsFor}>
+        <table ref={tableRef} className={`table-fixed border-collapse leading-tight text-[13px]`} style={{ width: weeks.length * (PERIOD_W + 5 * DAY_W) + strips * STRIP_W }}>
           <colgroup>
-            {weeks.map((w) => [<col key={`p${w}`} style={{ width: PERIOD_W }} />, ...[0, 1, 2, 3, 4].map((i) => <col key={`${w}-${i}`} style={{ width: DAY_W }} />)])}
+            {props.shownWeeks.map((w) =>
+              weeks.includes(w) ? [<col key={`p${w}`} style={{ width: PERIOD_W }} />, ...[0, 1, 2, 3, 4].map((i) => <col key={`${w}-${i}`} style={{ width: DAY_W }} />)] : <col key={w} style={{ width: STRIP_W }} />,
+            )}
           </colgroup>
-          <thead>
+          {/* 접힌 주의 띠가 제목 줄부터 끝까지 한 칸으로 이어지도록 제목 줄도 tbody 에 둔다 */}
+          <tbody>
             <tr>
-              {weeks.map((w) => (
-                <th key={w} colSpan={6} className="jua px-2 py-1 text-center text-lg font-normal">
-                  {weekNo.get(w)}주 <span className="mono ml-1 text-[14px] font-normal text-muted">{md(w)}~{md(addDays(w, 4))}</span>
-                </th>
-              ))}
+              {props.shownWeeks.map((w) =>
+                weeks.includes(w) ? (
+                  <th key={w} scope="colgroup" colSpan={6} className="jua px-2 py-1 text-center text-lg font-normal">
+                    {weekNo.get(w)}주 <span className="mono ml-1 text-[14px] font-normal text-muted">{md(w)}~{md(addDays(w, 4))}</span>
+                    {weeks.length > 1 && (
+                      <button type="button" className="ml-2 rounded-md bg-[#c9dbe7] px-2 py-0.5 align-[3px] font-sans text-[11px] font-bold text-[#3e566f] hover:bg-white print:hidden" onClick={() => props.onFold(w)} aria-label={`${weekNo.get(w)}주 접기`}>
+                        접기
+                      </button>
+                    )}
+                  </th>
+                ) : (
+                  <WeekStrip key={w} no={weekNo.get(w)} week={w} rows={props.maxP + 2} count={props.count?.(w)} soft={!!props.routeCells} onOpen={() => props.onUnfold(w)} />
+                ),
+              )}
             </tr>
             <tr>
               {dates.map((d, i) => [
@@ -1681,8 +1756,6 @@ function BoardGrid(props: {
                 </th>,
               ])}
             </tr>
-          </thead>
-          <tbody>
             {periods.map((p) => (
               <tr key={p}>
                 {dates.map((d, i) => {
@@ -1695,13 +1768,14 @@ function BoardGrid(props: {
                     ) : null;
                   const off = p > periodsOn(data.settings, d);
                   const occs = props.cellOccs(d, p);
-                  const v = verdicts.get(`${d}#${p}`);
+                  const rc = props.routeCells?.get(slotKey(d, p));
+                  const v = rc ? undefined : verdicts.get(slotKey(d, p));
                   // 창체 칸은 색·상대 표시 없이(누르면 그대로 옮겨진다)
                   const quiet = !!v && v.kind !== "blocked" && !!props.quiet?.(d, p);
                   const abs = off ? undefined : props.absence?.(d, p);
-                  const isSource = occs.some((o) => sourceKeys.has(o.key));
+                  const isSource = !rc && occs.some((o) => sourceKeys.has(o.key));
                   // 이 선생님의 다른 수업이 있는 칸(선생님 시간표): 노랑 대신 옅은 회색, 칸에는 원래 수업을 그대로 적는다(눌러서 여러 번 바꾸기는 그대로)
-                  const mine = !!props.partner && v?.kind === "chain" && !quiet && !isSource && occs.length > 0;
+                  const mine = !!props.partner && !props.routeCells && v?.kind === "chain" && !quiet && !isSource && occs.length > 0;
                   const changed = occs.some((o) => draft[o.key]);
                   const pending = occs.some((o) => props.pendingKeySet.has(o.key) || (o.overrideId != null && o.overrideId < 0));
                   const confirmed = occs.some((o) => o.overrideId != null && o.overrideId > 0);
@@ -1714,14 +1788,16 @@ function BoardGrid(props: {
                   const evs = off ? [] : props.events(d, p, occs);
                   const block = off ? undefined : props.blocked?.(d, p);
                   const dim = v?.kind === "blocked" && !isSource;
-                  const bg = isSource
+                  const bg = rc
+                    ? rc.tone
+                    : isSource
                     ? "tile-src"
                     : v?.kind === "ok" && !quiet
                       ? "tile-ok tile-live tile-pop"
                       : mine
                         ? "tile-mine tile-live"
                         : v?.kind === "chain" && !quiet
-                          ? "tile-chain tile-live tile-pop"
+                          ? `${props.routeCells ? "tile-chain-soft" : "tile-chain"} tile-live tile-pop`
                           : changed
                             ? "tile-changed"
                             : pending
@@ -1744,7 +1820,7 @@ function BoardGrid(props: {
                   // 칸보다 긴 이름은 …로 줄이므로 마우스를 올리면 전체를 보여 준다
                   const full = occs.length ? (({ title: t, sub }) => `${t} ${sub}`)(props.render(occs[0], occs)) : tr ? `원래 ${tr.title} ${tr.sub}` : "";
                   const pt = v && v.kind !== "blocked" && !isSource && !quiet && !mine ? props.partner?.(d, p) : undefined;
-                  const title = [pt?.long ?? "", mine ? "수업이 있는 칸: 누르면 여러 번 바꾸기(이 수업을 이어서 옮깁니다)" : v?.kind === "chain" && !quiet ? `여러 번 바꾸기: 누르면 이어서 옮길 수업을 알려 드립니다(${v.reasons.join(" ")})` : "", full, v?.kind === "blocked" && !isSource ? `옮길 수 없음: ${v.reasons.join(" ")}` : "", block !== undefined ? `교체 불가 시간${block ? `(${block})` : ""}: 바꾸면 경고가 나옵니다` : "", pending ? "승인을 기다리는 수업" : "", confirmed ? "이미 바뀐 수업" : ""].filter(Boolean).join(" · ");
+                  const title = [rc ? "누르면 이 단계 앞으로 돌아갑니다" : "", pt?.long ?? "", mine ? "수업이 있는 칸: 누르면 이 수업을 이어서 옮깁니다" : v?.kind === "chain" && !quiet ? `여러 번 바꾸기: 누르면 밀려난 수업이 갈 칸을 이어서 고릅니다(${v.reasons.join(" ")})` : "", full, v?.kind === "blocked" && !isSource ? `옮길 수 없음: ${v.reasons.join(" ")}` : "", block !== undefined ? `교체 불가 시간${block ? `(${block})` : ""}: 바꾸면 경고가 나옵니다` : "", pending ? "승인을 기다리는 수업" : "", confirmed ? "이미 바뀐 수업" : ""].filter(Boolean).join(" · ");
                   return [
                     periodCell,
                     <td
@@ -1752,18 +1828,27 @@ function BoardGrid(props: {
                       title={title || undefined}
                       onClick={(e) => props.onCell(d, p, occs, e)}
                       onContextMenu={(e) => props.onMenu(e, occs, d, p, evs)}
-                      className={`h-[62px] p-[3px] text-center align-middle ${dim ? "cursor-not-allowed" : "cursor-pointer"}`}
+                      className={`relative h-[62px] p-[3px] text-center align-middle ${dim ? "cursor-not-allowed" : "cursor-pointer"}`}
                     >
+                      {rc && <RouteNo n={rc.n} className="absolute -top-0.5 -left-0.5 z-[9]" />}
                       <div
                         data-occ={occs[0]?.key}
-                        data-slot={`${d}#${p}`}
+                        data-slot={slotKey(d, p)}
+                        // 마우스를 올리면 화살표가 나오는 칸
+                        data-can={(v && v.kind !== "blocked" && !isSource && !quiet) || undefined}
                         // 고른 수업에서 가까운 칸부터 차례로 톡톡 나타나게
                         style={bg.includes("tile-pop") ? { animationDelay: `${((i % 5) + p) * 14}ms` } : undefined}
                         className={`tile flex min-h-[56px] flex-col justify-center px-1.5 pt-0.5 pb-1.5 ${bg} ${past ? "opacity-85" : ""} ${mustMove ? "outline-2 -outline-offset-2 outline-red-600" : ""} ${hovered ? `outline-3 -outline-offset-2 outline-blue-600 ${isSource ? "" : "bg-blue-100"}` : ""} ${targetNums.length && !hovered ? "outline-2 outline-dashed -outline-offset-2 outline-blue-600 bg-blue-50" : ""} ${evs.length ? "pt-[17px]" : ""}`}
                       >
                       {/* 행사 띠: 칸 맨 위에 떠 있게(수업과 함께 적힘) */}
                       <EventBand events={evs} classLabel={props.classLabel} className="absolute inset-x-0 top-0" />
-                      {pt ? (
+                      {rc ? (
+                        <>
+                          <div className="truncate font-semibold">{rc.cls}</div>
+                          <div className="truncate">{rc.what}</div>
+                          {rc.who && <div className="truncate text-xs font-bold">{rc.who}</div>}
+                        </>
+                      ) : pt ? (
                         // 수업을 고른 동안 옮길 수 있는 칸: 고른 반 기준(그 반이 그 시간에 듣는 수업 ↔ 맞바꿀 선생님)
                         <>
                           <div className="truncate font-semibold">{pt.cls}</div>
@@ -1797,7 +1882,7 @@ function BoardGrid(props: {
                       ) : null}
                       {/* 수업이 없는 교체 불가 칸: 가운데 사유(옮길 수 있다는 안내가 뜰 때는 그 안내를 먼저) */}
                       {bg === "hatch-block" && !occs.length && !abs && !isSource && !(v && v.kind !== "blocked" && !quiet) && <div className="-mx-1.5"><BlockTag label={block} /></div>}
-                      {abs && !pt && <div className="truncate font-bold text-signal">{abs}</div>}
+                      {abs && !pt && !rc && <div className="truncate font-bold text-signal">{abs}</div>}
                       {v && v.kind !== "blocked" && !isSource && !quiet && !mine && (
                         <div className={`truncate text-xs font-bold ${v.kind === "ok" ? "text-green-900" : "text-yellow-900"}`}>
                           {pt ? (pt.what === "빈 시간" ? "" : pt.short) : v.kind === "ok" ? (v.mode === "swap" ? "바꾸기 가능" : "옮기기 가능") : ""}
@@ -1808,12 +1893,12 @@ function BoardGrid(props: {
                           선택함
                         </div>
                       )}
-                      {pt || occs.some((o) => o.status === "self_study") ? (
+                      {pt || rc || occs.some((o) => o.status === "self_study") ? (
                         null /* 자습은 과목 자리에 '자습'으로 나온다 */
                       ) : occs.some((o) => o.substituted || (draft[o.key]?.teacherId != null && draft[o.key]!.teacherId !== o.origTeacherId)) ? (
                         <div className="text-xs font-bold">대강</div>
                       ) : null}
-                      {pending && !pt && <div className="text-xs font-bold text-amber-800">신청 중</div>}
+                      {pending && !pt && !rc && <div className="text-xs font-bold text-amber-800">신청 중</div>}
                       </div>
                     </td>,
                   ];
@@ -1822,7 +1907,106 @@ function BoardGrid(props: {
             ))}
           </tbody>
         </table>
+        </SwapArrows>
       </div>
+    </div>
+  );
+}
+
+/** 접힌 주: 가는 띠. 수업을 골랐으면 옮길 수 있는 칸 수를 적는다 */
+function WeekStrip({ no, week, rows, count, soft, onOpen }: { no: number | undefined; week: string; rows: number; count?: { ok: number; chain: number }; /** 이어 옮기는 중 */ soft: boolean; onOpen: () => void }) {
+  const chip = "min-w-8 rounded-md px-1 pt-0.5 pb-1.5 text-sm font-bold shadow-[inset_0_-3px_0_rgb(22_52_84/.2)]";
+  return (
+    <td rowSpan={rows} className="relative print:hidden">
+      <button
+        type="button"
+        onClick={onOpen}
+        title={`${no}주 펼치기`}
+        className="absolute inset-x-[5px] inset-y-1 flex flex-col items-center gap-2 rounded-lg bg-[#c9dbe7] py-3 text-[11px] leading-tight text-[#3e566f] shadow-[inset_0_-5px_0_var(--color-board-deep)] hover:bg-[#dce9f1]"
+      >
+        <span className="jua text-lg text-ink">{no}주</span>
+        <span className="mono">
+          {md(week)}
+          <br />~{md(addDays(week, 4))}
+        </span>
+        {count && count.ok > 0 && <span className={`${chip} tile-ok`} aria-label={`바로 바꿀 수 있는 칸 ${count.ok}개`}>{count.ok}</span>}
+        {count && count.chain > 0 && <span className={`${chip} ${soft ? "tile-chain-soft" : "tile-chain"}`} aria-label={`이어서 옮기면 되는 칸 ${count.chain}개`}>{count.chain}</span>}
+        {count && !count.ok && !count.chain && <span className={`${chip} bg-[#aebfcc]`} aria-label="옮길 수 있는 칸 없음">0</span>}
+        <span>펼치기</span>
+      </button>
+    </td>
+  );
+}
+
+const RouteNo = ({ n, className = "" }: { n: number; className?: string }) => (
+  <span aria-label={`${n}번`} className={`jua flex h-[21px] w-[21px] shrink-0 items-center justify-center rounded-full bg-ink text-[13px] leading-none text-white ${className}`}>
+    {n}
+  </span>
+);
+
+/** 이어 옮기기 순서 줄: ① → ② → ③ → 처음 자리로. 표에서 멀리 떨어져 있어도 날짜와 교시로 확인할 수 있게 */
+function RouteBar({ cells, back, ask, onCommit, onBack, onRecommend }: {
+  cells: (RouteCell & { when: string })[];
+  /** 마지막 칸의 수업이 가는 칸 번호 */
+  back: number | undefined;
+  /** 아직 갈 칸을 고르는 중이면: 옮길 수업과 갈 수 있는 칸 수 */
+  ask: { who: string; ok: number; chain: number } | null;
+  onCommit: () => void;
+  onBack: () => void;
+  onRecommend: () => void;
+}) {
+  const card = "flex items-center gap-2 rounded-lg py-1 pr-3 pl-1.5 leading-tight text-ink";
+  const lip = "shadow-[inset_0_-3px_0_rgb(22_52_84/.2)] pb-2";
+  const arrow = <span aria-hidden className="text-lg font-bold text-ink">→</span>;
+  const item = (c: { n: number; tone: string }, top: string, when: string) => (
+    <span className={`${card} ${lip} ${c.tone.includes("src") ? "bg-[#ff9a78]" : c.tone.includes("chain") ? "bg-[#ffdc5e]" : "bg-[#7ceba6]"}`}>
+      <RouteNo n={c.n} />
+      <span>
+        <b className="block">{top}</b>
+        <span className="mono text-xs">{when}</span>
+      </span>
+    </span>
+  );
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2">
+      {cells.map((c, i) => (
+        <span key={c.n} className="flex items-center gap-2">
+          {i > 0 && arrow}
+          {item(c, c.who ? `${c.who} ${c.cls} ${c.what}` : `${c.cls} ${c.what}`, c.when)}
+        </span>
+      ))}
+      {back && (
+        <span className="flex items-center gap-2">
+          {arrow}
+          {item(cells[back - 1], back === 1 ? "처음 자리로" : `${CIRCLED[back - 1]} 자리로`, cells[back - 1].when)}
+        </span>
+      )}
+      {ask && (
+        <span className="flex items-center gap-2">
+          {arrow}
+          <span className={`${card} border-2 border-dashed border-[#35b56b] bg-white`}>
+            <RouteNo n={cells.length + 1} />
+            <span>
+              <b className="block">{ask.ok || ask.chain ? `${ask.who} 수업이 갈 칸을 누르세요` : `${ask.who} 수업이 갈 수 있는 칸이 없습니다`}</b>
+              <span className="text-xs">{ask.ok || ask.chain ? `${ask.ok ? `초록 ${ask.ok}칸은 바로 끝` : ""}${ask.ok && ask.chain ? " · " : ""}${ask.chain ? `연노랑 ${ask.chain}칸은 한 번 더 옮김` : ""}` : "한 단계 뒤로 가서 다른 칸을 고르세요"}</span>
+            </span>
+          </span>
+        </span>
+      )}
+      <span className="ml-auto flex gap-2">
+        {ask ? (
+          <button type="button" className="btn" onClick={onRecommend} title="앞에서 누른 노랑 칸으로 함께 옮길 방법을 찾아 목록으로 보여 줍니다">
+            시간표 추천
+          </button>
+        ) : (
+          <button type="button" className="btn-primary" onClick={onCommit}>
+            이대로 바꾸기
+          </button>
+        )}
+        <button type="button" className="btn" onClick={onBack} title="Esc를 눌러도 됩니다">
+          한 단계 뒤로
+        </button>
+      </span>
     </div>
   );
 }

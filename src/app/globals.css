@@ -215,6 +215,8 @@ body {
   .tile { @apply relative h-full overflow-hidden rounded-md bg-white; }
   .tile-ok { @apply bg-[#7ceba6] text-[#063d1e]; }
   .tile-chain { @apply bg-[#ffdc5e] text-[#4a3200]; }
+  /* 이어 옮기는 중의 노랑 칸(한 번 더 옮겨야 함): 바로 끝나는 초록이 먼저 보이게 연하게 */
+  .tile-chain-soft { @apply bg-[#f0e7bf] text-[#4a3200]; }
   .tile-mine { @apply bg-[#c7d2dc]; }
   .tile-src { @apply bg-signal text-[#2b0e02]; }
   .tile-changed { @apply bg-[#ffd3c4] text-red-800; }
@@ -238,16 +240,21 @@ body {
     .tile .event-band { border-left-width: 0 !important; } /* 둥근 모서리에서 왼쪽 선이 이 빠져 보이지 않게 */
     .tile-ok::after { background: #35b56b; }
     .tile-chain::after { background: #dda71c; }
+    .tile-chain-soft::after { background: #d5c68a; }
     .tile-src::after { background: #c4451b; }
     .tile-dim::after, .tile-well::after, .tile-trace::after { content: none; }
     .tile-well { background-color: var(--color-well); box-shadow: inset 0 3px 0 #8fabbf; }
     .tile-trace { @apply border-2 border-dashed border-red-300; }
     .tile-src { z-index: 5; overflow: visible; transform: translateY(-5px) scale(1.05); box-shadow: 0 10px 10px -2px rgb(20 40 70 / .45); }
-    .tile-src::after { border-radius: 0 0 10px 10px; }
+    .tile-up { z-index: 4; overflow: visible; transform: translateY(-4px) scale(1.05); box-shadow: 0 10px 9px -2px rgb(20 40 70 / .4); }
+    .tile-src::after, .tile-up::after { border-radius: 0 0 10px 10px; }
+    /* 화살표가 가리키는 수업만 또렷하게 */
+    .swap-focus[data-focus] .tile:not([data-lit], .tile-well) { opacity: .32 !important; } /* 지난 날 칸의 opacity-85 보다 앞서게 */
     .key { box-shadow: inset 0 -3px 0 rgb(22 52 84 / .22); }
   }
   @media screen and (prefers-reduced-motion: no-preference) {
     .tile-live { transition: transform .12s; }
+    .swap-focus .tile { transition: transform .12s, opacity .16s; }
     .tile-pop { animation: tile-pop .28s backwards; }
     .tile-src { animation: tile-lift .18s; }
   }
@@ -325,6 +332,15 @@ body {
     background-color: var(--color-ink);
     border-radius: 10px;
   }
+}
+/* 교체 화살표: 선이 뻗어 나간 뒤 화살촉이 나타난다(--d 시작, --s 걸리는 시간) */
+.arrow-line { stroke-dasharray: 1 2; animation: arrow-line var(--s) var(--d) linear backwards; }
+.arrow-head { animation: arrow-head .06s var(--d) backwards; }
+@keyframes arrow-line {
+  from { stroke-dashoffset: 1; }
+}
+@keyframes arrow-head {
+  from { opacity: 0; }
 }
 @keyframes tile-pop {
   from { transform: scale(.82); }
