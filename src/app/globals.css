@@ -15,10 +15,10 @@
   /* 머리띠 · 화면 바탕 · 시간표 판 · 판의 빈 자리(움푹 들어간 칸) */
   --color-head: #2559b8;
   --color-head-deep: #173f8a;
-  --color-sky: #d9e8f1;
-  --color-board: #b3cbdb;
-  --color-board-deep: #7f9db3;
-  --color-well: #a3bdcf;
+  --color-sky: #f0f5f9;
+  --color-board: #cbdce8;
+  --color-board-deep: #9db7ca;
+  --color-well: #c0d3e0;
   /* --font-plex-*: 앱이 직접 주는 글꼴(fonts/plex.css) */
   /* 본문·표: Windows 에서는 맑은 고딕(작은 글자가 또렷함). 맑은 고딕이 없는 휴대폰·맥은 IBM Plex 그대로 */
   --font-sans: "Malgun Gothic", var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
@@ -236,14 +236,14 @@ body {
     :is(.btn, .btn-primary, .btn-signal, .btn-danger):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--lip, var(--color-edge)); }
     .input { box-shadow: inset 0 2px 0 #e4edf3; }
     .seg { box-shadow: 0 3px 0 var(--color-edge); }
-    .tile::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: rgb(22 52 84 / .2); pointer-events: none; }
+    .tile::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: rgb(22 52 84 / .36); pointer-events: none; }
     .tile .event-band { border-left-width: 0 !important; } /* 둥근 모서리에서 왼쪽 선이 이 빠져 보이지 않게 */
     .tile-ok::after { background: #35b56b; }
     .tile-chain::after { background: #dda71c; }
     .tile-chain-soft::after { background: #d5c68a; }
     .tile-src::after { background: #c4451b; }
     .tile-dim::after, .tile-well::after, .tile-trace::after { content: none; }
-    .tile-well { background-color: var(--color-well); box-shadow: inset 0 3px 0 #8fabbf; }
+    .tile-well { background-color: var(--color-well); box-shadow: inset 0 2px 0 #b0c6d5; }
     .tile-trace { @apply border-2 border-dashed border-red-300; }
     .tile-src { z-index: 5; overflow: visible; transform: translateY(-5px) scale(1.05); box-shadow: 0 10px 10px -2px rgb(20 40 70 / .45); }
     .tile-up { z-index: 4; overflow: visible; transform: translateY(-4px) scale(1.05); box-shadow: 0 10px 9px -2px rgb(20 40 70 / .4); }

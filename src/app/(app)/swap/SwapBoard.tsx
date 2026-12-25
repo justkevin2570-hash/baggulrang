@@ -1731,7 +1731,7 @@ function BoardGrid(props: {
                   <th key={w} scope="colgroup" colSpan={6} className="jua px-2 py-1 text-center text-lg font-normal">
                     {weekNo.get(w)}주 <span className="mono ml-1 text-[14px] font-normal text-muted">{md(w)}~{md(addDays(w, 4))}</span>
                     {weeks.length > 1 && (
-                      <button type="button" className="ml-2 rounded-md bg-[#c9dbe7] px-2 py-0.5 align-[3px] font-sans text-[11px] font-bold text-[#3e566f] hover:bg-white print:hidden" onClick={() => props.onFold(w)} aria-label={`${weekNo.get(w)}주 접기`}>
+                      <button type="button" className="ml-2 rounded-md bg-[#e3edf4] px-2 py-0.5 align-[3px] font-sans text-[11px] font-bold text-[#3e566f] hover:bg-white print:hidden" onClick={() => props.onFold(w)} aria-label={`${weekNo.get(w)}주 접기`}>
                         접기
                       </button>
                     )}
@@ -1922,7 +1922,7 @@ function WeekStrip({ no, week, rows, count, soft, onOpen }: { no: number | undef
         type="button"
         onClick={onOpen}
         title={`${no}주 펼치기`}
-        className="absolute inset-x-[5px] inset-y-1 flex flex-col items-center gap-2 rounded-lg bg-[#c9dbe7] py-3 text-[11px] leading-tight text-[#3e566f] shadow-[inset_0_-5px_0_var(--color-board-deep)] hover:bg-[#dce9f1]"
+        className="absolute inset-x-[5px] inset-y-1 flex flex-col items-center gap-2 rounded-lg bg-[#e3edf4] py-3 text-[11px] leading-tight text-[#3e566f] shadow-[inset_0_-5px_0_var(--color-board-deep)] hover:bg-[#dce9f1]"
       >
         <span className="jua text-lg text-ink">{no}주</span>
         <span className="mono">

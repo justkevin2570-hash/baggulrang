@@ -129,6 +129,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
       traceOnly: !here.length && ghostHere.length > 0,
       traceTip: !here.length && ghostHere.length ? ghostHere.map((g) => `원래 ${subjectLabel(m, g)} ${traceText(g)}`).join(" / ") : undefined,
       empty: !here.length && !ghostHere.length && !evs.length,
+      // 행사만 있고 수업은 없는 칸: 수업 블록처럼 보이지 않게 빈칸 위에 행사 이름만
+      eventOnly: !here.length && !ghostHere.length && evs.length > 0,
       body: (
         <div className="flex h-full flex-col">
           <EventBand events={evs} classLabel={m.names.classes} />
@@ -173,8 +175,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
-      {user.role === "admin" && !phone && <ViewSwitch current="view" teacherId={view === "teacher" ? id : null} classId={view === "class" ? id : null} />}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line pb-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {user.role === "admin" && !phone && <ViewSwitch current="view" hint={false} teacherId={view === "teacher" ? id : null} classId={view === "class" ? id : null} />}
         {/* 휴대폰에서는 표가 화면 위쪽에서 시작하도록 제목을 한 줄로 줄인다 */}
         <div className="flex w-full items-baseline gap-2 sm:block sm:w-auto">
           <p className="eyebrow order-2 text-[12px]">
@@ -185,6 +187,14 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           {/* 휴대폰: 날짜 칸 대신 작은 '날짜' 버튼(멀리 있는 주로 바로 가기) */}
           <DateJump className="order-3 ml-auto shrink-0 sm:hidden print:hidden" date={date} hrefBase={`/timetable?view=${view}&id=${idParam}&date=`} />
         </div>
+        <div className="ml-auto hidden gap-2 sm:flex print:hidden">
+          <PrintButton className="btn" label="인쇄" />
+          <Link className="btn" href={`/changes?date=${day}`}>
+            바뀐 수업
+          </Link>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 print:hidden">
         <TimetablePicker
           view={view}
           id={idParam}
@@ -193,9 +203,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
           classes={pickerClasses(m)}
           myTeacherId={user.teacherId}
         />
-        <nav aria-label="주 이동" className="flex items-center sm:ml-auto print:hidden">
-          <PrintButton className="btn mr-2 hidden sm:inline-flex" label="인쇄" />
-          <Link className="btn mr-2" href={`/changes?date=${day}`}>
+        <nav aria-label="주 이동" className="flex items-center">
+          <Link className="btn mr-2 sm:hidden" href={`/changes?date=${day}`}>
             바뀐 수업
           </Link>
           <Link className="btn rounded-r-none border-r-0" href={q(addDays(thisWeek, -7))}>
@@ -287,7 +296,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                       title={[c.traceTip, block ? `교체 불가 시간${block.label ? `(${block.label})` : ""}` : ""].filter(Boolean).join(" · ") || undefined}
                       className="h-[56px] border border-line p-[3px] align-middle print:h-[52px] print:p-0"
                     >
-                      <div className={`tile ${c.abs ? "bg-pink-50" : c.traceOnly ? "tile-trace" : block ? "hatch-block" : c.empty ? "tile-well" : ""}`}>
+                      <div className={`tile ${c.abs ? "bg-pink-50" : c.traceOnly ? "tile-trace" : block ? "hatch-block" : c.empty || c.eventOnly ? "tile-well" : ""}`}>
                       {block && c.empty ? (
                         <div className="flex h-full items-center justify-center px-1">
                           <BlockTag label={block.label} />
@@ -341,12 +350,20 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
 
   return (
     <div className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: Math.max(820, 128 + n * 170) }}>
-      {user.role === "admin" && !phone && <ViewSwitch current="view" />}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line pb-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {user.role === "admin" && !phone && <ViewSwitch current="view" hint={false} />}
         <div>
           <p className="eyebrow text-[12px]">전체 시간표 · {formatDateShort(date)}<DayPlanMark date={date} className="ml-2 font-semibold" /></p>
           <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em]">{view === "teacher" ? "전체 선생님" : "전체 학급"}</h1>
         </div>
+        <div className="ml-auto hidden gap-2 sm:flex print:hidden">
+          <PrintButton className="btn" label="인쇄" />
+          <Link className="btn" href={`/changes?date=${date}`}>
+            바뀐 수업
+          </Link>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 print:hidden">
         <TimetablePicker
           view={view}
           id="all"
@@ -356,10 +373,9 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
           myTeacherId={user.teacherId}
         />
         {/* 휴대폰: 버튼이 눌려 글자가 세로로 서지 않게 줄을 넘긴다 */}
-        <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
+        <div className="ml-auto flex flex-wrap items-center gap-2 sm:ml-0">
           <DateJump className="sm:hidden" date={date} hrefBase={`/timetable?view=${view}&id=all&date=`} />
-          <PrintButton className="btn hidden sm:inline-flex" label="인쇄" />
-          <Link className="btn shrink-0 whitespace-nowrap" href={`/changes?date=${date}`}>
+          <Link className="btn shrink-0 whitespace-nowrap sm:hidden" href={`/changes?date=${date}`}>
             바뀐 수업
           </Link>
           <WeekNav week={week} selected={date} today={todayKST()} hrefBase={`/timetable?view=${view}&id=all&date=`} />
@@ -413,7 +429,7 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
                         title={block ? `교체 불가 시간${block.label ? `(${block.label})` : ""}` : undefined}
                         className="h-11 border border-line p-[2px] align-middle print:relative print:h-auto print:p-0"
                       >
-                        <div className={`tile flex flex-col justify-center print:static ${evs.length ? "pt-4" : ""} ${abs ? "bg-pink-50" : block ? "hatch-block" : here.length || evs.length ? "" : "tile-well"}`}>
+                        <div className={`tile flex flex-col justify-center print:static ${evs.length ? "pt-4" : ""} ${abs ? "bg-pink-50" : block ? "hatch-block" : here.length ? "" : "tile-well"}`}>
                         <EventBand events={evs} classLabel={m.names.classes} className="absolute inset-x-0 top-0" />
                         {abs && <div className="px-2 pt-1 text-center text-sm leading-tight font-semibold text-red-700">{abs.type}</div>}
                         {block && !abs && !here.length && !evs.length && (
