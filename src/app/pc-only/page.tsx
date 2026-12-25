@@ -38,7 +38,7 @@ export default async function PcOnlyPage() {
         <a href="/guide/teacher.html" className="mt-3.5 flex items-center gap-3 rounded-lg border border-line border-l-[5px] border-l-signal bg-white px-3.5 py-3 text-ink hover:bg-faint">
           <IconNotebook size={24} stroke={1.8} aria-hidden className="shrink-0" />
           <span className="flex-1">
-            <b className="text-sm">선생님 수첩</b>
+            <b className="text-sm">교사용 설명서</b>
             <span className="block text-xs text-muted">시간표 보기 · 교체 신청</span>
           </span>
           <IconArrowRight size={18} aria-hidden className="shrink-0" />

@@ -17,8 +17,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   // 로그인·권한과는 상관없다. '관리자 PC' 표시는 관리자 아이콘(localhost)으로 열었을 때만
   const adminPc = isLocalHost((await headers()).get("host"));
   const guide = adminPc || (await rememberedAdmin())
-    ? { href: "/guide/admin.html", title: "관리자 수첩", sub: "설치 · 처음 준비 · 매일 관리", note: "본인 교사 아이디로 쓰는 법은", other: "선생님 수첩", otherHref: "/guide/teacher.html" }
-    : { href: "/guide/teacher.html", title: "처음 쓰시나요? 선생님 수첩", sub: "시간표 보기 · 교체 신청", note: "관리자이신가요?", other: "관리자 수첩", otherHref: "/guide/admin.html" };
+    ? { href: "/guide/admin.html", title: "관리자 수첩", sub: "설치 · 처음 준비 · 매일 관리", note: "본인 교사 아이디로 쓰는 법은", other: "교사용 설명서", otherHref: "/guide/teacher.html" }
+    : { href: "/guide/teacher.html", title: "처음 쓰시나요? 교사용 설명서", sub: "시간표 보기 · 교체 신청", note: "관리자이신가요?", other: "관리자 수첩", otherHref: "/guide/admin.html" };
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm">
