@@ -14,6 +14,9 @@ const src = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "publi
 fs.mkdirSync(path.join(out, "fonts"), { recursive: true });
 for (const f of fs.readdirSync(path.join(src, "fonts"))) fs.copyFileSync(path.join(src, "fonts", f), path.join(out, "fonts", f));
 
+// 설명서가 함께 쓰는 모양·움직임
+for (const f of ["guide.css", "guide.js"]) fs.copyFileSync(path.join(src, f), path.join(out, f));
+
 const swap = (html, from, to, file) => {
   if (!html.includes(from)) throw new Error(`${file}: '${from}' 를 찾지 못했습니다(설명서 머리 모양이 바뀌었으면 이 스크립트도 고쳐 주세요)`);
   return html.replace(from, to);
@@ -25,4 +28,4 @@ for (const f of fs.readdirSync(src).filter((n) => n.endsWith(".html"))) {
   fs.writeFileSync(path.join(out, f), html);
   console.log("만듦:", path.join(out, f));
 }
-console.log("fonts 폴더도 함께 올려 주세요.");
+console.log("guide.css · guide.js · fonts 폴더도 함께 올려 주세요.");
