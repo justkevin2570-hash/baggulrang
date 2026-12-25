@@ -107,7 +107,7 @@ export default function EventDialog({
   const scopeLabel = v.scope === "all" ? "전체" : v.scope === "grade" ? (v.grades.length ? `${v.grades.join("·")}학년` : "학년 고르기") : v.classIds.length ? `${v.classIds.length}개 학급` : "학급 고르기";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 p-4 pt-16" onClick={onClose}>
+    <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center overflow-y-auto bg-black/30 p-4 pt-16" onClick={onClose}>
       <div role="dialog" aria-label="행사 처리" className="card w-full max-w-2xl space-y-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="h2">{editId ? "행사 고치기" : "행사 처리"}</div>
@@ -187,7 +187,7 @@ export default function EventDialog({
         <div>
           <div className="label">대상</div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex overflow-hidden rounded-md border border-edge">
+            <div className="seg flex overflow-hidden border border-edge">
               {(["all", "grade", "class"] as EventScope[]).map((s, i) => (
                 <button key={s} type="button" aria-pressed={v.scope === s} className={`${seg(v.scope === s)} ${i > 0 ? "border-l border-edge" : ""}`} onClick={() => set({ scope: s })}>
                   {s === "all" ? "전체" : s === "grade" ? "학년" : "학급"}

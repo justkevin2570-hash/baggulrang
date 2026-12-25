@@ -1,7 +1,7 @@
 "use client";
 
 import DayPlanMark from "@/components/DayPlanMark";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import SubmitButton from "@/components/SubmitButton";
 import { BlockTag, SET_COLORS } from "@/components/LessonChip";
@@ -42,6 +42,7 @@ import { isFixedSet, setMembersOf, teacherClassLabel } from "@/lib/timetable/set
 import type { Absence, BaseLesson, EngineSettings, Names, Occurrence, Op, Override } from "@/lib/timetable/types";
 import { canEditEvent, eventsForCell, markEventOff, quoteEul, type EventInput, type SchoolEvent } from "@/lib/timetable/events";
 import EventBand from "@/components/EventBand";
+import DoneCard, { rememberDone } from "@/components/DoneCard";
 import ChainDiagram from "@/components/ChainDiagram";
 import EventDialog, { newEventInput } from "@/components/EventDialog";
 import { cancelEventAction } from "@/app/(app)/events/actions";
@@ -815,6 +816,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     // 교체 화면만 모니터 폭을 넓게 쓴다(data-wide-page: 앱 본문 폭 제한을 넓힘). 칸 폭은 BoardGrid 가 화면에 맞춘다
     <div data-wide-page className="space-y-4">
       <h1 className="h1">{data.role === "admin" ? "바꾸기" : "교체"}</h1>
+      {isAdmin && data.done && <DoneCard text={data.done} />}
 
 
       {menu && (
@@ -926,7 +928,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         </div>
       )}
       {blockDlg && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-20" onClick={() => !blockDlg.busy && setBlockDlg(null)}>
+        <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/30 p-4 pt-20" onClick={() => !blockDlg.busy && setBlockDlg(null)}>
           <form
             role="dialog"
             aria-label="교체 불가 시간 지정"
@@ -960,7 +962,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         </div>
       )}
       {delDlg && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-20" onClick={() => !delDlg.busy && setDelDlg(null)}>
+        <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/30 p-4 pt-20" onClick={() => !delDlg.busy && setDelDlg(null)}>
           <div role="dialog" aria-label="이 칸 삭제" className="card w-full max-w-md space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="h2">
               {formatDateShort(delDlg.d)} {delDlg.p}교시 삭제
@@ -1075,7 +1077,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         const moverName = `${names.teacher(g.mover.teacherId)} 선생님`;
         return (
           // 바깥을 눌러도 닫히지 않는다(취소·Esc로만)
-          <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/10 p-4 pt-24">
+          <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/10 p-4 pt-24">
             <div role="dialog" aria-label="여러 번 바꾸기 안내" className="card w-full max-w-2xl shadow-xl">
               <div className="rounded-lg border-2 border-signal bg-[#fff4ef] px-4 py-3.5">
                 <p className="text-lg leading-snug font-bold">
@@ -1101,7 +1103,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
         );
       })()}
       {chainPick && sourceOcc && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/10 p-4 pt-10" onClick={() => (setChainPick(null), setHover(null))}>
+        <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/10 p-4 pt-10" onClick={() => (setChainPick(null), setHover(null))}>
           <div role="dialog" aria-label="함께 바꿀 방법" className="card max-h-[80vh] w-full max-w-3xl space-y-3 overflow-y-auto shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-wrap items-center gap-2">
               <div className="h2">함께 바꿀 방법</div>
@@ -1238,16 +1240,16 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           <>
             {toMoveKeys.has(sourceOcc.key) ? <b className="text-ink">이 수업이 다른 수업과 겹칩니다.</b> : null}
             <span>
-              <b className="inline-flex items-center rounded border px-1.5 align-middle text-ink border-green-400 bg-green-200 shadow-[0_1px_0_#4ade80]">초록 칸</b> 1:1 교체 가능
+              <b className="key tile-ok">초록 칸</b> 1:1 교체 가능
             </span>
             <span>
-              <b className="inline-flex items-center rounded border px-1.5 align-middle text-ink border-yellow-400 bg-yellow-200 shadow-[0_1px_0_#facc15]">노랑 칸</b> 3~4번 이동으로 교체 가능
+              <b className="key tile-chain">노랑 칸</b> 3~4번 이동으로 교체 가능
             </span>
             <span>
-              <b className="inline-flex items-center rounded border px-1.5 align-middle text-ink border-neutral-300 bg-neutral-200 shadow-[0_1px_0_#a3a3a3]">회색 칸</b> {teacherId === data.myTeacherId ? "내 수업" : `${names.teacher(teacherId)} 선생님 수업`}
+              <b className="key tile-mine text-ink">회색 칸</b> {teacherId === data.myTeacherId ? "내 수업" : `${names.teacher(teacherId)} 선생님 수업`}
             </span>
             <span>
-              <b className="inline-flex items-center gap-1 rounded border border-pink-300 bg-pink-100 px-1.5 align-middle text-ink shadow-[0_1px_0_#f9a8d4]">
+              <b className="key bg-pink-200 text-ink">
                 {/* 오른쪽 단추를 칠한 마우스 */}
                 <svg aria-hidden width="10" height="14" viewBox="0 0 10 14" className="shrink-0">
                   <rect x="0.75" y="0.75" width="8.5" height="12.5" rx="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -1258,6 +1260,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
               </b>{" "}
               대강·자습
             </span>
+            <span>Esc를 누르면 취소</span>
           </>
         )}
       </p>
@@ -1442,7 +1445,19 @@ export default function SwapBoard({ data }: { data: BoardData }) {
           <form
             ref={formRef}
             action={formAction}
-            onSubmit={() => sessionStorage.removeItem(STORE)}
+            onSubmit={() => {
+              sessionStorage.removeItem(STORE);
+              // 확정되면 '교체 완료' 창에 보여 줄 수업(옮긴 것 먼저, 둘까지)
+              const moved = draftOps.filter(([, op]) => op.targetDate || op.targetPeriod);
+              if (isAdmin)
+                rememberDone(
+                  moved.length > 0,
+                  (moved.length ? moved : draftOps).slice(0, 2).flatMap(([k]) => {
+                    const o = baseByKey.get(k);
+                    return o ? [{ title: classOf(o), sub: subj(o) }] : [];
+                  }),
+                );
+            }}
             className={`flex flex-wrap items-end gap-3 border-t border-line pt-3 transition-colors ${flashForm ? "bg-signal-soft outline-2 outline-offset-4 outline-ink" : ""}`}
           >
             <input type="hidden" name="draft" value={JSON.stringify({ ops: draftOps.map(([, op]) => op), kind: kind ?? "move" })} />
@@ -1557,6 +1572,38 @@ function useBoxWidth(ref: React.RefObject<HTMLElement | null>): number {
   return w;
 }
 
+type TilePos = { x: number; y: number; slot: string };
+
+/**
+ * 바꾸는 내용이 달라져 자리가 바뀐 수업을 옛 자리에서 새 자리로 미끄러지게 한다(보이는 것만, 자료는 이미 바뀌어 있음).
+ * scope(선생님·주·칸 너비)가 달라졌을 때는 다른 표이므로 움직이지 않는다. Windows 에서 애니메이션을 끈 PC 에서도 움직이지 않는다
+ */
+function useTileMoves(ref: React.RefObject<HTMLTableElement | null>, scope: string, draft: Draft) {
+  const last = useRef<{ scope: string; draft: Draft; at: Map<string, TilePos> } | null>(null);
+  useLayoutEffect(() => {
+    const at = new Map<string, TilePos>();
+    const prev = last.current;
+    const move = prev && prev.scope === scope && prev.draft !== draft && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const el of ref.current?.querySelectorAll<HTMLElement>("[data-occ]") ?? []) {
+      const td = el.closest("td")!;
+      const now: TilePos = { x: td.offsetLeft, y: td.offsetTop, slot: el.dataset.slot! };
+      at.set(el.dataset.occ!, now);
+      const was = move ? prev.at.get(el.dataset.occ!) : undefined;
+      if (!was || was.slot === now.slot) continue; // 줄 높이만 조금 달라진 칸은 움직이지 않는다
+      const [x, y] = [was.x - now.x, was.y - now.y];
+      el.animate(
+        [
+          { transform: `translate(${x}px, ${y}px) scale(1.05)`, zIndex: 6 },
+          { transform: `translate(${x / 2}px, ${y / 2 - 28}px) scale(1.12)`, zIndex: 6, offset: 0.5 },
+          { transform: "none", zIndex: 6 },
+        ],
+        { duration: 420, easing: "cubic-bezier(.45, 0, .25, 1)" },
+      );
+    }
+    last.current = { scope, draft, at };
+  });
+}
+
 function BoardGrid(props: {
   /** 보여 줄 주 */
   shownWeeks: string[];
@@ -1598,20 +1645,23 @@ function BoardGrid(props: {
   const weekNo = new Map(data.weeks.map((w) => [w.monday, w.no]));
   // 모든 요일 칸을 같은 너비로(내용 길이에 따라 넓어지지 않게). 너비는 화면 폭에 맞춰 3주가 한눈에 들어오게
   const PERIOD_W = 30;
-  const DAY_W = dayWidth(useBoxWidth(props.boxRef), weeks.length, PERIOD_W);
+  // 판 좌우 여백(px-1.5)만큼 뺀 너비를 나눈다
+  const DAY_W = dayWidth(Math.max(0, useBoxWidth(props.boxRef) - 12), weeks.length, PERIOD_W);
+  const tableRef = useRef<HTMLTableElement>(null);
+  useTileMoves(tableRef, `${props.title}|${weeks.join()}|${DAY_W}`, draft);
   const periods = Array.from({ length: props.maxP }, (_, i) => i + 1);
   return (
-    <div className="card p-0">
-      <div className="border-b border-line px-3 py-2 text-[15px] font-bold">{props.title}</div>
+    <div className="board w-fit max-w-full rounded-xl px-1.5 pb-2.5">
+      <div className="jua px-3 pt-2.5 pb-0.5 text-[19px]">{props.title}</div>
       <div className="overflow-x-auto">
-        <table className={`table-fixed border-collapse leading-tight text-[13px]`} style={{ width: weeks.length * (PERIOD_W + 5 * DAY_W) }}>
+        <table ref={tableRef} className={`table-fixed border-collapse leading-tight text-[13px]`} style={{ width: weeks.length * (PERIOD_W + 5 * DAY_W) }}>
           <colgroup>
             {weeks.map((w) => [<col key={`p${w}`} style={{ width: PERIOD_W }} />, ...[0, 1, 2, 3, 4].map((i) => <col key={`${w}-${i}`} style={{ width: DAY_W }} />)])}
           </colgroup>
           <thead>
             <tr>
               {weeks.map((w) => (
-                <th key={w} colSpan={6} className="border-l-2 border-ink px-2 py-1.5 text-center text-[15px] font-bold">
+                <th key={w} colSpan={6} className="jua px-2 py-1 text-center text-lg font-normal">
                   {weekNo.get(w)}주 <span className="mono ml-1 text-[14px] font-normal text-muted">{md(w)}~{md(addDays(w, 4))}</span>
                 </th>
               ))}
@@ -1620,12 +1670,12 @@ function BoardGrid(props: {
               {dates.map((d, i) => [
                 ...(i % 5 === 0
                   ? [
-                      <th key={`p${d}`} scope="col" className={`border-b border-l-2 border-ink bg-paper text-xs font-normal text-muted ${i === 0 ? "sticky left-0 z-10" : ""}`}>
+                      <th key={`p${d}`} scope="col" className={`bg-board text-xs font-normal text-[#3e566f] ${i === 0 ? "sticky left-0 z-10" : ""}`}>
                         교시
                       </th>,
                     ]
                   : []),
-                <th key={d} scope="col" className={`border-b border-l border-b-ink px-1.5 py-1.5 text-center font-semibold ${i % 5 === 0 ? "border-l-ink" : "border-l-line"} ${d === data.now.date ? "bg-ink text-white" : "bg-paper"}`}>
+                <th key={d} scope="col" className={`px-1.5 py-1 text-center font-semibold ${d === data.now.date ? "rounded-md bg-ink text-white" : ""}`}>
                   {DAYS[i % 5]}<span className="mono ml-2 font-normal">{md(d)}</span>
                   <DayPlanMark date={d} className="block text-xs leading-tight font-semibold" />
                 </th>,
@@ -1639,7 +1689,7 @@ function BoardGrid(props: {
                   // 주마다 맨 앞에 교시 번호(첫 주 것은 가로로 밀어도 고정)
                   const periodCell =
                     i % 5 === 0 ? (
-                      <th key={`p${d}`} scope="row" className={`mono border-b border-l-2 border-b-line border-l-ink bg-paper text-center font-bold ${i === 0 ? "sticky left-0 z-10" : ""}`}>
+                      <th key={`p${d}`} scope="row" className={`mono bg-board text-center font-bold ${i === 0 ? "sticky left-0 z-10" : ""}`}>
                         {p}
                       </th>
                     ) : null;
@@ -1663,32 +1713,38 @@ function BoardGrid(props: {
                   const tr = !occs.length ? props.trace?.(d, p) : undefined;
                   const evs = off ? [] : props.events(d, p, occs);
                   const block = off ? undefined : props.blocked?.(d, p);
+                  const dim = v?.kind === "blocked" && !isSource;
                   const bg = isSource
-                      ? "bg-indigo-100"
-                      : v?.kind === "ok" && !quiet
-                      ? "bg-green-200 hover:bg-green-300"
+                    ? "tile-src"
+                    : v?.kind === "ok" && !quiet
+                      ? "tile-ok tile-live tile-pop"
                       : mine
-                        ? "bg-neutral-200 hover:bg-neutral-300"
-                      : v?.kind === "chain" && !quiet
-                        ? "bg-yellow-200 hover:bg-yellow-300"
-                        : changed
-                          ? "bg-red-100"
-                          : pending
-                            ? "bg-amber-100"
-                            : confirmed
-                              ? "bg-sky-100"
-                              : tr
-                                ? "bg-red-100"
-                                : off && !occs.length
-                                  ? "bg-faint"
-                                  : block !== undefined
-                                    ? "hatch-block"
-                                    : "";
+                        ? "tile-mine tile-live"
+                        : v?.kind === "chain" && !quiet
+                          ? "tile-chain tile-live tile-pop"
+                          : changed
+                            ? "tile-changed"
+                            : pending
+                              ? "tile-pending"
+                              : confirmed
+                                ? "tile-moved"
+                                : tr
+                                  ? "tile-trace"
+                                  : off && !occs.length
+                                    ? "tile-well print:bg-faint"
+                                    : block !== undefined
+                                      ? "hatch-block"
+                                      : !occs.length && !abs && !evs.length
+                                        ? "tile-well"
+                                        : dim
+                                          ? "tile-dim"
+                                          : past
+                                            ? ""
+                                            : "tile-live";
                   // 칸보다 긴 이름은 …로 줄이므로 마우스를 올리면 전체를 보여 준다
                   const full = occs.length ? (({ title: t, sub }) => `${t} ${sub}`)(props.render(occs[0], occs)) : tr ? `원래 ${tr.title} ${tr.sub}` : "";
                   const pt = v && v.kind !== "blocked" && !isSource && !quiet && !mine ? props.partner?.(d, p) : undefined;
                   const title = [pt?.long ?? "", mine ? "수업이 있는 칸: 누르면 여러 번 바꾸기(이 수업을 이어서 옮깁니다)" : v?.kind === "chain" && !quiet ? `여러 번 바꾸기: 누르면 이어서 옮길 수업을 알려 드립니다(${v.reasons.join(" ")})` : "", full, v?.kind === "blocked" && !isSource ? `옮길 수 없음: ${v.reasons.join(" ")}` : "", block !== undefined ? `교체 불가 시간${block ? `(${block})` : ""}: 바꾸면 경고가 나옵니다` : "", pending ? "승인을 기다리는 수업" : "", confirmed ? "이미 바뀐 수업" : ""].filter(Boolean).join(" · ");
-                  const dim = v?.kind === "blocked" && !isSource;
                   return [
                     periodCell,
                     <td
@@ -1696,15 +1752,22 @@ function BoardGrid(props: {
                       title={title || undefined}
                       onClick={(e) => props.onCell(d, p, occs, e)}
                       onContextMenu={(e) => props.onMenu(e, occs, d, p, evs)}
-                      className={`relative h-14 overflow-hidden border-b border-l border-line px-1.5 py-1 text-center align-middle ${i % 5 === 0 ? "border-l-ink" : ""} ${dim ? "cursor-not-allowed text-[#8a8a84]" : "cursor-pointer"} border-b-line ${bg} ${past ? "opacity-85" : ""} ${isSource ? "outline-3 -outline-offset-2 outline-ink" : ""} ${mustMove ? "outline-2 -outline-offset-2 outline-red-600" : ""} ${changed ? "text-red-800" : ""} ${hovered ? `outline-3 -outline-offset-2 outline-blue-600 ${isSource ? "" : "bg-blue-100"}` : ""} ${targetNums.length && !hovered ? "outline-2 outline-dashed -outline-offset-2 outline-blue-600 bg-blue-50" : ""} ${evs.length ? "pt-[17px]" : ""}`}
+                      className={`h-[62px] p-[3px] text-center align-middle ${dim ? "cursor-not-allowed" : "cursor-pointer"}`}
                     >
+                      <div
+                        data-occ={occs[0]?.key}
+                        data-slot={`${d}#${p}`}
+                        // 고른 수업에서 가까운 칸부터 차례로 톡톡 나타나게
+                        style={bg.includes("tile-pop") ? { animationDelay: `${((i % 5) + p) * 14}ms` } : undefined}
+                        className={`tile flex min-h-[56px] flex-col justify-center px-1.5 pt-0.5 pb-1.5 ${bg} ${past ? "opacity-85" : ""} ${mustMove ? "outline-2 -outline-offset-2 outline-red-600" : ""} ${hovered ? `outline-3 -outline-offset-2 outline-blue-600 ${isSource ? "" : "bg-blue-100"}` : ""} ${targetNums.length && !hovered ? "outline-2 outline-dashed -outline-offset-2 outline-blue-600 bg-blue-50" : ""} ${evs.length ? "pt-[17px]" : ""}`}
+                      >
                       {/* 행사 띠: 칸 맨 위에 떠 있게(수업과 함께 적힘) */}
                       <EventBand events={evs} classLabel={props.classLabel} className="absolute inset-x-0 top-0" />
                       {pt ? (
                         // 수업을 고른 동안 옮길 수 있는 칸: 고른 반 기준(그 반이 그 시간에 듣는 수업 ↔ 맞바꿀 선생님)
                         <>
                           <div className="truncate font-semibold">{pt.cls}</div>
-                          <div className="truncate text-muted">{pt.what}</div>
+                          <div className="truncate">{pt.what}</div>
                         </>
                       ) : occs.length > 0 ? (
                         (() => {
@@ -1712,7 +1775,7 @@ function BoardGrid(props: {
                           const color = r.badge && !r.square ? SET_COLORS[r.badge] : undefined;
                           return (
                             <>
-                              <div className={`${r.badge ? "px-3.5" : ""} ${occs.every((o) => o.eventOff) ? "text-[#8a8a84] line-through" : ""}`} title={occs.every((o) => o.eventOff) ? `'${occs[0].eventOff}' 행사로 수업 없음` : `${r.title} ${r.sub}`}>
+                              <div className={`${r.badge ? "px-3.5" : ""} ${occs.every((o) => o.eventOff) ? "opacity-70 line-through" : ""}`} title={occs.every((o) => o.eventOff) ? `'${occs[0].eventOff}' 행사로 수업 없음` : `${r.title} ${r.sub}`}>
                                 <div className="relative">
                                   {/* 세트·코티칭 표시: 칸 왼쪽, 첫 줄(과목) 높이 */}
                                   {r.badge && (
@@ -1726,14 +1789,14 @@ function BoardGrid(props: {
                                 )}
                                   <div className="truncate font-semibold">{r.title}</div>
                                 </div>
-                                <div className="truncate text-muted">{r.sub}{occs.length > 1 && !occs.every((o) => o.groupName && o.groupName === occs[0].groupName) ? ` 외 ${occs.length - 1}` : ""}</div>
+                                <div className="truncate opacity-85">{r.sub}{occs.length > 1 && !occs.every((o) => o.groupName && o.groupName === occs[0].groupName) ? ` 외 ${occs.length - 1}` : ""}</div>
                               </div>
                             </>
                           );
                         })()
                       ) : null}
                       {/* 수업이 없는 교체 불가 칸: 가운데 사유(옮길 수 있다는 안내가 뜰 때는 그 안내를 먼저) */}
-                      {bg === "hatch-block" && !occs.length && !abs && !isSource && !(v && v.kind !== "blocked" && !quiet) && <BlockTag label={block} />}
+                      {bg === "hatch-block" && !occs.length && !abs && !isSource && !(v && v.kind !== "blocked" && !quiet) && <div className="-mx-1.5"><BlockTag label={block} /></div>}
                       {abs && !pt && <div className="truncate font-bold text-signal">{abs}</div>}
                       {v && v.kind !== "blocked" && !isSource && !quiet && !mine && (
                         <div className={`truncate text-xs font-bold ${v.kind === "ok" ? "text-green-900" : "text-yellow-900"}`}>
@@ -1742,7 +1805,7 @@ function BoardGrid(props: {
                       )}
                       {isSource && (
                         <div className="text-xs leading-tight font-bold">
-                          선택함<span className="hidden text-[11px] font-semibold text-muted sm:block">Esc를 누르면 취소</span>
+                          선택함
                         </div>
                       )}
                       {pt || occs.some((o) => o.status === "self_study") ? (
@@ -1751,6 +1814,7 @@ function BoardGrid(props: {
                         <div className="text-xs font-bold">대강</div>
                       ) : null}
                       {pending && !pt && <div className="text-xs font-bold text-amber-800">신청 중</div>}
+                      </div>
                     </td>,
                   ];
                 })}

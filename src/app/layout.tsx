@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 // 글꼴은 저장소에 든 파일을 교무실 PC가 직접 준다. 앱을 만들 때도 쓸 때도 Google Fonts 에 접속하지 않는다
 import "./fonts/plex.css";
+import "./fonts/jua.css";
 import "./globals.css";
 import MobileGate from "@/components/MobileGate";
 

@@ -1,43 +1,51 @@
 @import "tailwindcss";
 
-/* 디자인 토큰: 검정 잉크 + 연한 회백색 바탕, 흰 카드에 얇은 회색 선과 둥근 모서리. 강조색은 주황 하나(대강이 필요한 수업은 분홍) */
+/* 디자인 토큰(블록 맞추기 판): 남색 잉크 + 하늘색 바탕, 아래가 도톰한 흰 카드와 블록. 강조색은 주황 하나(대강이 필요한 수업은 분홍).
+   종이에는 아래 @media print 에서 예전의 검정·회백색 값으로 되돌려 찍는다 */
 @theme {
-  --color-ink: #111111;
-  --color-paper: #f5f5f1;
-  --color-line: #e2e2dc;
-  --color-edge: #cfcfc7;
-  --color-muted: #55554f;
-  --color-faint: #f7f7f4;
-  --color-quiet: #d9d9d2;
+  --color-ink: #1d3150;
+  --color-paper: #eaf2f7;
+  --color-line: #d3e0ea;
+  --color-edge: #a9c0d1;
+  --color-muted: #48607a;
+  --color-faint: #f1f6f9;
+  --color-quiet: #dbe4eb;
   --color-signal: #ff6a3d;
   --color-signal-soft: #fff4ef;
+  /* 머리띠 · 화면 바탕 · 시간표 판 · 판의 빈 자리(움푹 들어간 칸) */
+  --color-head: #2559b8;
+  --color-head-deep: #173f8a;
+  --color-sky: #d9e8f1;
+  --color-board: #b3cbdb;
+  --color-board-deep: #7f9db3;
+  --color-well: #a3bdcf;
   /* --font-plex-*: 앱이 직접 주는 글꼴(fonts/plex.css) */
   /* 본문·표: Windows 에서는 맑은 고딕(작은 글자가 또렷함). 맑은 고딕이 없는 휴대폰·맥은 IBM Plex 그대로 */
   --font-sans: "Malgun Gothic", var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", system-ui, sans-serif;
-  /* 제목(큰 글자): IBM Plex. 큰 글자는 Windows 에서도 번지지 않는다 */
-  --font-display: var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* 제목(큰 글자): Jua. 굵기가 하나뿐이라 아래에서 굵기 400 으로 고정한다 */
+  --font-display: var(--font-jua), var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), "Malgun Gothic", var(--font-plex-sans), ui-monospace, monospace;
 
   /* 따로 손보지 않은 화면(관리 등)도 같은 톤을 따르도록 기본 팔레트를 다시 매핑 */
-  --color-slate-50: #f7f7f4;
-  --color-slate-100: #ececE6;
-  --color-slate-200: #d4d4cc;
-  --color-slate-300: #b8b8b0;
-  --color-slate-400: #8a8a84;
-  --color-slate-500: #6b6b64;
-  --color-slate-600: #55554f;
-  --color-slate-700: #3a3a35;
-  --color-slate-800: #222220;
-  --color-slate-900: #111111;
-  --color-blue-50: #f2f2ee;
-  --color-blue-100: #e4e4de;
-  --color-blue-200: #c8c8c0;
-  --color-blue-300: #8a8a84;
-  --color-blue-500: #111111;
-  --color-blue-600: #111111;
-  --color-blue-700: #111111;
-  --color-blue-800: #111111;
-  --color-blue-900: #111111;
+  --color-slate-50: #f1f6f9;
+  --color-slate-100: #e4edf3;
+  --color-slate-200: #cbd9e3;
+  --color-slate-300: #a9c0d1;
+  --color-slate-400: #7b91a5;
+  --color-slate-500: #566d84;
+  --color-slate-600: #48607a;
+  --color-slate-700: #33495f;
+  --color-slate-800: #253a55;
+  --color-slate-900: #1d3150;
+  --color-blue-50: #eaf2f7;
+  --color-blue-100: #dbe8f1;
+  --color-blue-200: #b9cfde;
+  --color-blue-300: #7f9db3;
+  --color-blue-500: #1d3150;
+  --color-blue-600: #1d3150;
+  --color-blue-700: #1d3150;
+  --color-blue-800: #1d3150;
+  --color-blue-900: #1d3150;
   --color-red-50: #fff4ef;
   --color-red-100: #ffe1d6;
   --color-red-200: #ffc2ad;
@@ -49,15 +57,15 @@
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --shadow-sm: none;
   --shadow: none;
 }
 
 :root {
-  --background: var(--color-paper);
+  --background: var(--color-sky);
   --foreground: var(--color-ink);
 }
 
@@ -79,6 +87,14 @@ body {
     font-family: var(--font-display);
   }
 }
+@media screen {
+  /* Jua 는 굵기가 하나라 굵게 하면 글자가 번진다. 숫자(mono)는 원래 글꼴·굵기 그대로 */
+  :is(.h1, .h2, .text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .jua):not(.mono, .font-mono) {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+}
 
 :focus-visible {
   outline: 2px solid var(--color-signal);
@@ -91,6 +107,36 @@ body {
   margin: 10mm;
 }
 @media print {
+  /* 종이는 예전 그대로: 검정 잉크·회백색 */
+  :root {
+    --color-ink: #111111;
+    --color-paper: #f5f5f1;
+    --color-line: #e2e2dc;
+    --color-edge: #cfcfc7;
+    --color-muted: #55554f;
+    --color-faint: #f7f7f4;
+    --color-quiet: #d9d9d2;
+    --color-slate-50: #f7f7f4;
+    --color-slate-100: #ececE6;
+    --color-slate-200: #d4d4cc;
+    --color-slate-300: #b8b8b0;
+    --color-slate-400: #8a8a84;
+    --color-slate-500: #6b6b64;
+    --color-slate-600: #55554f;
+    --color-slate-700: #3a3a35;
+    --color-slate-800: #222220;
+    --color-slate-900: #111111;
+    --color-blue-50: #f2f2ee;
+    --color-blue-100: #e4e4de;
+    --color-blue-200: #c8c8c0;
+    --color-blue-300: #8a8a84;
+    --color-blue-500: #111111;
+    --color-blue-600: #111111;
+    --color-blue-700: #111111;
+    --color-blue-800: #111111;
+    --color-blue-900: #111111;
+    --font-display: var(--font-plex-sans), "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  }
   html,
   body {
     background: #fff !important;
@@ -137,11 +183,11 @@ body {
   .box { @apply rounded-lg border border-line bg-white; }
   .box-warn { @apply rounded-lg border border-red-200 bg-signal-soft; }
   .box-pink { @apply rounded-lg border border-pink-200 bg-pink-50; }
-  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-edge bg-white px-4 text-sm font-medium text-ink hover:border-[#b8b8b0] hover:bg-paper disabled:opacity-50; }
-  .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-ink bg-ink px-4 text-sm font-medium text-white hover:bg-[#333] disabled:opacity-50; }
-  .btn-signal { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md bg-signal px-5 text-sm font-semibold text-ink hover:brightness-95 disabled:opacity-50; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-edge bg-white px-4 text-sm font-medium text-ink hover:border-board-deep hover:bg-paper disabled:opacity-50; }
+  .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-signal bg-signal px-4 text-sm font-semibold text-[#2b0e02] hover:brightness-105 disabled:opacity-50; }
+  .btn-signal { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md bg-signal px-5 text-sm font-semibold text-[#2b0e02] hover:brightness-105 disabled:opacity-50; }
   .btn-danger { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-[#f0b4ad] bg-white px-4 text-sm font-medium text-[#b42318] hover:border-[#b42318] hover:bg-signal-soft disabled:opacity-50; }
-  .input { @apply min-h-10 rounded-md border border-edge bg-white px-3 text-sm hover:border-[#b8b8b0] focus:border-ink; }
+  .input { @apply min-h-10 rounded-md border border-edge bg-white px-3 text-sm hover:border-board-deep focus:border-ink; }
   .label { @apply mb-1 block text-xs font-semibold text-muted; }
   .badge { @apply inline-flex h-[22px] items-center rounded-sm px-[7px] text-xs font-medium whitespace-nowrap; }
   .h1 { @apply text-[clamp(26px,3.6vw,38px)] leading-tight font-semibold tracking-[-0.025em] text-ink; }
@@ -162,13 +208,60 @@ body {
   .tag-ghost { @apply bg-red-100 text-red-700; }
   .tag-normal { @apply border border-edge text-muted; }
 
+  /* 붙어 있는 전환 단추 묶음(보기|바꾸기 등) */
+  .seg { @apply rounded-lg; }
+
+  /* 블록: 시간표 칸 하나. 아래쪽 도톰한 턱은 ::after 라서 칸 안의 색(대강·자습 등)이 무엇이든 보인다 */
+  .tile { @apply relative h-full overflow-hidden rounded-md bg-white; }
+  .tile-ok { @apply bg-[#7ceba6] text-[#063d1e]; }
+  .tile-chain { @apply bg-[#ffdc5e] text-[#4a3200]; }
+  .tile-mine { @apply bg-[#c7d2dc]; }
+  .tile-src { @apply bg-signal text-[#2b0e02]; }
+  .tile-changed { @apply bg-[#ffd3c4] text-red-800; }
+  .tile-pending { @apply bg-amber-100; }
+  .tile-moved { @apply bg-[#c9e6ff]; }
+  .tile-dim { @apply bg-[#c3d5e1] text-[#40566d]; }
+  .tile-trace { @apply bg-red-100; }
+  .tile-well { @apply bg-transparent; }
+  /* 색 설명 글: 작은 블록 */
+  .key { @apply inline-flex items-center gap-1 rounded-sm px-2 pt-px pb-1 align-middle leading-snug; }
+
+  @media screen {
+    .card, .box { box-shadow: 0 5px 0 var(--color-edge); }
+    .btn, .btn-primary, .btn-signal, .btn-danger { @apply border-2 font-bold; box-shadow: 0 3px 0 var(--lip, var(--color-edge)); transition: transform .08s, box-shadow .08s; }
+    .btn-primary, .btn-signal { @apply border-signal; --lip: #c4451b; }
+    .btn-danger { --lip: #f0b4ad; }
+    :is(.btn, .btn-primary, .btn-signal, .btn-danger):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--lip, var(--color-edge)); }
+    .input { box-shadow: inset 0 2px 0 #e4edf3; }
+    .seg { box-shadow: 0 3px 0 var(--color-edge); }
+    .tile::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: rgb(22 52 84 / .2); pointer-events: none; }
+    .tile .event-band { border-left-width: 0 !important; } /* 둥근 모서리에서 왼쪽 선이 이 빠져 보이지 않게 */
+    .tile-ok::after { background: #35b56b; }
+    .tile-chain::after { background: #dda71c; }
+    .tile-src::after { background: #c4451b; }
+    .tile-dim::after, .tile-well::after, .tile-trace::after { content: none; }
+    .tile-well { background-color: var(--color-well); box-shadow: inset 0 3px 0 #8fabbf; }
+    .tile-trace { @apply border-2 border-dashed border-red-300; }
+    .tile-src { z-index: 5; overflow: visible; transform: translateY(-5px) scale(1.05); box-shadow: 0 10px 10px -2px rgb(20 40 70 / .45); }
+    .tile-src::after { border-radius: 0 0 10px 10px; }
+    .key { box-shadow: inset 0 -3px 0 rgb(22 52 84 / .22); }
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .tile-live { transition: transform .12s; }
+    .tile-pop { animation: tile-pop .28s backwards; }
+    .tile-src { animation: tile-lift .18s; }
+  }
+  @media screen and (hover: hover) {
+    .tile-live:hover { transform: translateY(-2px); }
+  }
+
   .hatch { background: repeating-linear-gradient(135deg, #fff 0 7px, #e4e4de 7px 8px); }
-  /* 교체 불가 시간(겸임 등): 표 바깥선 색(#cfcfc7)의 듬성한 빗금.
+  /* 교체 불가 시간(겸임 등): 연한 회청색(#b4c6d3)의 듬성한 빗금.
      그라데이션 빗금은 줄마다 화소에 걸리는 자리가 달라 굵기가 들쭉날쭉하므로, 같은 조각(SVG)을 이어 붙여 모든 줄을 똑같이 그린다.
      조각 24px: 화면 배율 100·125·150·200% 에서 모두 화소 수가 딱 떨어진다 */
   .hatch-block {
     background-color: #fff;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M-2 2L2 -2M0 24L24 0M22 26L26 22' stroke='%23cfcfc7' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M-2 2L2 -2M0 24L24 0M22 26L26 22' stroke='%23b4c6d3' stroke-width='1.5'/%3E%3C/svg%3E");
     background-size: 24px 24px;
   }
 }
@@ -211,4 +304,50 @@ body {
   .grid-table {
     border-color: var(--color-ink);
   }
+}
+
+/* 화면에서는 시간표가 블록 판: 선 대신 판 위에 블록을 놓는다. 종이에서는 위 규칙대로 선 있는 표 */
+@media screen {
+  .board {
+    background: var(--color-board);
+    box-shadow: 0 6px 0 var(--color-board-deep);
+  }
+  .grid-table.board {
+    border: 0;
+    border-radius: 18px;
+    padding: 6px 8px 8px 4px;
+  }
+  .grid-table.board > * > tr > :is(th, td) {
+    border-width: 0;
+    background-color: transparent;
+  }
+  .grid-table.board > * > tr > .bg-ink {
+    background-color: var(--color-ink);
+    border-radius: 10px;
+  }
+}
+@keyframes tile-pop {
+  from { transform: scale(.82); }
+  60% { transform: scale(1.05); }
+}
+@keyframes tile-lift {
+  from { transform: none; }
+  60% { transform: translateY(-9px) scale(1.09); }
+}
+/* '교체 완료' 창의 두 블록 */
+@keyframes swap-right {
+  from { transform: translateX(-72px); }
+  50% { transform: translateY(-30px) rotate(7deg); }
+  to { transform: translateX(72px); }
+}
+@keyframes swap-left {
+  from { transform: translateX(72px); }
+  50% { transform: translateY(12px) rotate(7deg); }
+  to { transform: translateX(-72px); }
+}
+.swap-right { transform: translateX(72px); }
+.swap-left { transform: translateX(-72px); }
+@media (prefers-reduced-motion: no-preference) {
+  .swap-right { animation: swap-right .75s .2s cubic-bezier(.5, 0, .3, 1) both; }
+  .swap-left { animation: swap-left .75s .2s cubic-bezier(.5, 0, .3, 1) both; }
 }

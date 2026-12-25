@@ -101,12 +101,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen flex-col">
-      {/* 관리자 창은 머리띠 아래에 코랄 선과 '관리자' 표시: 교사 창과 함께 띄워도 어느 창인지 바로 보이게 */}
-      <header className={`sticky top-0 z-40 bg-ink text-white print:hidden ${user.role === "admin" ? "border-b-[3px] border-[#ff6f61]" : ""}`}>
+      {/* 관리자 창은 머리띠 아래에 노란 선과 '관리자' 표시: 교사 창과 함께 띄워도 어느 창인지 바로 보이게 */}
+      <header className={`sticky top-0 z-40 bg-head text-white print:hidden border-b-[5px] ${user.role === "admin" ? "border-[#ffcf3f]" : "border-head-deep"}`}>
         <div className="mx-auto flex w-full max-w-[1080px] flex-wrap items-center gap-x-8 px-4 sm:px-8">
-          <Link href="/timetable" className="flex h-14 items-center gap-2.5 text-base font-bold text-white lg:h-[60px]">
+          <Link href="/timetable" className="flex h-14 items-center gap-2.5 jua text-xl text-white lg:h-[60px]">
             {m.settings.schoolName}
-            {user.role === "admin" && <span className="rounded-full bg-[#ff6f61] px-2.5 py-0.5 text-[13px] font-bold text-ink">관리자</span>}
+            {user.role === "admin" && <span className="rounded-full bg-[#ffcf3f] px-2.5 py-0.5 text-[14px] leading-snug text-ink">관리자</span>}
           </Link>
           <NavLinks links={links} sig={live.sig} />
           <div className="ml-auto flex min-h-14 items-center gap-3 text-sm lg:ml-0 lg:min-h-[60px] lg:gap-5">
@@ -123,19 +123,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               ) : (
                 <>
                   {user.name}
-                  {user.role === "admin" && <span className="text-[#bdbdb6]"> · 관리자</span>}
+                  {user.role === "admin" && <span className="text-[#d6e4fb]"> · 관리자</span>}
                 </>
               )}
             </Link>
-            <Link href="/help" className="min-h-11 content-center text-[13px] text-[#bdbdb6] hover:text-white hover:underline">
+            <Link href="/help" className="min-h-11 content-center text-[13px] text-[#d6e4fb] hover:text-white hover:underline">
               도움말
             </Link>
             {/* 휴대폰에서는 이름을 누르면 같은 곳으로 가므로 감춘다 */}
-            <Link href="/account" className="hidden min-h-11 content-center text-[13px] text-[#bdbdb6] hover:text-white hover:underline sm:block">
+            <Link href="/account" className="hidden min-h-11 content-center text-[13px] text-[#d6e4fb] hover:text-white hover:underline sm:block">
               내 계정
             </Link>
             <form action={logoutAction}>
-              <button className="min-h-11 text-[13px] text-[#bdbdb6] hover:text-white hover:underline">로그아웃</button>
+              <button className="min-h-11 text-[13px] text-[#d6e4fb] hover:text-white hover:underline">로그아웃</button>
             </form>
           </div>
         </div>

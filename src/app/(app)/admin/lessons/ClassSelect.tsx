@@ -12,7 +12,7 @@ export default function LessonsPicker({ mode, value, classes, teachers, from, to
   const groups = [...new Set(opts.map((o) => o.group ?? ""))];
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <div role="group" aria-label="보는 기준" className="flex overflow-hidden rounded-md border border-edge bg-white">
+      <div role="group" aria-label="보는 기준" className="seg flex overflow-hidden border border-edge bg-white">
         {(["class", "teacher"] as const).map((m, i) => (
           <button
             key={m}

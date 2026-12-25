@@ -22,7 +22,7 @@ export default function NavLinks({ links, sig }: { links: NavLink[]; sig: string
   if (visiting && seenSig !== sig) setSeenSig(sig);
 
   return (
-    <nav aria-label="주 메뉴" className="order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap overflow-x-auto border-t border-[#333] whitespace-nowrap sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-4 lg:order-none lg:mx-0 lg:w-auto lg:flex-1 lg:border-t-0 lg:px-0">
+    <nav aria-label="주 메뉴" className="order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap overflow-x-auto border-t border-head-deep whitespace-nowrap sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-4 lg:order-none lg:mx-0 lg:w-auto lg:flex-1 lg:border-t-0 lg:px-0">
       {links.map((l) => {
         const self = isSelf(l);
         const active = self || !!l.also?.some((a) => (a.startsWith("=") ? path === a.slice(1) : path.startsWith(a)));
@@ -32,7 +32,7 @@ export default function NavLinks({ links, sig }: { links: NavLink[]; sig: string
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`flex h-12 shrink-0 items-center gap-2 px-4 lg:h-[60px] lg:px-3.5 text-[15px] ${active ? "font-semibold text-white shadow-[inset_0_-4px_0_var(--color-signal)]" : "text-[#bdbdb6] hover:text-white"}`}
+            className={`jua mt-1.5 mb-2.5 flex h-9 shrink-0 items-center gap-2 rounded-md px-4 text-[17px] lg:mx-0.5 lg:mt-2 lg:mb-3 lg:h-10 lg:px-3.5 ${active ? "bg-white text-head shadow-[0_3px_0_#a9c4f0]" : "text-[#e6effc] hover:bg-white/15"}`}
           >
             {l.label}
             {!!l.badge && !hideBadge && <span className="mono min-w-5 rounded-full bg-signal px-1.5 text-center text-xs font-semibold text-ink">{l.badge}</span>}

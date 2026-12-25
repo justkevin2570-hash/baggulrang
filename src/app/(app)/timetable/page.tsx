@@ -220,7 +220,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
       {/* 휴대폰: 하루씩 */}
       <div className="sm:hidden print:hidden">
-        <nav aria-label="요일" className="mb-3 grid grid-cols-5 overflow-hidden rounded-md border border-edge">
+        <nav aria-label="요일" className="mb-3 seg grid grid-cols-5 overflow-hidden border border-edge">
           {w.dates.map((d, i) => (
             <Link key={d} href={q(d)} aria-current={d === day ? "date" : undefined} className={`flex min-h-10 flex-col items-center justify-center ${i > 0 ? "border-l border-edge" : ""} ${d === day ? "bg-ink text-white" : "bg-white"}`}>
               <span className="text-sm font-bold">{weekdayName(weekdayOf(d))}</span>
@@ -253,9 +253,9 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
       {canSwapAny && <p className="text-[13px] text-muted sm:hidden">› 표시가 있는 수업을 누르면 교체 화면으로 넘어갑니다.</p>}
 
       {/* 넓은 화면: 주간 표(인쇄할 때도 이 표) */}
-      <div className="hidden overflow-x-auto sm:block print:block">
+      <div className="hidden overflow-x-auto pb-2 sm:block print:block print:pb-0">
         {/* 요일 칸은 화면에 맞춰 128~169px: 작은 화면에서도 9자 과목명이 들어가고, 큰 모니터에서는 너무 벌어지지 않게 */}
-        <table className="w-full min-w-[696px] max-w-[900px] table-fixed grid-table bg-white">
+        <table className="w-full min-w-[696px] max-w-[900px] table-fixed grid-table board bg-white">
           <thead>
             <tr>
               <th className="w-14 border border-line border-r-edge print:border-r-ink border-b-edge print:border-b-ink bg-paper" />
@@ -277,7 +277,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                   <div className="mono mt-0.5 text-[11px] leading-none">{m.periods.find((x) => x.number === p)?.startTime}</div>
                 </th>
                 {w.dates.map((d, di) => {
-                  if (p > (m.engineSettings.periodsPerDay[di] ?? 0) && !occs.some((o) => o.date === d && o.period === p)) return <td key={d} className="border border-line bg-faint" />;
+                  if (p > (m.engineSettings.periodsPerDay[di] ?? 0) && !occs.some((o) => o.date === d && o.period === p)) return <td key={d} className="border border-line print:bg-faint" />;
                   const c = cell(d, p);
                   // 교체 불가 시간(겸임 등): 빈 칸이면 빗금 + 가운데 사유
                   const block = view === "teacher" ? blockAt(m.allBlocks, id, d, p) : undefined;
@@ -285,8 +285,9 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                     <td
                       key={d}
                       title={[c.traceTip, block ? `교체 불가 시간${block.label ? `(${block.label})` : ""}` : ""].filter(Boolean).join(" · ") || undefined}
-                      className={`h-[52px] border border-line p-0 align-middle ${c.abs ? "bg-pink-50" : c.traceOnly ? "bg-red-100" : block ? "hatch-block" : "bg-white"}`}
+                      className="h-[56px] border border-line p-[3px] align-middle print:h-[52px] print:p-0"
                     >
+                      <div className={`tile ${c.abs ? "bg-pink-50" : c.traceOnly ? "tile-trace" : block ? "hatch-block" : c.empty ? "tile-well" : ""}`}>
                       {block && c.empty ? (
                         <div className="flex h-full items-center justify-center px-1">
                           <BlockTag label={block.label} />
@@ -294,6 +295,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
                       ) : (
                         c.body
                       )}
+                      </div>
                     </td>
                   );
                 })}
@@ -375,7 +377,7 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
         <p className="text-muted">수업이 없는 날입니다.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] table-fixed grid-table bg-white" style={{ maxWidth: 128 + n * 170 }}>
+          <table className="w-full min-w-[820px] table-fixed grid-table board bg-white" style={{ maxWidth: 128 + n * 170 }}>
             <thead>
               <tr>
                 <th className="w-32 border border-line border-r-edge print:border-r-ink border-b-edge print:border-b-ink bg-paper" />
@@ -409,8 +411,9 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
                       <td
                         key={p}
                         title={block ? `교체 불가 시간${block.label ? `(${block.label})` : ""}` : undefined}
-                        className={`relative border border-line p-0 align-middle ${evs.length ? "pt-4" : ""} ${abs ? "bg-pink-50" : block ? "hatch-block" : "bg-white"}`}
+                        className="h-11 border border-line p-[2px] align-middle print:relative print:h-auto print:p-0"
                       >
+                        <div className={`tile flex flex-col justify-center print:static ${evs.length ? "pt-4" : ""} ${abs ? "bg-pink-50" : block ? "hatch-block" : here.length || evs.length ? "" : "tile-well"}`}>
                         <EventBand events={evs} classLabel={m.names.classes} className="absolute inset-x-0 top-0" />
                         {abs && <div className="px-2 pt-1 text-center text-sm leading-tight font-semibold text-red-700">{abs.type}</div>}
                         {block && !abs && !here.length && !evs.length && (
@@ -441,6 +444,7 @@ async function DailyMatrix({ view, date, user, pending }: { view: View; date: st
                             chips
                           );
                         })}
+                        </div>
                       </td>
                     );
                   })}

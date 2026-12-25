@@ -13,7 +13,7 @@ export default function EventBand({ events, classLabel, className = "" }: { even
   return (
     <div
       title={events.map((e) => eventTooltip(e, classLabel)).join("\n")}
-      className={`truncate px-1.5 text-center text-xs leading-[16px] font-semibold ${strong ? "bg-teal-700 text-white" : "border-l-[3px] border-teal-700 bg-[#e3f2ef] text-[#0b524c]"} ${className}`}
+      className={`event-band truncate px-1.5 text-center text-xs leading-[16px] font-semibold ${strong ? "bg-teal-700 text-white" : "border-l-[3px] border-teal-700 bg-[#e3f2ef] text-[#0b524c]"} ${className}`}
     >
       {first.name}
       {events.length > 1 && <span className="font-normal"> 외 {events.length - 1}</span>}

@@ -66,7 +66,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-muted">체육대회·시험·수련회처럼 시간표에 함께 적을 행사를 등록하고 취소합니다. 교체 화면에서 칸을 오른쪽 클릭해도 됩니다.</p>
         {/* 등록 단추는 예정·지난 행사·취소됨 바로 오른쪽 */}
         <div className="flex flex-wrap items-center gap-3">
-          <nav aria-label="보기" className="flex w-fit overflow-hidden rounded-md border border-edge bg-white">
+          <nav aria-label="보기" className="seg flex w-fit overflow-hidden border border-edge bg-white">
             {TABS.map((t, i) => (
               <Link key={t.key} href={t.key === "upcoming" ? "/events" : `/events?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={`flex min-h-11 items-center px-5 text-[15px] ${i > 0 ? "border-l border-edge" : ""} ${tab === t.key ? "bg-ink font-semibold text-white" : "hover:bg-paper"}`}>
                 {t.label}

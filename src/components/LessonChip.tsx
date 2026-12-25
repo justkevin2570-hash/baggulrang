@@ -8,12 +8,12 @@ export const TONE_CLASS: Record<ChipTone, string> = {
   normal: "bg-white text-ink",
   // 대강이 필요한 수업(복무인 선생님 수업): 글자 없이 분홍 칸으로
   vacant: "bg-pink-300 text-ink",
-  swap: "bg-white text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]",
+  swap: "rounded-md bg-white text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]",
   substitute: "bg-ink text-white",
   self_study: "bg-quiet text-ink",
   cancel: "bg-white text-[#6b6b64] line-through",
   // 흔적(옮겨 간·대강 넘긴 자리): 연한 회색 + 점선 테두리, 과목은 취소선
-  ghost: "bg-[#F4F4F1] text-[#8a8a84] outline outline-[1.5px] outline-dashed -outline-offset-2 outline-[#9A9A93]",
+  ghost: "rounded-md bg-[#F4F4F1] text-[#8a8a84] outline outline-[1.5px] outline-dashed -outline-offset-2 outline-[#9A9A93]",
 };
 
 export const TAGS: Partial<Record<ChipTone, string>> = {
@@ -85,7 +85,7 @@ export default function LessonChip({ tone, title, sub, extra, href, why, tag, ba
 export function BlockTag({ label }: { label?: string | null }) {
   const text = label?.trim() || "교체 불가";
   return (
-    <span title={`교체 불가 시간${label ? `(${label})` : ""}`} className="inline-block max-w-[calc(100%-8px)] truncate rounded-full border border-line bg-white px-2.5 py-0.5 align-middle text-[13px] leading-tight font-semibold text-[#6b6b66]">
+    <span title={`교체 불가 시간${label ? `(${label})` : ""}`} className="inline-block max-w-[calc(100%-4px)] truncate rounded-full border border-line bg-white px-1.5 py-0.5 align-middle text-[13px] leading-tight font-semibold text-[#6b6b66]">
       {text}
     </span>
   );

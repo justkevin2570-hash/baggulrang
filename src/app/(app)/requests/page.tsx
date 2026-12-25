@@ -85,7 +85,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         )}
       </div>
       {!isAdmin && (
-      <nav aria-label="보기" className="flex w-fit overflow-hidden rounded-md border border-edge bg-white">
+      <nav aria-label="보기" className="seg flex w-fit overflow-hidden border border-edge bg-white">
         <Link href="/requests" aria-current={!history ? "page" : undefined} className={`flex min-h-11 items-center px-5 text-[15px] ${!history ? "bg-ink font-semibold text-white" : "hover:bg-paper"}`}>
           {isAdmin ? "들어온 신청" : "내 신청"}
         </Link>

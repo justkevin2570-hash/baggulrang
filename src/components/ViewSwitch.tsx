@@ -11,7 +11,7 @@ export default function ViewSwitch({ current, teacherId, classId }: { current: "
   const item = (on: boolean) => `flex min-h-10 items-center gap-1.5 px-5 text-[15px] ${on ? "bg-ink font-semibold text-white" : "bg-white hover:bg-paper"}`;
   return (
     <nav aria-label="시간표 보기와 바꾸기" className="flex items-center gap-3 print:hidden">
-      <div className="inline-flex overflow-hidden rounded-md border border-edge">
+      <div className="seg inline-flex overflow-hidden border border-edge">
         <Link href={viewHref} aria-current={current === "view" ? "page" : undefined} className={item(current === "view")}>
           <IconEye size={17} stroke={1.75} aria-hidden />
           보기

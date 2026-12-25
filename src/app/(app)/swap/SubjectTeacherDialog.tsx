@@ -133,7 +133,7 @@ export default function SubjectTeacherDialog({
     picked ? `bg-ink font-semibold text-white ${current ? "underline decoration-dotted underline-offset-4" : ""}` : `hover:bg-paper ${current ? "outline outline-1 -outline-offset-2 outline-dashed outline-ink underline decoration-dotted underline-offset-4" : ""}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-12" onClick={onClose}>
+    <div className="fixed inset-0 z-50 !m-0 flex items-start justify-center bg-black/30 p-4 pt-12" onClick={onClose}>
       <div
         role="dialog"
         aria-label={isAdmin ? "수업 편집" : "과목/교사 수정"}
