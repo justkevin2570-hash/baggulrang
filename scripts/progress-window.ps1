@@ -16,6 +16,11 @@ $AppRoot = Split-Path -Parent $PSScriptRoot
 $IconPng = Join-Path $PSScriptRoot "icon-192.png"
 if (-not (Test-Path -LiteralPath $IconPng)) { $IconPng = Join-Path $AppRoot "public\icon-192.png" }
 $IconIco = Join-Path $PSScriptRoot "baggulrang.ico"
+# 모양: 앱(globals.css) · 설명서와 같은 블록 디자인. 단계마다 블록 하나, 끝나면 초록 · 지금은 주황
+#   제목 글꼴은 옆의 window-jua.ttf(주아. SIL OFL 1.1, 허락 글은 public/guide/fonts/OFL-Jua.txt). 없으면 맑은 고딕으로 보인다
+$Disp = "Malgun Gothic"
+$JuaTtf = Join-Path $PSScriptRoot "window-jua.ttf"
+if (Test-Path -LiteralPath $JuaTtf) { $Disp = ([Uri]((Split-Path -Parent $JuaTtf) + "\")).AbsoluteUri + "#Guide Jua, Malgun Gothic" }
 
 # XAML 속성값에 넣을 글자(따옴표 · < · & 와 줄바꿈)
 function X([string]$s) {
@@ -27,27 +32,44 @@ function Read-Status {
   try { return (Get-Content -LiteralPath $Status -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
 }
 
-function Step-Row($st, [int]$n, [int]$gap = 14) {
+# 아래쪽 턱이 있는 블록(바깥이 턱 색, 안쪽이 면 색)
+function Block([string]$bg, [string]$lip, [string]$inner, [string]$pad = "18,12", [string]$margin = "0,12,0,0", [int]$radius = 14, [int]$depth = 5) {
+  return "<Border CornerRadius='$radius' Background='$lip' Margin='$margin'><Border CornerRadius='$radius' Background='$bg' Padding='$pad' Margin='0,0,0,$depth'>$inner</Border></Border>"
+}
+
+# 단계 하나 = 판에 끼운 블록 하나
+function Step-Row($st, [int]$n, [bool]$tight) {
   $right = X $st.right
+  $check = "<Path Data='M6.5,11.5 L10,15 L16,8' Stroke='White' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>"
+  $num = "<TextBlock Text='$n' FontFamily='$(X $Disp)' FontSize='14' HorizontalAlignment='Center' VerticalAlignment='Center' Foreground='{0}'/>"
+  $dot = "#1d3150"; $fw = "Bold"
   switch ("$($st.state)") {
-    "done" { $circle = "<Ellipse Width='26' Height='26' Fill='#111111'/><Path Data='M7.5,13.5 L11.5,17.5 L18.5,9.5' Stroke='White' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>"; $tc = "#111111"; $fw = "Normal"; $rc = "#8a8a83" }
-    "now"  { $circle = "<Ellipse Width='26' Height='26' Fill='#ff6a3d'/><TextBlock Text='$n' Foreground='White' FontWeight='Bold' FontSize='13' HorizontalAlignment='Center' VerticalAlignment='Center'/>"; $tc = "#111111"; $fw = "Bold"; $rc = "#ff6a3d" }
-    "fail" { $circle = "<Ellipse Width='26' Height='26' Fill='#d92d20'/><Path Data='M9,9 L17,17 M17,9 L9,17' Stroke='White' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>"; $tc = "#b42318"; $fw = "Bold"; $rc = "#b42318" }
-    "skip" { $circle = "<Ellipse Width='26' Height='26' Stroke='#cfcfc7' StrokeThickness='1.5'/><Path Data='M9,13 L17,13' Stroke='#a3a39b' StrokeThickness='2' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>"; $tc = "#8a8a83"; $fw = "Normal"; $rc = "#8a8a83" }
-    default { $circle = "<Ellipse Width='26' Height='26' Stroke='#cfcfc7' StrokeThickness='1.5'/><TextBlock Text='$n' Foreground='#8a8a83' FontSize='13' HorizontalAlignment='Center' VerticalAlignment='Center'/>"; $tc = "#8a8a83"; $fw = "Normal"; $rc = "#8a8a83" }
+    "done" { $bg = "#7ceba6"; $lip = "#35b56b"; $tc = "#0f3d24"; $dot = "#14532d"; $mark = $check }
+    "now"  { $bg = "#ff6a3d"; $lip = "#c4451b"; $tc = "#2b0e02"; $dot = "#2b0e02"; $mark = $num -f "White" }
+    "fail" { $bg = "#d92d20"; $lip = "#8f1a12"; $tc = "#ffffff"; $dot = "#7a1710"; $mark = "<Path Data='M7,7 L15,15 M15,7 L7,15' Stroke='White' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>" }
+    # 아직(또는 할 필요 없는) 단계: 블록이 끼워지지 않은 빈 자리
+    "skip" { $bg = "#a3bdcf"; $lip = "#a3bdcf"; $tc = "#33495f"; $dot = "#8fabbf"; $fw = "Normal"; $mark = "<Path Data='M7,11 L15,11' Stroke='#1d3150' StrokeThickness='2' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>" }
+    default { $bg = "#a3bdcf"; $lip = "#a3bdcf"; $tc = "#253a55"; $dot = "#c3d6e2"; $fw = "Normal"; $mark = $num -f "#1d3150" }
   }
-  $note = if ($st.note) { "<Run Text='  $(X $st.note)' FontSize='12.5' FontWeight='Normal' Foreground='#8a8a83'/>" } else { "" }
-  # 지금 하는 단계의 오른쪽 글자는 창이 0.3초마다 '하는 중… 0:42' 로 바꾼다
-  $name = if ("$($st.state)" -eq "now") { "Name='nowRight'" } else { "" }
-  return @"
-<Grid Margin='0,0,0,$gap'>
-  <Grid.ColumnDefinitions><ColumnDefinition Width='40'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-  <Grid Width='26' Height='26' HorizontalAlignment='Left'>$circle</Grid>
-  <TextBlock Grid.Column='1' VerticalAlignment='Center' FontSize='15' FontWeight='$fw' Foreground='$tc' TextWrapping='Wrap'><Run Text='$(X $st.label)'/>$note</TextBlock>
-  <TextBlock $name Grid.Column='2' VerticalAlignment='Center' FontSize='12.5' Foreground='$rc' Text='$right' Margin='12,0,0,0'/>
+  $note = if ($st.note) { "<Run Text='  $(X $st.note)' FontSize='12.5' FontWeight='Normal'/>" } else { "" }
+  # 지금 하는 단계의 오른쪽 글자는 창이 0.3초마다 '진행 중 0:42' 로 바꾼다
+  $name = if ("$($st.state)" -eq "now") { "Name='nowRight' FontWeight='Bold'" } else { "" }
+  $pad = if ($tight) { "9,3,14,3" } else { "11,8,16,8" }
+  $inner = @"
+<Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition Width='33'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+  <Grid Width='22' Height='22' HorizontalAlignment='Left'><Ellipse Width='22' Height='22' Fill='$dot'/>$mark</Grid>
+  <TextBlock Grid.Column='1' VerticalAlignment='Center' FontSize='14.5' FontWeight='$fw' Foreground='$tc' TextWrapping='Wrap'><Run Text='$(X $st.label)'/>$note</TextBlock>
+  <TextBlock $name Grid.Column='2' VerticalAlignment='Center' FontSize='12.5' Foreground='$tc' Text='$right' Margin='12,0,0,0'/>
 </Grid>
 "@
+  $gap = if ($n -gt 1) { "0,5,0,0" } else { "0" }
+  return "<Grid Name='step$n' RenderTransformOrigin='0.5,0.5'><Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>$(Block $bg $lip $inner $pad $gap 9 4)</Grid>"
 }
+
+# 흰 블록에 담는 상자(묻기 · 끝 · 실패)의 제목과 본문
+function Box-Title([string]$t, [string]$color = "#1d3150") { "<TextBlock FontFamily='$(X $Disp)' TextOptions.TextFormattingMode='Ideal' FontSize='20' Foreground='$color' TextWrapping='Wrap' Text='$(X $t)'/>" }
+function Box-Body([string]$t) { if ($t) { "<TextBlock FontSize='13' Foreground='#48607a' Margin='0,6,0,0' TextWrapping='Wrap' LineHeight='20' Text='$(X $t)'/>" } else { "" } }
 
 function Btn([string]$name, [string]$text, [bool]$primary, [bool]$default = $false) {
   $style = if ($primary) { "Primary" } else { "Plain" }
@@ -58,55 +80,44 @@ function Btn([string]$name, [string]$text, [bool]$primary, [bool]$default = $fal
 # 상태 하나를 창 내용(XAML)으로
 function Build-Content($s) {
   $steps = @($s.steps)
-  # 단계가 많으면(설치 7단계) 줄 사이를 좁혀 작은 화면에서도 버튼까지 보이게
-  $gap = if ($steps.Count -gt 5) { 9 } else { 14 }
-  $rows = for ($i = 0; $i -lt $steps.Count; $i++) { Step-Row $steps[$i] ($i + 1) $gap }
+  # 단계가 많으면(설치 7단계) 블록을 낮춰 작은 화면에서도 버튼까지 보이게
+  $tight = $steps.Count -gt 5
+  $rows = for ($i = 0; $i -lt $steps.Count; $i++) { Step-Row $steps[$i] ($i + 1) $tight }
   $phase = "$($s.phase)"
   $middle = ""; $foot = ""; $buttons = ""
   if ($phase -eq "running") {
     $finished = @($steps | Where-Object { "$($_.state)" -in @("done", "skip") }).Count
     $doneW = [Math]::Max(1, [int](($finished + 0.5) * 100)); $restW = [Math]::Max(1, $steps.Count * 100 - $doneW)
     $middle = @"
-<Grid Margin='0,6,0,0' Height='6'>
+<Grid Margin='2,14,2,0' Height='14'>
   <Grid.ColumnDefinitions><ColumnDefinition Width='$doneW*'/><ColumnDefinition Width='$restW*'/></Grid.ColumnDefinitions>
-  <Border Grid.ColumnSpan='2' CornerRadius='3' Background='#e2e2dc'/>
-  <Border CornerRadius='3' Background='#ff6a3d'/>
+  <Border Grid.ColumnSpan='2' CornerRadius='7' Background='#a3bdcf'/>
+  <Border CornerRadius='7' Background='#dda71c'><Border CornerRadius='7' Background='#ffdc5e' Margin='0,0,0,3'/></Border>
 </Grid>
-<TextBlock Text='$(X $s.detail)' FontSize='12.5' Foreground='#55554f' Margin='0,8,0,0' TextWrapping='Wrap' MinHeight='17'/>
+<TextBlock Text='$(X $s.detail)' FontSize='13' Foreground='#1d3150' Margin='4,8,4,0' TextWrapping='Wrap' MinHeight='18'/>
 "@
     $foot = "창을 닫지 마세요. 다 되면 저절로 닫힙니다."
     $buttons = Btn "btnLog" "자세한 기록" $false
   } elseif ($phase -eq "done") {
     $urlLine = if ($s.url -and $s.bigUrl) {
       @"
-<TextBlock FontSize='13' Foreground='#55554f' Margin='0,12,0,4' Text='선생님들께 안내할 주소'/>
+<TextBlock FontSize='13' Foreground='#48607a' Margin='0,12,0,5' Text='선생님들께 안내할 주소'/>
 <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-  <Border CornerRadius='8' Background='White' BorderBrush='#e2e2dc' BorderThickness='1' Padding='14,9'>
-    <TextBlock Text='$(X $s.url)' FontFamily='Consolas' FontSize='20' FontWeight='Bold' Foreground='#111111'/>
+  <Border CornerRadius='9' Background='#fff3b8' BorderBrush='#dda71c' BorderThickness='1' Padding='14,8'>
+    <TextBlock Text='$(X $s.url)' FontFamily='Consolas' FontSize='20' FontWeight='Bold' Foreground='#1d3150' VerticalAlignment='Center' TextWrapping='Wrap'/>
   </Border>
   <Button Grid.Column='1' Name='btnCopy' Style='{StaticResource Plain}' Content='주소 복사' VerticalAlignment='Stretch'/>
 </Grid>
 "@
-    } elseif ($s.url) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0'><Run Text='선생님 접속 주소  '/><Run Text='$(X $s.url)' FontFamily='Consolas' Foreground='#111111'/></TextBlock>" } else { "" }
-    $todo = if ($s.todo) { "<TextBlock FontSize='12.5' Foreground='#55554f' Margin='0,10,0,0' TextWrapping='Wrap' Text='$(X ((@($s.todo)) -join "`n"))' LineHeight='19'/>" } else { "" }
-    $bodyLine = if ($s.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $s.body)'/>" } else { "" }
-    $middle = @"
-<Border CornerRadius='10' Background='#f5f5f1' Padding='18,14' Margin='0,4,0,0'>
-  <StackPanel>
-    <TextBlock FontSize='16' FontWeight='Bold' Foreground='#111111' TextWrapping='Wrap' Text='$(X $s.message)'/>
-    $bodyLine
-    $urlLine
-    $todo
-  </StackPanel>
-</Border>
-"@
+    } elseif ($s.url) { "<TextBlock FontSize='13' Foreground='#48607a' Margin='0,6,0,0'><Run Text='선생님 접속 주소  '/><Run Text='$(X $s.url)' FontFamily='Consolas' FontWeight='Bold' Foreground='#1d3150'/></TextBlock>" } else { "" }
+    $todo = if ($s.todo) { "<TextBlock FontSize='12.5' Foreground='#48607a' Margin='0,10,0,0' TextWrapping='Wrap' Text='$(X ((@($s.todo)) -join "`n"))' LineHeight='19'/>" } else { "" }
+    $middle = Block "#ffffff" "#a9c0d1" "<StackPanel>$(Box-Title $s.message "#14532d")$(Box-Body $s.body)$urlLine$todo</StackPanel>"
     $buttons = if ($s.resultFile) { (Btn "btnResult" "설치 결과 보기" $false) + (Btn "btnOpen" "바꿀랑 열기" $true) }
       elseif ($s.openUrl) { (Btn "btnClose" "닫기" $false) + (Btn "btnOpen" "바꿀랑 열기" $true) } else { Btn "btnClose" "닫기" $true }
   } elseif ($phase -eq "ask") {
     # 묻기: 제목 · 설명 · 정보 줄(이름 : 값) · 입력 칸 · 알림, 버튼은 아래 줄에
     $a = $s.ask
-    $body = if ($a.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $a.body)'/>" } else { "" }
     $info = ""
     if ($a.info) {
       $r = 0
@@ -114,113 +125,106 @@ function Build-Content($s) {
       # 한 줄짜리 정보가 PowerShell 에서 풀려 ["이름", "값"] 으로 왔으면 둘씩 다시 묶는다
       if ($pairs.Count -gt 0 -and $pairs[0] -is [string]) { $pairs = @(for ($i = 0; $i -lt $pairs.Count; $i += 2) { , @($pairs[$i], $(if ($i + 1 -lt $pairs.Count) { $pairs[$i + 1] } else { "" })) }) }
       $cells = foreach ($pair in $pairs) {
-        "<TextBlock Grid.Row='$r' FontSize='13' Foreground='#8a8a83' Margin='0,0,16,6' Text='$(X $pair[0])'/><TextBlock Grid.Row='$r' Grid.Column='1' FontSize='13' Foreground='#111111' Margin='0,0,0,6' TextWrapping='Wrap' Text='$(X $pair[1])'/>"
+        "<TextBlock Grid.Row='$r' FontSize='13' Foreground='#48607a' Margin='0,0,18,6' Text='$(X $pair[0])'/><TextBlock Grid.Row='$r' Grid.Column='1' FontSize='13' FontWeight='Bold' Foreground='#1d3150' Margin='0,0,0,6' TextWrapping='Wrap' Text='$(X $pair[1])'/>"
         $r++
       }
       $rowDefs = (1..$r | ForEach-Object { "<RowDefinition Height='Auto'/>" }) -join ""
-      $info = "<Grid Margin='0,12,0,0'><Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions><Grid.RowDefinitions>$rowDefs</Grid.RowDefinitions>$($cells -join '')</Grid>"
+      $info = "<Grid Margin='0,10,0,0'><Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions><Grid.RowDefinitions>$rowDefs</Grid.RowDefinitions>$($cells -join '')</Grid>"
     }
     $fields = foreach ($f in @($a.fields)) {
       if (-not $f) { continue }
-      $box = if ("$($f.type)" -eq "password") { "<PasswordBox Name='f_$($f.id)' BorderThickness='0' Background='Transparent' FontSize='14' VerticalContentAlignment='Center'/>" }
-             else { "<TextBox Name='f_$($f.id)' BorderThickness='0' Background='Transparent' FontSize='14' VerticalContentAlignment='Center' Text='$(X $f.value)'/>" }
+      $box = if ("$($f.type)" -eq "password") { "<PasswordBox Name='f_$($f.id)' BorderThickness='0' Background='Transparent' Foreground='#1d3150' CaretBrush='#1d3150' FontSize='14' VerticalContentAlignment='Center'/>" }
+             else { "<TextBox Name='f_$($f.id)' BorderThickness='0' Background='Transparent' Foreground='#1d3150' CaretBrush='#1d3150' FontSize='14' VerticalContentAlignment='Center' Text='$(X $f.value)'/>" }
       @"
 <Grid Margin='0,10,0,0'>
   <Grid.ColumnDefinitions><ColumnDefinition Width='130'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>
-  <TextBlock FontSize='13.5' Foreground='#111111' VerticalAlignment='Center' Text='$(X $f.label)'/>
-  <Border Grid.Column='1' CornerRadius='8' Background='White' BorderBrush='#cfcfc7' BorderThickness='1' Padding='10,7'>$box</Border>
+  <TextBlock FontSize='13.5' FontWeight='Bold' Foreground='#1d3150' VerticalAlignment='Center' Text='$(X $f.label)'/>
+  <Border Grid.Column='1' CornerRadius='8' Background='#f1f6f9' BorderBrush='#7f9db3' BorderThickness='1.5' Padding='10,6'>$box</Border>
 </Grid>
 "@
     }
     $err = if ($a.error) { "<TextBlock FontSize='13' FontWeight='Bold' Foreground='#b42318' Margin='0,10,0,0' TextWrapping='Wrap' Text='$(X $a.error)'/>" } else { "" }
-    $middle = @"
-<Border CornerRadius='10' Background='#fff4ef' BorderBrush='#ffd2c2' BorderThickness='1' Padding='18,14' Margin='0,4,0,0'>
-  <StackPanel>
-    <TextBlock FontSize='16' FontWeight='Bold' Foreground='#111111' TextWrapping='Wrap' Text='$(X $a.title)'/>
-    $body
-    $info
-    $($fields -join "`n")
-    $err
-  </StackPanel>
-</Border>
-"@
+    $middle = Block "#ffffff" "#a9c0d1" "<StackPanel>$(Box-Title $a.title)$(Box-Body $a.body)$info$($fields -join '')$err</StackPanel>"
     $foot = "$($a.foot)"
     $buttons = (@($a.buttons) | ForEach-Object { Btn "ans_$($_.id)" "$($_.label)" ([bool]$_.primary) ([bool]$_.primary) }) -join ""
   } else {
-    $bodyLine = if ($s.body) { "<TextBlock FontSize='13' Foreground='#55554f' Margin='0,6,0,0' TextWrapping='Wrap' Text='$(X $s.body)'/>" } else { "" }
-    $middle = @"
-<Border CornerRadius='10' Background='#fff4ef' BorderBrush='#fecaca' BorderThickness='1' Padding='18,14' Margin='0,4,0,0'>
-  <StackPanel>
-    <TextBlock FontSize='15' FontWeight='Bold' Foreground='#b42318' TextWrapping='Wrap' Text='$(X $s.message)'/>
-    $bodyLine
-  </StackPanel>
-</Border>
-"@
+    $middle = Block "#ffffff" "#a9c0d1" "<StackPanel>$(Box-Title $s.message "#b42318")$(Box-Body $s.body)</StackPanel>"
     $buttons = (Btn "btnLog" "기록 열기" $false) + (Btn "btnClose" "닫기" $true)
   }
-  $icon = if (Test-Path -LiteralPath $IconPng) { "<Image Source='$(X $IconPng)' Width='44' Height='44' Margin='0,0,14,0' VerticalAlignment='Center'/>" } else { "" }
+  $icon = if (Test-Path -LiteralPath $IconPng) { "<Image Source='$(X $IconPng)' Width='46' Height='46' Margin='0,0,14,0' VerticalAlignment='Center'/>" } else { "" }
+  # 단계가 아직 없으면(막 열렸을 때) 빈 판은 그리지 않는다
+  $board = if ($steps.Count) { Block "#b3cbdb" "#7f9db3" "<StackPanel>$($rows -join "`n")</StackPanel>" $(if ($tight) { "7" } else { "9" }) "0" 16 6 } else { "" }
   return @"
 <Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Background='#f5f5f1' UseLayoutRounding='True' SnapsToDevicePixels='True'
+        Background='#d9e8f1' UseLayoutRounding='True' SnapsToDevicePixels='True'
         TextOptions.TextFormattingMode='Display' TextElement.FontFamily='Malgun Gothic, Segoe UI'>
   <Border.Resources>
+    <!-- 블록 버튼: 누르면 턱만큼 내려간다 -->
     <Style x:Key='Base' TargetType='Button'>
       <Setter Property='Cursor' Value='Hand'/>
-      <Setter Property='FontSize' Value='14'/>
-      <Setter Property='Foreground' Value='#111111'/>
-      <Setter Property='Margin' Value='8,0,0,0'/>
+      <Setter Property='FontFamily' Value='$(X $Disp)'/>
+      <Setter Property='TextOptions.TextFormattingMode' Value='Ideal'/>
+      <Setter Property='FontSize' Value='17'/>
+      <Setter Property='Margin' Value='9,0,0,0'/>
+      <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
       <Setter Property='Template'>
         <Setter.Value>
           <ControlTemplate TargetType='Button'>
-            <Border x:Name='b' CornerRadius='8' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' Padding='{TemplateBinding Padding}'>
-              <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
-            </Border>
+            <Grid>
+              <Border x:Name='lip' CornerRadius='10' Background='{TemplateBinding BorderBrush}' Margin='0,4,0,0'/>
+              <Border x:Name='b' CornerRadius='10' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1.5' Padding='{TemplateBinding Padding}' Margin='0,0,0,4'>
+                <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/>
+              </Border>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.85'/></Trigger>
-              <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#111111'/></Trigger>
+              <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.92'/></Trigger>
+              <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#1d3150'/></Trigger>
+              <Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Margin' Value='0,4,0,0'/></Trigger>
+              <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.5'/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
     <Style x:Key='Plain' TargetType='Button' BasedOn='{StaticResource Base}'>
+      <Setter Property='Foreground' Value='#1d3150'/>
       <Setter Property='Background' Value='White'/>
-      <Setter Property='BorderBrush' Value='#cfcfc7'/>
-      <Setter Property='BorderThickness' Value='1'/>
-      <Setter Property='Padding' Value='16,8'/>
+      <Setter Property='BorderBrush' Value='#a9c0d1'/>
+      <Setter Property='Padding' Value='16,8,16,6'/>
     </Style>
     <Style x:Key='Primary' TargetType='Button' BasedOn='{StaticResource Base}'>
+      <Setter Property='Foreground' Value='#2b0e02'/>
       <Setter Property='Background' Value='#ff6a3d'/>
-      <Setter Property='BorderBrush' Value='#ff6a3d'/>
-      <Setter Property='BorderThickness' Value='1'/>
-      <Setter Property='Padding' Value='18,8'/>
-      <Setter Property='FontWeight' Value='Bold'/>
+      <Setter Property='BorderBrush' Value='#c4451b'/>
+      <Setter Property='Padding' Value='20,8,20,6'/>
     </Style>
   </Border.Resources>
-  <Border Margin='18' Background='White' CornerRadius='12' BorderBrush='#e2e2dc' BorderThickness='1' Padding='28,24,28,22'>
-    <DockPanel LastChildFill='True'>
-      <Grid DockPanel.Dock='Bottom' Margin='0,18,0,0'>
-        <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-        <TextBlock Name='footLeft' Text='$(X $foot)' FontSize='12.5' Foreground='#8a8a83' VerticalAlignment='Center' TextWrapping='Wrap' Margin='0,0,12,0'/>
-        <StackPanel Grid.Column='1' Orientation='Horizontal'>$buttons</StackPanel>
-      </Grid>
-      <!-- 화면이 작아 창이 넘치면 위쪽(단계 목록 · 상자)만 스크롤되고 아래 버튼 줄은 늘 보인다 -->
-      <ScrollViewer Name='scroll' VerticalScrollBarVisibility='Auto' Focusable='False'>
-    <StackPanel>
-      <StackPanel Orientation='Horizontal' Margin='0,0,0,4'>
-        $icon
-        <StackPanel VerticalAlignment='Center'>
-          <TextBlock Text='$(X $s.title)' FontSize='22' FontWeight='Bold' Foreground='#111111'/>
-          <TextBlock Text='$(X $s.sub)' FontSize='13.5' Foreground='#55554f' Margin='0,3,0,0'/>
+  <DockPanel LastChildFill='True'>
+    <!-- 머리: 앱의 파란 띠 -->
+    <Border DockPanel.Dock='Top' Background='#173f8a'>
+      <Border Background='#2559b8' Margin='0,0,0,5' Padding='24,$(if ($tight) { 9 } else { 14 })'>
+        <StackPanel Orientation='Horizontal'>
+          $icon
+          <StackPanel VerticalAlignment='Center'>
+            <TextBlock Text='$(X $s.title)' FontFamily='$(X $Disp)' TextOptions.TextFormattingMode='Ideal' FontSize='27' Foreground='White'/>
+            <TextBlock Text='$(X $s.sub)' FontSize='13.5' Foreground='#dbe8ff' Margin='0,2,0,0'/>
+          </StackPanel>
         </StackPanel>
+      </Border>
+    </Border>
+    <Grid DockPanel.Dock='Bottom' Margin='22,$(if ($tight) { '11,22,13' } else { '14,22,18' })'>
+      <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
+      <TextBlock Name='footLeft' Text='$(X $foot)' FontSize='12.5' Foreground='#48607a' VerticalAlignment='Center' TextWrapping='Wrap' Margin='4,0,12,0'/>
+      <StackPanel Grid.Column='1' Orientation='Horizontal'>$buttons</StackPanel>
+    </Grid>
+    <!-- 화면이 작아 창이 넘치면 가운데(단계 판 · 상자)만 스크롤되고 아래 버튼 줄은 늘 보인다 -->
+    <ScrollViewer Name='scroll' VerticalScrollBarVisibility='Auto' Focusable='False' Margin='0,$(if ($tight) { 13 } else { 18 }),0,0'>
+      <StackPanel Margin='22,0'>
+        $board
+        $middle
       </StackPanel>
-      <Border Height='1' Background='#e2e2dc' Margin='0,18,0,20'/>
-      $($rows -join "`n")
-      $middle
-    </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
-  </Border>
+    </ScrollViewer>
+  </DockPanel>
 </Border>
 "@
 }
@@ -273,7 +277,7 @@ $win.Add_SizeChanged({
 })
 $win.ResizeMode = "CanMinimize"
 $win.WindowStartupLocation = "CenterScreen"
-$win.Background = [Windows.Media.BrushConverter]::new().ConvertFromString("#f5f5f1")
+$win.Background = [Windows.Media.BrushConverter]::new().ConvertFromString("#d9e8f1")
 try { $win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$IconIco) } catch { }
 
 function Open-Log { if ($Log -and (Test-Path -LiteralPath $Log)) { Start-Process notepad.exe -ArgumentList "`"$Log`"" } }
@@ -303,6 +307,21 @@ function Show-State($s) {
   try { Show-StateCore $s } catch { Write-WindowError $_ }
 }
 
+# 상태가 바뀐 블록이 톡 끼워진다(Windows 의 '애니메이션 효과'를 끄면 움직이지 않음)
+$script:seen = $null
+function Pop-Steps($el, [string[]]$states) {
+  $before = $script:seen; $script:seen = $states
+  if (-not $before -or $before.Count -ne $states.Count -or -not [Windows.SystemParameters]::ClientAreaAnimation) { return }
+  for ($i = 0; $i -lt $states.Count; $i++) {
+    if ($states[$i] -eq $before[$i] -or $states[$i] -notin @("done", "now", "fail")) { continue }
+    $a = New-Object Windows.Media.Animation.DoubleAnimation 0.94, 1, ([Windows.Duration][TimeSpan]::FromMilliseconds(260))
+    $a.EasingFunction = New-Object Windows.Media.Animation.BackEase -Property @{ Amplitude = 0.6; EasingMode = "EaseOut" }
+    $t = $el.FindName("step$($i + 1)").RenderTransform
+    $t.BeginAnimation([Windows.Media.ScaleTransform]::ScaleXProperty, $a)
+    $t.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty, $a)
+  }
+}
+
 function Show-StateCore($s) {
   $script:cur = $s
   $win.Title = "$($s.title)"
@@ -319,7 +338,7 @@ function Show-StateCore($s) {
     }
   }
   $win.Content = $el
-  $key = "$(@($s.steps | ForEach-Object { $_.state }) -join ',')"
+  Pop-Steps $el @($s.steps | ForEach-Object { "$($_.state)" })
   $nowIdx = [array]::IndexOf(@($s.steps | ForEach-Object { "$($_.state)" }), "now")
   if ("$nowIdx" -ne $script:stepKey) { $script:stepKey = "$nowIdx"; $script:stepAt = Get-Date }
   if ("$($s.phase)" -ne "running") {

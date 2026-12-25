@@ -379,7 +379,7 @@ $lines += "※ 자료: $DataDir"
 $lines += "※ 백업: $BackupDir  (9~19시 매시·업데이트 직전에 저절로. 최근 2일 모두 · 30일은 하루 하나 · 그 전은 달마다 하나)"
 $lines += "※ USB 백업: 관리 화면 맨 아래 'USB 백업'에서 USB를 한 번 골라 두면, 그 USB가 꽂혀 있을 때마다 저절로 복사합니다(일주일에 한 번은 꽂아 두세요)."
 if ($restoredFrom) { $lines += "※ 자료 파일을 이 백업으로 되살렸습니다: $restoredFrom" }
-$lines += "※ 처음 할 일: 관리자로 로그인 → 설정 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
+$lines += "※ 처음 할 일: 관리자로 로그인 → 관리 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
 $lines += "※ 프로그램 폴더: $Root"
 if ($From -and (Test-Path -LiteralPath $From)) { $lines += "※ 받은 폴더($From)와 내려받은 ZIP은 이제 지워도 됩니다." }
 # HTTPS 를 쓰던 PC(다시 설치): .env 에 주소·토큰이 남아 있으면 새 방식으로 켜라고 알린다
@@ -398,7 +398,7 @@ if ($global:UiStatus) {
   $todo = @()
   if (@($ips).Count -gt 1) { $todo += "· 다른 주소: $((@($ips) | Select-Object -Skip 1 | ForEach-Object { "http://${_}:$Port" }) -join ', ')" }
   if ($ips) { $todo += "· 이 주소가 바뀌지 않게 정보부에서 고정 IP를 받아 두세요." }
-  $todo += "· 처음 할 일: 관리자로 로그인 → 설정 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
+  $todo += "· 처음 할 일: 관리자로 로그인 → 관리 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정"
   $todo += "· PC를 켜면 바꿀랑이 저절로 켜집니다. 꺼지지 않게만 해 두세요."
   if ($restoredFrom) { $todo += "· 자료 파일을 이 백업으로 되살렸습니다: $restoredFrom" }
   if ($From -and (Test-Path -LiteralPath $From)) { $todo += "· 받은 폴더($From)와 내려받은 ZIP은 이제 지워도 됩니다." }

@@ -65,7 +65,7 @@ Shot "6-install-admin"
 New-UiStatus "바꿀랑 설치" "설치하는 중입니다." $isteps
 Set-UiStepState 4 "skip" "필요 없음"; Set-UiStep 7
 $global:UiStatus["bigUrl"] = $true
-$global:UiStatus["todo"] = @("· 이 주소가 바뀌지 않게 정보부에서 고정 IP를 받아 두세요.", "· 처음 할 일: 관리자로 로그인 → 설정 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정")
+$global:UiStatus["todo"] = @("· 이 주소가 바뀌지 않게 정보부에서 고정 IP를 받아 두세요.", "· 처음 할 일: 관리자로 로그인 → 관리 › 학교 설정 → 시간표 양식 가져오기 → 교사 · 계정")
 $global:UiStatus["resultFile"] = "C:\Baggulrang\설치 결과.txt"
 $null = Complete-ProgressWindow "done" "모두 끝났습니다." "설치를 마쳤습니다." "" "http://192.168.0.10:3000" "http://localhost:3000/"
 Shot "7-install-done"
