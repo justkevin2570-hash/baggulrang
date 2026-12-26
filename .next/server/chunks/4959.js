@@ -1,0 +1,1 @@
+"use strict";exports.id=4959,exports.ids=[4959],exports.modules={84959:(a,b,c)=>{c.d(b,{missingDbFile:()=>d});function d(a=process.env){return"production"!==a.NODE_ENV||a.DB_FILE||"phase-production-build"===a.NEXT_PHASE?null:"DB 위치(DB_FILE)를 받지 못해 서버를 켜지 않습니다. 학교 PC는 PC를 다시 켜면 알맞게 켜집니다(scripts\\run-server.ps1)."}}};

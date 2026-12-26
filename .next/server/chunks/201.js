@@ -1,0 +1,3 @@
+"use strict";exports.id=201,exports.ids=[201],exports.modules={20201:(a,b,c)=>{function d(a,b=0x1400000){let c=a.write,e=0,f=!1;return a.write=function(d,...g){if(f){let a=g.find(a=>"function"==typeof a);return a?.(),!0}let h="string"==typeof d?Buffer.byteLength(d):d instanceof Uint8Array?d.byteLength:0;return(e+=h)>b?(f=!0,c.call(a,`
+[${new Date().toISOString()}] 서버 기록이 ${Math.round(b/1024/1024)}MB를 넘어 이후 기록은 남기지 않습니다(서버를 다시 켜면 새로 남깁니다).
+`,...g)):c.call(a,d,...g)},()=>{a.write=c}}function e(){let a=globalThis;a.__logCapped||(a.__logCapped=!0,d(process.stdout),d(process.stderr))}c.d(b,{capOutput:()=>e})}};
