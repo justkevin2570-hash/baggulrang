@@ -487,10 +487,16 @@ function Build-Runtime {
 # master 에 바뀐 것이 올라가면 GitHub(Windows)이 실행 폴더를 만들어 Releases '내려받기'에 올린다(.github/workflows/release-zip.yml).
 #   runtime.json            : 어느 커밋으로 만들었는지(commit), 확인값(sha256), 크기(size), 만든 때(built)
 #   baggulrang-runtime.zip  : 실행 폴더(runtime) 그대로
-# 업데이트·설치는 이것을 받아 확인값과 커밋이 맞을 때만 쓰고, 아니면 예전처럼 이 PC 에서 직접 만든다(Build-Runtime).
+# 같은 것을 저장소의 runtime · runtime-info 가지로도 올린다(scripts/publish-runtime.sh).
+# 업데이트·설치는 ① git 으로 바뀐 파일만 받고(코드를 받는 것과 같은 통로라, Releases 를 막는 학교망에서도 된다)
+#   ② 안 되면 Releases 의 ZIP 을 통째로 받고 ③ 그것도 안 되면 이 PC 에서 직접 만든다(Build-Runtime, 몇 분).
+#   ① · ② 모두 이 코드와 같은 커밋으로 만든 것일 때만 쓴다.
 $RepoSlug = "justkevin2570-hash/baggulrang"
 $ReleaseBase = "https://github.com/$RepoSlug/releases/download/download"
 $RuntimeZipName = "baggulrang-runtime.zip"
+$RuntimeGitUrl = "https://github.com/$RepoSlug.git"
+# 받은 실행 폴더를 모아 두는 git 저장소(다음에 바뀐 파일만 받으려고). 지워도 되고, 지우면 다음에 전체를 다시 받는다
+$RuntimeStore = Join-Path $Root "runtime.git"
 
 function Enable-Tls12 { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 }
 
@@ -502,8 +508,86 @@ function Save-Url([string]$url, [string]$file, [int]$timeout = 60) {
   try { Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing -TimeoutSec $timeout } finally { $ProgressPreference = $old }
 }
 
-# runtime.json 읽기. 못 읽거나 모양이 이상하면 $null(이유는 $global:ManifestError 에: Get-Runtime 이 화면과 기록에 남긴다)
+# 위 저장소에서 git 을 돌린다(PowerShell 5.1 은 git 의 오류 출력을 오류로 바꿔 멈추므로 cmd 로). 결과 번호는 $LASTEXITCODE
+#   1분 동안 거의 받지 못하면 그만둔다(학교망이 조용히 막을 때 끝없이 기다리지 않게)
+function Invoke-StoreGit([string]$arguments) {
+  $env:GIT_TERMINAL_PROMPT = "0"
+  cmd /c "git --git-dir=`"$RuntimeStore`" -c safe.directory=* -c core.longpaths=true -c core.autocrlf=false -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 $arguments 2>&1"
+}
+
+# 저장소가 없으면 만든다. 조각이 많이 쌓였으면 비우고 새로 시작한다. git 이 없으면 $false
+function Initialize-RuntimeStore([switch]$Reset) {
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $false }
+  $packs = @(Get-ChildItem (Join-Path $RuntimeStore "objects\pack") -Filter "*.pack" -ErrorAction SilentlyContinue).Count
+  if ((Test-Path $RuntimeStore) -and ($Reset -or $packs -gt 60 -or -not (Test-Path (Join-Path $RuntimeStore "HEAD")))) { Remove-Item -Recurse -Force $RuntimeStore }
+  if (Test-Path $RuntimeStore) { return $true }
+  cmd /c "git init -q --bare `"$RuntimeStore`" >nul 2>&1"
+  if ($LASTEXITCODE -ne 0) { return $false }
+  $null = Invoke-StoreGit "config gc.auto 0"
+  # 파일을 만든 그대로 풀게(줄 끝을 바꾸지 않는다)
+  New-Item -ItemType Directory -Force (Join-Path $RuntimeStore "info") | Out-Null
+  [IO.File]::WriteAllText((Join-Path $RuntimeStore "info\attributes"), "* -text -filter -ident`n")
+  return $true
+}
+
+# runtime-info 가지의 runtime.json 을 git 으로 읽는다. 안 되면 $null
+function Get-GitManifest {
+  try {
+    if (-not (Initialize-RuntimeStore)) { return $null }
+    $fetch = "fetch -q --depth 1 $RuntimeGitUrl +refs/heads/runtime-info:refs/heads/info"
+    $out = Invoke-StoreGit $fetch
+    if ($LASTEXITCODE -ne 0) {
+      # 인터넷은 되는데 받지 못했으면 이 저장소가 망가진 것이다(받는 중에 PC 가 꺼진 경우 등): 비우고 한 번 더
+      $null = Invoke-StoreGit "ls-remote --exit-code $RuntimeGitUrl refs/heads/runtime-info"
+      if ($LASTEXITCODE -ne 0) { Write-Host "  (git 으로 새 버전 정보를 받지 못했습니다: $("$out".Trim()))"; return $null }
+      if (-not (Initialize-RuntimeStore -Reset)) { return $null }
+      $null = Invoke-StoreGit $fetch
+      if ($LASTEXITCODE -ne 0) { return $null }
+    }
+    $json = (Invoke-StoreGit "show refs/heads/info:runtime.json") -join "`n"
+    if ($LASTEXITCODE -ne 0) { return $null }
+    $m = $json | ConvertFrom-Json
+    if ("$($m.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($m.runtime)" -notmatch '^[0-9a-f]{40}$' -or "$($m.sha256)" -notmatch '^[0-9a-f]{64}$') { return $null }
+    return $m
+  } catch { Write-Host "  (git 으로 새 버전 정보를 받지 못했습니다: $($_.Exception.Message))"; return $null }
+}
+
+# git 으로 바뀐 파일만 받아 runtime.new 를 만든다. 되면 $true
+function Install-GitRuntime($manifest, [string]$commit) {
+  if ("$($manifest.runtime)" -notmatch '^[0-9a-f]{40}$') { return $false }
+  $new = Join-Path $Root "runtime.new"
+  try {
+    if (-not (Initialize-RuntimeStore)) { return $false }
+    $null = Invoke-StoreGit "rev-parse -q --verify refs/heads/current"
+    if ($LASTEXITCODE -eq 0) { Say "  새 버전에서 바뀐 파일만 받는 중…" }
+    else { Say "  새 버전 받는 중…(이번에는 전체 약 30MB, 다음부터는 바뀐 파일만)" }
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $out = Invoke-StoreGit "fetch -q --depth 1 $RuntimeGitUrl +$($manifest.runtime):refs/heads/current"
+    if ($LASTEXITCODE -ne 0) { throw "$out".Trim() }
+    $got = [math]::Round($watch.Elapsed.TotalSeconds)
+    if (Test-Path $new) { Remove-Item -Recurse -Force $new }
+    New-Item -ItemType Directory -Force $new | Out-Null
+    Remove-Item (Join-Path $RuntimeStore "index"), (Join-Path $RuntimeStore "index.lock") -Force -ErrorAction SilentlyContinue
+    $out = Invoke-StoreGit "--work-tree=`"$new`" -c checkout.workers=0 read-tree --reset -u refs/heads/current"
+    if ($LASTEXITCODE -ne 0) { throw "$out".Trim() }
+    # 빠진 파일이 없는지(백신이 지운 경우 등)와 이 코드로 만든 것인지
+    $missing = @(Invoke-StoreGit "--work-tree=`"$new`" ls-files --deleted" | Where-Object { "$_".Trim() })
+    if ($LASTEXITCODE -ne 0 -or $missing.Count) { throw "빠진 파일이 있습니다($($missing.Count)개)." }
+    if (-not (Test-Path (Join-Path $new "server.js")) -or (Get-RuntimeCommit $new) -ne $commit) { throw "받은 새 버전이 온전하지 않습니다." }
+    Say "  받았습니다(받기 ${got}초, 풀기 $([math]::Round($watch.Elapsed.TotalSeconds) - $got)초 · 버전 맞음)." Green
+    return $true
+  } catch {
+    Say "  바뀐 파일만 받지 못해 전체를 받습니다: $($_.Exception.Message)" Yellow
+    # 저장소가 망가졌을 수 있으니 다음에는 새로 시작한다
+    Remove-Item -Recurse -Force $new, $RuntimeStore -ErrorAction SilentlyContinue
+    return $false
+  }
+}
+
+# runtime.json 읽기(git 으로, 안 되면 Releases 에서). 못 읽거나 모양이 이상하면 $null(이유는 $global:ManifestError 에: Get-Runtime 이 화면과 기록에 남긴다)
 function Get-RuntimeManifest {
+  $m = Get-GitManifest
+  if ($m) { $global:ManifestError = $null; return $m }
   $tmp = Join-Path $env:TEMP ("baggulrang-runtime-" + [guid]::NewGuid().ToString("N") + ".json")
   try {
     $global:ManifestError = "받은 내용이 올바르지 않습니다."
@@ -539,6 +623,7 @@ function Install-PrebuiltRuntime($manifest, [string]$commit) {
   if (-not $commit -or -not $manifest) { return $false }
   if ($manifest.commit -ne $commit) { Say "  GitHub에 만들어 둔 것은 다른 버전($("$($manifest.commit)".Substring(0, 7)))이라 쓰지 않습니다." Yellow; return $false }
   if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { Say "  이 PC($env:PROCESSOR_ARCHITECTURE)에 맞게 미리 만든 것이 없습니다." Yellow; return $false }
+  if (Install-GitRuntime $manifest $commit) { return $true }
   $new = Join-Path $Root "runtime.new"
   $tmp = Join-Path $env:TEMP ("baggulrang-runtime-" + [guid]::NewGuid().ToString("N") + ".zip")
   try {

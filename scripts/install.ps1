@@ -160,7 +160,7 @@ if (-not $resumed) {
     Set-UiStep 2 "설치할 곳($target)으로 프로그램을 옮기는 중입니다."
     Say "  받은 폴더: $here" Gray
     New-Item -ItemType Directory -Force $target | Out-Null
-    robocopy $here $target /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" "$here\.next" | Out-Null
+    robocopy $here $target /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "runtime.git" "data" "$here\.next" | Out-Null
     if ($LASTEXITCODE -ge 8) { Stop-Install "${target}에 파일을 복사하지 못했습니다(robocopy $LASTEXITCODE)." }
     # 설정(.env)은 덮어쓰지 않지만, 그 자리에 아직 없으면 가져간다(받은 폴더에 둔 HTTPS 주소 등)
     if ((Test-Path -LiteralPath (Join-Path $here ".env")) -and -not (Test-Path -LiteralPath (Join-Path $target ".env"))) { Copy-Item -LiteralPath (Join-Path $here ".env") (Join-Path $target ".env") }

@@ -1,7 +1,7 @@
 ﻿# 업데이트: 새 코드 받기 → 새 실행 폴더 받기(서버는 켜 둔 채) → 서버 잠깐 멈추고 백업 → 바꿔 끼우기 → 다시 켜기.
 # 백업은 서버를 멈춘 바로 뒤에 한다(백업과 바꿔 끼우기 사이에 바뀌는 자료가 없게). 지금 깔린 백업 프로그램으로 안 되면
 #   새로 받은 버전의 백업 프로그램으로 한 번 더 하고, 그래도 안 되면 아무것도 바꾸지 않고 서버를 다시 켠다.
-# 새 실행 폴더는 GitHub 이 master 마다 미리 만들어 둔 것을 받는다(1분 안팎. 확인값·버전이 맞을 때만).
+# 새 실행 폴더는 GitHub 이 master 마다 미리 만들어 둔 것에서 바뀐 파일만 git 으로 받는다(안 되면 ZIP 을 통째로. 버전이 맞을 때만).
 #   방금 올라온 버전이면 GitHub 이 다 만들 때까지 기다리고(최대 15분), 그래도 없으면 이 PC 에서 직접 만든다(npm ci → next build, 몇 분).
 #   이미 최신이면 아무것도 바꾸지 않는다(그래도 다시 받으려면 -Force).
 # DB 구조 변경은 서버가 켜질 때 자동 적용된다. 새 버전이 열리지 않으면 옛 실행 폴더로 저절로 되돌린다.
@@ -31,6 +31,7 @@ $wantWindow = -not $NoWindow -and -not $env:CI -and [Environment]::UserInteracti
 $global:RestartMinimized = $wantWindow
 Restart-AsAdmin $PSCommandPath $forward
 Set-Location $Root
+$checked = $null
 $linked = Test-Path (Join-Path $Root ".git")
 $UiSteps = @(@("새 버전 확인", ""), @("새 버전 받기", "서버는 켜 둔 채"), @("백업", "서버를 잠깐 멈춥니다"), @("새 버전 적용", ""), @("다시 켜고 확인", ""))
 $ui = $false
@@ -43,7 +44,9 @@ if ($wantWindow) {
 }
 
 # GitHub 이 이 커밋의 실행 폴더를 다 만들 때까지 기다린다(runtime.json 을 못 읽었을 때 방금 올라온 버전이면, 최대 15분. 보통은 확인된 커밋으로 가므로 바로 돌려준다). runtime.json(맞지 않으면 마지막으로 읽은 것)을 돌려준다
-function Wait-RuntimeManifest([string]$commit) {
+function Wait-RuntimeManifest([string]$commit, $known = $null) {
+  # 앞에서 이미 읽은 것이 이 커밋이면 다시 읽지 않는다
+  if ($known -and $known.commit -eq $commit) { return $known }
   $m = Get-RuntimeManifest
   if ($m -and $m.commit -eq $commit) { return $m }
   $t = "$(cmd /c "git log -1 --format=%ct $commit 2>nul")".Trim()
@@ -62,8 +65,30 @@ function Wait-RuntimeManifest([string]$commit) {
 }
 
 # 서버를 멈췄는지(멈췄으면 실패해도 다시 켜고 끝낸다)
+# 단계마다 걸린 시간: 기록에 남겨 느릴 때 어느 단계인지 알 수 있게 한다
+$script:Laps = New-Object System.Collections.ArrayList
+$script:LapName = $null
+$script:LapWatch = [Diagnostics.Stopwatch]::StartNew()
+$script:TotalWatch = [Diagnostics.Stopwatch]::StartNew()
+function Lap([string]$name) {
+  if ($script:LapName) { [void]$script:Laps.Add("$($script:LapName) $([math]::Round($script:LapWatch.Elapsed.TotalSeconds))초") }
+  $script:LapName = $name
+  $script:LapWatch.Restart()
+}
+function Format-Took {
+  $s = [int][math]::Round($script:TotalWatch.Elapsed.TotalSeconds)
+  if ($s -lt 60) { "${s}초" } else { "$([math]::Floor($s / 60))분 $($s % 60)초" }
+}
+function Write-Laps([string]$result) {
+  Lap $null
+  $line = "걸린 시간 $(Format-Took) ($($script:Laps -join ' · '))"
+  Write-Host $line
+  try { Add-Content -Path (Join-Path $LogDir "update.log") -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $result · $line" -Encoding UTF8 } catch { }
+}
+
 $script:ServerStopped = $false
 function Fail([string]$msg, [string]$right = "멈춤") {
+  Write-Laps "실패"
   if ($script:ServerStopped) {
     $script:ServerStopped = $false
     Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
@@ -125,7 +150,8 @@ try { if (Repair-Runtime) { Say "실행 폴더가 없어 지난번 것으로 되
 # 예전 이름(timetable)으로 설치된 PC 면 바꿀랑 이름으로 옮긴다(자료 폴더 · DB · 작업 스케줄러 · 방화벽 규칙)
 $null = Move-OldNames
 
-Say "▶ 새 버전 받기" Cyan
+Lap "확인"
+Say "▶ 새 버전 확인" Cyan
 Set-UiStep 1 "새 버전이 있는지 알아보는 중입니다."
 if ($linked) {
   git fetch -q origin master
@@ -184,7 +210,7 @@ if ($linked) {
       Sort-Object { $_.FullName.Length } | Select-Object -First 1
     if (-not $src) { Fail "이 ZIP은 시간표 프로그램 파일이 아닙니다. 아무것도 바꾸지 않았습니다." }
     $srcRoot = $src.Directory.Parent.FullName
-    robocopy $srcRoot $Root /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "data" | Out-Null
+    robocopy $srcRoot $Root /E /NFL /NDL /NJH /NJS /NP /XF ".env" "설치 결과.txt" /XD "backups" ".git" "node_modules" "runtime" "runtime.new" "runtime.old" "runtime.git" "data" | Out-Null
     if ($LASTEXITCODE -ge 8) { Fail "새 파일을 덮어쓰지 못했습니다(robocopy $LASTEXITCODE)." }
     Say "  새 버전 파일을 덮어썼습니다." Green
   } finally {
@@ -192,11 +218,12 @@ if ($linked) {
   }
 }
 
+Lap "받기"
 Say "▶ 새 버전 받기(서버는 켜 둔 채)" Cyan
 Set-UiStep 2 "새 버전을 받는 중입니다. 그동안 바꿀랑은 그대로 쓸 수 있습니다."
 $commit = Get-CodeCommit
 try {
-  $manifest = if ($linked -and $commit) { Wait-RuntimeManifest $commit } else { $null }
+  $manifest = if ($linked -and $commit) { Wait-RuntimeManifest $commit $checked } else { $null }
   Get-Runtime $commit $manifest
 } catch { Fail "$($_.Exception.Message)`n지금 쓰던 버전은 그대로 켜져 있습니다." }
 
@@ -204,6 +231,7 @@ $newRuntime = Join-Path $Root "runtime.new"
 # 새 버전이 DB 구조를 바꾸는지(새 버전이 열리지 않아 되돌릴 때 DB 도 되돌릴지 정한다)
 $schemaChanged = Test-MigrationsDiffer $RuntimeDir $newRuntime
 
+Lap "백업"
 Say "▶ 백업(서버를 잠깐 멈춥니다)" Cyan
 Set-UiStep 3 "백업 파일을 만드는 중입니다. 잠깐 바꿀랑에 들어갈 수 없습니다."
 # 바꿔 끼우는 동안 서버 지킴이 · 자동 백업이 끼어들지 않게 표시해 두고, 이제부터 실패하면 서버를 다시 켜고 끝낸다
@@ -214,6 +242,7 @@ Stop-AppServer
 $backupFile = Backup-WithRuntimes @($RuntimeDir, $newRuntime)
 if (-not $backupFile) { Fail "백업이 안 되어 업데이트를 멈췄습니다. 아무것도 바꾸지 않았습니다. 위의 문구를 관리하는 분께 보여 주세요." }
 
+Lap "적용"
 Say "▶ 새 버전 적용" Cyan
 Set-UiStep 4 "새 버전을 적용하는 중입니다."
 try { Switch-Runtime } catch { Fail "새 버전을 적용하지 못했습니다: $($_.Exception.Message)" }
@@ -223,6 +252,7 @@ try { & (Join-Path $PSScriptRoot "backup-task.ps1") } catch { Say "자동 백업
 # HTTPS 를 켜 둔 PC 면 새 Caddyfile 을 검사해 적용하고 작업 등록을 맞춘다(검사에 실패하면 예전 설정 그대로)
 try { & (Join-Path $PSScriptRoot "https.ps1") -Refresh } catch { Say "HTTPS 설정을 새로 맞추지 못했습니다(예전 설정으로 계속 켜 둡니다): $($_.Exception.Message)" Yellow }
 Remove-Item (Get-UpdateMark) -ErrorAction SilentlyContinue
+Lap "켜기"
 Set-UiStep 5 "새 버전을 켜는 중입니다(보통 1분 안팎)."
 Start-AppServer
 if (-not (Wait-AppReady 180)) {
@@ -252,10 +282,11 @@ if (-not (Wait-AppReady 180)) {
 $script:ServerStopped = $false
 # 바탕화면 바로가기도 새 이름·아이콘으로(이름이 바뀐 버전에서 넘어올 때)
 try { Write-DesktopShortcuts } catch { Say "바탕화면 바로가기를 새로 만들지 못했습니다(앱은 정상입니다): $($_.Exception.Message)" Yellow }
+Write-Laps "업데이트 $("$commit".PadRight(7).Substring(0, 7))"
 Say "업데이트했습니다. 브라우저에서 ${Url}을 확인하세요." Green
 if ($global:UiStatus) {
   $teacher = try { Get-TeacherUrl } catch { $null }
-  if (Complete-ProgressWindow "done" "새 버전으로 바꿨습니다." "업데이트를 마쳤습니다." "" "$teacher" "$Url/" -autoClose 10) { [Environment]::Exit(0) }
+  if (Complete-ProgressWindow "done" "새 버전으로 바꿨습니다." "업데이트를 마쳤습니다." "걸린 시간 $(Format-Took)" "$teacher" "$Url/" -autoClose 10) { [Environment]::Exit(0) }
 }
 Say "5초 뒤 이 창은 저절로 닫힙니다." Gray
 Start-Sleep -Seconds 5
