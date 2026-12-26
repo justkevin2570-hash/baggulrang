@@ -61,8 +61,8 @@ async function submitBoardNow(_prev: SubmitState, f: FormData): Promise<SubmitSt
   const absenceType = absenceRaw === "none" ? "" : absenceRaw;
   if (user.role === "admin") {
     // 관리자가 바로 넣는 복무(병가 전화를 받고 대강을 넣는 경우 등)
-    // 복무 사유는 메모와 따로 받는다(사유는 그 선생님 본인에게도 보인다)
-    const absence = absenceType ? { type: absenceType, teacherId: Number(f.get("absenceTeacher")), reason: String(f.get("absenceReason") ?? "").trim().slice(0, 200) || null } : null;
+    // 사유는 여기서 받지 않는다(관리 › 복무에서 적음). 메모는 관리자만 보는 것이라 복무 사유로 쓰지 않는다
+    const absence = absenceType ? { type: absenceType, teacherId: Number(f.get("absenceTeacher")), reason: null } : null;
     if (absence && !absence.teacherId) return { error: "복무인 선생님을 고르세요." };
     const res = await commitChange({ ops: parsed.ops, kind: parsed.kind, note: reason, user, title: "수업이 바뀌었습니다", respectPending: true, absence, notify: readNotify(f) });
     if (!res.ok) return { error: res.errors.join("\n") };

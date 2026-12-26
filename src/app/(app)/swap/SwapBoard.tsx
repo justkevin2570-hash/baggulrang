@@ -206,7 +206,9 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** 신청·확정하는 곳(바꾸는 내용 아래 양식): 화면에 보이면 아래 붙는 줄을 감춘다 */
   const formRef = useRef<HTMLFormElement>(null);
   const [formInView, setFormInView] = useState(false);
-  const [flashForm, setFlashForm] = useState(false);
+  const [flashAbsence, setFlashAbsence] = useState(false);
+  /** 바꾸는 내용에 막 넣은 뒤 다음 할 일을 묻는 창(ConfirmSwap 의 next). slots 는 창을 띄울 칸 */
+  const [added, setAdded] = useState<{ slots: string[]; title: string } | null>(null);
   /** 복무를 고르지 않고(-) 신청·확정을 눌렀을 때 */
   const absenceRef = useRef<HTMLSelectElement>(null);
   const [absenceMissing, setAbsenceMissing] = useState(false);
@@ -217,14 +219,14 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  /** 아래 붙는 줄의 단추: 신청하는 곳(문제가 있으면 바꾸는 내용)으로 내려가 잠깐 강조한다 */
-  const goToForm = (problems: boolean) => {
-    const target = problems ? document.getElementById("draft") : formRef.current;
-    target?.scrollIntoView({ behavior: "smooth", block: problems ? "start" : "center" });
-    if (!problems) {
-      setFlashForm(true);
-      setTimeout(() => setFlashForm(false), 1600);
-    }
+  /** 문제 보기: 바꾸는 내용으로 내려간다 */
+  const goToProblems = () => document.getElementById("draft")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  /** 복무 설정하기: 맨 아래 복무 칸으로 내려가 잠깐 강조하고 바로 고를 수 있게 한다 */
+  const goToAbsence = () => {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    absenceRef.current?.focus({ preventScroll: true });
+    setFlashAbsence(true);
+    setTimeout(() => setFlashAbsence(false), 2400);
   };
   // 위에 붙는 안내 줄이 메뉴 줄 바로 아래에 오도록 메뉴 줄 높이를 잰다(창이 좁으면 두 줄)
   useEffect(() => {
@@ -281,13 +283,14 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       if (eventDlg) return; // 행사 처리 창은 스스로 닫는다
       if (menu) setMenu(null);
       else if (coverKey) setCoverKey(null);
+      else if (added) setAdded(null);
       else if (route) stepBack();
       else if (sourceKey) setSourceKey(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menu, coverKey, sourceKey, eventDlg, routeState, draft]);
+  }, [menu, coverKey, added, sourceKey, eventDlg, routeState, draft]);
 
   // 작성 중 교체는 새로고침·주 바꾸기에도 남긴다.
   // 펼친 주 밖에 있으면 지우지 않고 따로 보관했다가, 그 주를 다시 펼치면 되살린다.
@@ -500,8 +503,11 @@ export default function SwapBoard({ data }: { data: BoardData }) {
   /** 확인 창의 '예': 다 풀린 이어 옮기기를 바꾸는 내용에 넣는다 */
   function commitRoute() {
     if (!route || !done) return;
+    if (routeCells) setAdded({ slots: [...routeCells.keys()], title: "교체할 수업을 골랐습니다" });
     setHistory((h) => [...h, draft]);
     setDraft(stages.at(-1)!.draft);
+    // 남겨 두면 되돌린 뒤 같은 수업을 누를 때 다 고른 상태로 되살아난다
+    setRoute(null);
     setSourceKey(null);
     // 바뀐 칸과 화면 아래 "바꾸는 내용 N건" 줄로 알 수 있으니 따로 알리지 않는다(글상자가 생기면 시간표가 밀린다)
   }
@@ -653,10 +659,12 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     const l = lessonById.get(o.lessonId);
     const origId = l?.subjectId ?? o.subjectId;
     setHistory((h) => [...h, draft]);
-    setDraft(mergeDraft(draft, [coverChange(o, draft, mode, tid, subjectId != null ? { id: subjectId, origId } : undefined, roomId !== undefined ? { id: roomId, origId: l?.roomId ?? null } : undefined)]));
+    const next = mergeDraft(draft, [coverChange(o, draft, mode, tid, subjectId != null ? { id: subjectId, origId } : undefined, roomId !== undefined ? { id: roomId, origId: l?.roomId ?? null } : undefined)]);
+    setDraft(next);
     setCoverKey(null);
     setSourceKey(null);
-    setNotice(mode === "restore" ? null : `바꾸는 내용에 넣었습니다. 아래에서 ${isAdmin ? "확정" : "교체 신청"}을 누르세요.`);
+    setNotice(null);
+    if (mode !== "restore" && next[o.key]) setAdded({ slots: [slotKey(o.date, o.period)], title: "바꾸는 내용에 넣었습니다" });
   }
 
   /** 관리자: 확정된 변경(교체·대강·자습·특별실)을 모두 없애고 기본 시간표대로(바꾸는 내용에 넣어 확정) */
@@ -665,7 +673,8 @@ export default function SwapBoard({ data }: { data: BoardData }) {
     setDraft(mergeDraft(draft, [{ key: o.key, op: { lessonId: o.lessonId, date: o.origDate } }]));
     setCoverKey(null);
     setSourceKey(null);
-    setNotice("원래 수업으로 되돌리는 것을 바꾸는 내용에 넣었습니다. 아래에서 확정을 누르세요.");
+    setNotice(null);
+    setAdded({ slots: [slotKey(o.date, o.period)], title: "되돌리는 것을 바꾸는 내용에 넣었습니다" });
   }
 
   /** 시작 주부터 이어지는 n주(학기 끝이면 있는 만큼) */
@@ -818,7 +827,21 @@ export default function SwapBoard({ data }: { data: BoardData }) {
       {isAdmin && data.done && <DoneCard text={data.done} />}
 
 
-      {done && routeCells && <ConfirmSwap slots={[...routeCells.keys()]} moves={routeMoves} onYes={commitRoute} onNo={stepBack} />}
+      {added ? (
+        <ConfirmSwap
+          slots={added.slots}
+          moves={[]}
+          next={{ title: added.title, go: errors.length ? "문제 보기" : "복무 설정하기" }}
+          onYes={() => {
+            setAdded(null);
+            if (errors.length) goToProblems();
+            else goToAbsence();
+          }}
+          onNo={() => setAdded(null)}
+        />
+      ) : done && routeCells ? (
+        <ConfirmSwap slots={[...routeCells.keys()]} moves={routeMoves} onYes={commitRoute} onNo={stepBack} />
+      ) : null}
       {menu && (
         <div className="fixed z-50 min-w-52 rounded-lg border border-edge bg-white py-1 text-sm shadow-lg" style={{
             left: Math.max(8, Math.min(menu.x, (typeof window === "undefined" ? 9999 : window.innerWidth) - 230)),
@@ -1340,11 +1363,11 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                   }),
                 );
             }}
-            className={`flex flex-wrap items-end gap-3 border-t border-line pt-3 transition-colors ${flashForm ? "bg-signal-soft outline-2 outline-offset-4 outline-ink" : ""}`}
+            className="flex flex-wrap items-end gap-3 border-t border-line pt-3"
           >
             <input type="hidden" name="draft" value={JSON.stringify({ ops: draftOps.map(([, op]) => op), kind: kind ?? "move" })} />
             <input type="hidden" name="back" value={`/swap?w=${data.chosen.join(",")}&t=${teacherId}&c=${classId}`} />
-            <div>
+            <div className={`rounded-sm transition-[background-color,box-shadow] duration-300 ${flashAbsence ? "bg-[#ffdf6b] shadow-[0_0_0_6px_#ffdf6b]" : ""}`}>
               <label className="label" htmlFor="absenceType">복무</label>
               {/* 처음은 '-'(아직 안 고름): 꼭 하나 고르게 한다. 복무와 상관없는 교체는 맨 아래 '없음'(none) */}
               <select
@@ -1371,13 +1394,7 @@ export default function SwapBoard({ data }: { data: BoardData }) {
                 </select>
               </div>
             )}
-            {isAdmin && absenceTeachers.length > 0 && (
-              <div className="min-w-40 flex-1">
-                <label className="label" htmlFor="absenceReason">복무 사유 (선택 · 그 선생님도 봄)</label>
-                <input id="absenceReason" name="absenceReason" className="input min-h-11 w-full" maxLength={200} placeholder="예: 병원 진료" />
-              </div>
-            )}
-            {/* 사유는 짧게 적는 칸: 복무 칸의 1.5배쯤 */}
+            {/* 짧게 적는 칸: 복무 칸의 1.5배쯤. 복무 사유는 관리 › 복무에서 적는다 */}
             <div className="w-60">
               <label className="label" htmlFor="reason">{isAdmin ? "메모 (선택 · 관리자만 봄)" : "사유 (선택)"}</label>
               <input id="reason" name="reason" className="input min-h-11 w-full" maxLength={200} />
@@ -1422,10 +1439,11 @@ export default function SwapBoard({ data }: { data: BoardData }) {
             {kindWord && <span className="text-muted"> · {kindWord}</span>}
             {errors.length > 0 && <b className="text-[#b42318]"> · 해결할 문제 {errors.length}개</b>}
           </span>
-          {/* 누르면 신청·확정하는 곳으로 내려간다(이 단추가 신청하는 것은 아님) */}
-          <button type="button" className="btn-signal ml-auto min-h-10" onClick={() => goToForm(errors.length > 0)}>
-            {errors.length ? "문제 보기" : isAdmin ? "확정하는 곳으로" : "신청하는 곳으로"} ↓
-          </button>
+          {errors.length > 0 && (
+            <button type="button" className="btn-signal ml-auto min-h-10" onClick={goToProblems}>
+              문제 보기 ↓
+            </button>
+          )}
         </div>
       )}
     </div>
