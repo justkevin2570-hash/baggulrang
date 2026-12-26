@@ -27,16 +27,13 @@ function Get-Tree([string]$dir) {
   (Get-ChildItem $dir -Recurse -File -Force | ForEach-Object { "$($_.FullName.Substring($dir.Length)) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" } | Sort-Object) -join "`n"
 }
 function Get-StoreSize { [long](Get-ChildItem (Join-Path $RuntimeStore "objects") -Recurse -File -Force | Measure-Object Length -Sum).Sum }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 # $dir 를 $commit 으로 만든 버전으로 올린다
 function Publish-Version([string]$dir, [string]$commit) {
   Set-Content -Path (Join-Path $dir "BUILD.txt") -Value "commit: $commit" -Encoding ASCII
-  $zip = Join-Path $work "$commit.zip"; $json = Join-Path $work "$commit.json"
-  Push-Location $dir
-  try { & tar -a -c -f $zip * .next; if ($LASTEXITCODE -ne 0) { throw "tar 실패" } } finally { Pop-Location }
-  $text = [ordered]@{ commit = $commit; sha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(); size = (Get-Item $zip).Length } | ConvertTo-Json
+  $json = Join-Path $work "$commit.json"
+  $text = [ordered]@{ commit = $commit; sha256 = "0" * 64; size = 1 } | ConvertTo-Json
   [IO.File]::WriteAllText($json, $text)
-  & $bash $publish $zip.Replace("\", "/") $json.Replace("\", "/") $RuntimeGitUrl | Out-Host
+  & $bash $publish $dir.Replace("\", "/") $json.Replace("\", "/") $RuntimeGitUrl | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "올리지 못했습니다" }
 }
 
