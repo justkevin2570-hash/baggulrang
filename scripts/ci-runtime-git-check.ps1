@@ -77,3 +77,5 @@ Check (-not (Test-Path $new)) "받다 만 폴더를 남기지 않는다"
 $RuntimeGitUrl = "file:///$((Join-Path $work 'none.git').Replace('\', '/').TrimStart('/'))"
 Check ($null -eq (Get-GitManifest)) "받을 곳이 없으면 없다고 알린다"
 Write-Host "바뀐 파일만 받기 시험을 통과했습니다." -ForegroundColor Green
+# 4)에서 일부러 낸 git 오류 번호가 시험 결과로 남지 않게(실패는 위의 throw 가 알린다)
+exit 0
